@@ -158,17 +158,22 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <Text Include="..\프로토타입_실행안내.txt" />
+    <Text Include="..\레벨1_파밍_안내.txt" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Renderer.h" />
+    <ClInclude Include="ShaderProgram.h" />
     <ClInclude Include="PrototypeWorld.h" />
+    <ClInclude Include="LevelOne.h" />
     <ClInclude Include="KoreanText.h" />
     <ClInclude Include="stdafx.h" />
     <ClInclude Include="targetver.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Renderer.cpp" />
+    <ClCompile Include="ShaderProgram.cpp" />
     <ClCompile Include="PrototypeWorld.cpp" />
+    <ClCompile Include="LevelOne.cpp" />
     <ClCompile Include="KoreanText.cpp" />
     <ClCompile Include="SimpleGame.cpp" />
     <ClCompile Include="stdafx.cpp">

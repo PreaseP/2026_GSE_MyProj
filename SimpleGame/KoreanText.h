@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "Renderer.h"
 #include <Windows.h>
 #include <map>
@@ -6,14 +6,21 @@
 
 // Uses the installed Windows Korean font; no external font asset is required.
 // Must be created and destroyed while the OpenGL compatibility context is current.
-class KoreanText {
+class KoreanText
+{
 public:
     KoreanText();
     ~KoreanText();
     KoreanText(const KoreanText&) = delete;
     KoreanText& operator=(const KoreanText&) = delete;
-    bool IsInitialized() const { return font != nullptr; }
+
+    bool IsInitialized() const
+    {
+        return font != nullptr;
+    }
+
     void Draw(int x, int baseline, int screenHeight, const std::wstring& text, Color color);
+
 private:
     GLuint Glyph(wchar_t character);
     HFONT font = nullptr;
