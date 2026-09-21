@@ -1,4 +1,4 @@
-﻿#include "stdafx.h"
+#include "stdafx.h"
 #include "Renderer.h"
 #include "ShaderProgram.h"
 #include <iostream>
@@ -229,6 +229,7 @@ void Renderer::AdjustExposure(float delta)
 
 void Renderer::Begin(double x, double y, float scale)
 {
+    drawCalls = 0;
     cameraX = x;
     cameraY = y;
     zoom = scale;
@@ -376,6 +377,7 @@ void Renderer::DrawCachedMesh(const MeshKey& key, Point origin, const std::funct
         found = meshCache.emplace(key, mesh).first;
     }
 
+    found->second.origin = origin;
     found->second.lastFrame = frame;
     cachedDraws.push_back(&found->second);
 }
@@ -404,6 +406,7 @@ void Renderer::DrawInstances(int type, GLuint buffer, GLsizei count, Point offse
     glUniform3f(offsetLocation, static_cast<float>(offset.x), static_cast<float>(offset.y),
                 static_cast<float>(offset.z));
     glDrawArraysInstanced(GL_TRIANGLES, 0, type == 0 ? 6 : 18, count);
+    ++drawCalls;
 }
 
 void Renderer::Flush()
@@ -472,6 +475,7 @@ GLuint Renderer::Blur(int firstTarget, GLuint source, int passes)
         glUniform2f(blurDirection, pass % 2 == 0 ? 1.0f / halfWidth : 0,
                     pass % 2 == 1 ? 1.0f / halfHeight : 0);
         glDrawArrays(GL_TRIANGLES, 0, 3);
+        ++drawCalls;
         source = textures[target];
     }
 
@@ -506,6 +510,7 @@ void Renderer::Present()
     glUniform3f(postEffects, bloomEnabled ? 1.0f : 0.0f, vignetteEnabled ? 1.0f : 0.0f,
                 edgeBlurEnabled ? 1.0f : 0.0f);
     glDrawArrays(GL_TRIANGLES, 0, 3);
+    ++drawCalls;
     // Return to the default framebuffer and fixed-function state for the Korean HUD.
     for (int unit = 2; unit >= 0; --unit)
     {

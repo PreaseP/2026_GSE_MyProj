@@ -1,4 +1,4 @@
-﻿/*
+/*
 Copyright 2022 Lee Taek Hee (Tech University of Korea)
 This program is free software: you can redistribute it and/or modify
 it under the terms of the What The Hell License. Do it plz.
@@ -9,6 +9,7 @@ but WITHOUT ANY WARRANTY.
 #include "Renderer.h"
 #include "PrototypeWorld.h"
 #include "KoreanText.h"
+#include "FrameProfiler.h"
 #include "Dependencies/freeglut.h"
 #include <algorithm>
 #include <chrono>
@@ -25,6 +26,7 @@ namespace
     std::unique_ptr<Renderer> renderer;
     std::unique_ptr<KoreanText> koreanText;
     PrototypeWorld world;
+    FrameProfiler profiler;
     bool keys[256] = {}, arrows[4] = {}, visible = true, help = true, paused = false;
     using Clock = std::chrono::steady_clock;
     Clock::time_point previous = Clock::now();
@@ -52,14 +54,6 @@ namespace
         std::fill(arrows, arrows + 4, false);
     }
 
-    void Text(int x, int y, const std::wstring& text, Color color)
-    {
-        if (koreanText)
-        {
-            koreanText->Draw(x, y, renderer->Height(), text, color);
-        }
-    }
-
     void RenderScene()
     {
         if (!renderer)
@@ -73,50 +67,13 @@ namespace
         renderer->Present();
         // Compatibility context is intentional: Unicode HUD uses Windows font bitmaps.
         glDisable(GL_DEPTH_TEST);
-        Text(24, 30, L"전승의 도시 / 레벨 1 — 파밍 훈련", Color(.35f, .92f, .97f));
-        Text(24, 54, world.Level().Status(), Color(.85f, .9f, .95f));
-        Text(24, 80, world.Level().Objectives(), Color(.94f, .75f, .32f));
-        Text(24, 106, paused ? L"일시정지 · Tab을 누르면 계속합니다." : world.Level().Notice(),
-             Color(.55f, .9f, .72f));
-        Text(24, 132, L"보라 기둥: 영혼석 · 금색 부품: 강화 · 초록 십자: 회복 · 파란 자석: 광역 수집",
-             Color(.72f, .78f, .88f));
-        std::wostringstream status;
-        status << L"현재 구역 [" << world.ChunkX() << L", " << world.ChunkY() << L"]   활성 청크 "
-               << world.ActiveChunks() << L"개   확대 " << std::fixed << std::setprecision(2) << world.Scale()
-               << L"배";
-        std::wostringstream effects;
-
-        if (renderer->PostProcessingActive())
+        if (koreanText)
         {
-            effects << L"후처리 켜짐   빛 번짐 " << (renderer->BloomEnabled() ? L"켜짐" : L"꺼짐")
-                    << L"   비넷 " << (renderer->VignetteEnabled() ? L"켜짐" : L"꺼짐")
-                    << L"   가장자리 흐림 " << (renderer->EdgeBlurEnabled() ? L"켜짐" : L"꺼짐")
-                    << L"   노출 " << std::fixed << std::setprecision(1) << renderer->Exposure();
-        }
-        else
-        {
-            effects << L"후처리 꺼짐 · 기본 화면";
-        }
-
-        if (help)
-        {
-            Text(24, 158, status.str(), Color(.60f, .72f, .83f));
-            Text(24, 184, effects.str(), Color(.60f, .78f, .84f));
-            const int bottom = renderer->Height();
-            Text(24, bottom - 102, L"이동: WASD / 방향키   달리기: 스페이스   확대·축소: 마우스 휠 / + / -",
-                 Color(.80f, .86f, .94f));
-            Text(24, bottom - 76,
-                 L"후처리: P   빛 번짐: B   비넷: V   가장자리 흐림: F   노출 감소/증가: [ / ]",
-                 Color(.80f, .86f, .94f));
-            Text(24, bottom - 50,
-                 L"청크: C   사거리: Q   일시정지: Tab   훈련 재시작: R   도움말: H   종료: Esc",
-                 Color(.60f, .72f, .83f));
-            Text(24, bottom - 24,
-                 L"사거리 안의 가까운 적을 자동 공격합니다. 아이템에 접근하면 자동 수집합니다.",
-                 Color(.48f, .59f, .72f));
+            world.DrawOverlay(*renderer, *koreanText, help, paused);
         }
 
         glutSwapBuffers();
+        profiler.EndFrame(renderer->DrawCallCount());
     }
 
     void Tick(int)
@@ -165,7 +122,7 @@ namespace
                 break;
             case 'q':
             case 'Q':
-                world.Level().ToggleRange();
+                world.ToggleRange();
                 break;
             case 27:
                 glutLeaveMainLoop();
@@ -259,6 +216,7 @@ namespace
     void Visibility(int state)
     {
         visible = state == GLUT_VISIBLE;
+        profiler.Reset();
         ClearInput();
         previous = Clock::now();
     }
@@ -345,6 +303,9 @@ int main(int argc, char** argv)
                  u8"도움말: H | 종료: Esc\n";
     std::cout << u8"후처리: P | 빛 번짐: B | 비넷: V | 가장자리 흐림: F | 노출 감소/증가: [ / ]\n";
     std::cout << u8"자동 공격 | Q: 사거리 표시 | Tab: 일시정지 | 모든 아이템은 접근 시 자동 수집\n";
+    std::cout
+        << u8"성능 로그: 약 1초 간격 | DrawCall은 월드·후처리 glDraw* 호출 횟수 (HUD glCallList 제외)\n";
+    profiler.Reset();
     glutMainLoop();
     // Close callback releases GPU objects while the context still exists.
     return 0;

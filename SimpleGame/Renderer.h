@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include <vector>
 #include <map>
 #include <tuple>
@@ -57,10 +57,16 @@ public:
     void Begin(double cameraX, double cameraY, float zoom);
     void Quad(Point a, Point b, Point c, Point d, Color color);
     void Box(double x, double y, double z, double w, double d, double h, Color color);
-    using MeshKey = std::tuple<std::uint64_t, std::int64_t, std::int64_t>;
+    using MeshKey = std::tuple<std::uint64_t, std::int64_t, std::int64_t, std::uint64_t>;
     void DrawCachedMesh(const MeshKey& key, Point origin, const std::function<void()>& build);
     void Flush();
     void Present();
+
+    // Actual glDraw* submissions in the current frame, including post-processing.
+    std::uint64_t DrawCallCount() const
+    {
+        return drawCalls;
+    }
 
     void TogglePostProcessing()
     {
@@ -149,6 +155,7 @@ private:
     bool capturing = false;
     Point captureOrigin;
     std::uint64_t frame = 0;
+    std::uint64_t drawCalls = 0;
     GLuint blurProgram = 0, postProgram = 0, screenVao = 0, depthBuffer = 0;
     GLuint framebuffers[5] = {}, textures[5] = {};
     GLuint emissionTexture = 0;

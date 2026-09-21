@@ -1,0 +1,168 @@
+#include "stdafx.h"
+#include "PlayerActor.h"
+#include "PrototypeWorld.h"
+#include "EnemyActor.h"
+#include "ProjectileActor.h"
+#include "ActorDrawing.h"
+#include <algorithm>
+
+PlayerActor::PlayerActor()
+    : Actor("Player", UpdatePhase::Player)
+{
+    SetLocalPosition({32, 32, 0});
+}
+
+void PlayerActor::SetInput(float x, float y, bool sprint)
+{
+    horizontal = x;
+    vertical = y;
+    running = sprint;
+}
+
+void PlayerActor::OnUpdate(float dt, ActorContext& context)
+{
+    stats.Update(dt);
+    if (stats.IsDown())
+    {
+        context.halt = true;
+        return;
+    }
+    double dx = horizontal + vertical, dy = -horizontal + vertical;
+    const double length = std::sqrt(dx * dx + dy * dy);
+    if (length > 0)
+    {
+        Point position = WorldPosition();
+        const double travel = (running ? 205 : 125) * dt;
+        context.world.MoveActor(position.x, position.y, dx / length * travel, dy / length * travel, 8);
+        SetWorldPosition(position);
+    }
+    context.world.Navigation().Update(dt, context.world);
+}
+
+AutoWeaponActor::AutoWeaponActor(ActorId ownerId)
+    : Actor("AutoWeapon", UpdatePhase::Weapon)
+    , owner(ownerId)
+{
+}
+
+void AutoWeaponActor::OnUpdate(float dt, ActorContext& context)
+{
+    auto player = context.scene.Find<PlayerActor>(owner);
+    if (!player || player->Stats().IsDown())
+    {
+        return;
+    }
+    const auto& stats = player->Stats();
+    cooldown = (std::max)(0.0f, (std::min)(cooldown, stats.Cooldown()) - dt);
+    if (cooldown > 0)
+    {
+        return;
+    }
+    const Point origin = WorldPosition();
+    const EnemyActor* target = nullptr;
+    double nearest = stats.Range();
+    for (const auto* enemy : context.scene.Query<EnemyActor>())
+    {
+        const Point position = enemy->WorldPosition();
+        const double distance = ActorDrawing::Distance(origin, position);
+        if (distance <= nearest && context.world.CanTravel(origin.x, origin.y, position.x, position.y, 2))
+        {
+            nearest = distance;
+            target = enemy;
+        }
+    }
+    if (target)
+    {
+        const Point p = target->WorldPosition();
+        const Point direction(nearest > .001 ? (p.x - origin.x) / nearest : 1,
+                              nearest > .001 ? (p.y - origin.y) / nearest : 0, 0);
+        context.scene.Spawn<ProjectileActor>(context.world.CombatRoot(),
+                                             context.scene.ToLocal(context.world.CombatRoot(), origin),
+                                             direction, stats.Range(), stats.Damage());
+        cooldown = stats.Cooldown();
+    }
+}
+
+CompanionDroneActor::CompanionDroneActor(ActorId ownerId)
+    : Actor("CompanionDrone")
+    , owner(ownerId)
+{
+    SetLocalPosition({-22, -22, 0});
+}
+
+void CompanionDroneActor::OnUpdate(float dt, ActorContext& context)
+{
+    auto player = context.scene.Find<PlayerActor>(owner);
+    if (!player)
+    {
+        Destroy();
+        return;
+    }
+    time += dt;
+    if (!initialized)
+    {
+        followedPosition = WorldPosition();
+        initialized = true;
+    }
+    const Point p = player->WorldPosition();
+    const double follow = 1 - std::exp(-7 * dt);
+    followedPosition.x += (p.x - 24 - followedPosition.x) * follow;
+    followedPosition.y += (p.y - 18 - followedPosition.y) * follow;
+    followedPosition.z = p.z;
+    SetWorldPosition(followedPosition);
+}
+
+RangeIndicatorActor::RangeIndicatorActor(ActorId ownerId)
+    : Actor("RangeIndicators")
+    , owner(ownerId)
+{
+}
+
+void RangeIndicatorActor::OnDraw(RenderContext& context) const
+{
+    const auto player = context.world.Scene().Find<PlayerActor>(owner);
+    if (!player)
+    {
+        return;
+    }
+    const auto& stats = player->Stats();
+    const Point p = WorldPosition();
+    if (showRange)
+    {
+        ActorDrawing::Ring(context.renderer, p, stats.Range(), Color(.17f, .48f, .58f));
+        ActorDrawing::Ring(context.renderer, p, stats.PickupRange(), Color(.36f, .65f, .35f));
+    }
+    if (stats.invulnerability > 0 || stats.IsDown())
+    {
+        ActorDrawing::Ring(context.renderer, p, 17, Color(.95f, .18f, .16f).Glow(1));
+    }
+}
+
+void PlayerActor::OnDraw(RenderContext& context) const
+{
+    auto& r = context.renderer;
+    const Point p = WorldPosition();
+    const double x = p.x, y = p.y, z = p.z;
+    ActorDrawing::Floor(r, x - 10, y - 10, 20, 20, z + .2, Color(.03f, .045f, .065f));
+    r.Box(x - 6, y - 5, z + 1, 5, 10, 8, Color(.20f, .24f, .31f));
+    r.Box(x + 1, y - 5, z + 1, 5, 10, 8, Color(.20f, .24f, .31f));
+    r.Box(x - 7, y - 6, z + 8, 14, 12, 17, Color(.59f, .66f, .75f));
+    r.Box(x - 5, y - 5, z + 25, 10, 10, 9, Color(.89f, .72f, .59f));
+    r.Box(x - 5, y + 5.1, z + 29, 10, 1, 3, Color(.10f, .88f, .95f).Glow(1.2f));
+    r.Box(x - 4, y - 9, z + 11, 8, 3, 12, Color(.15f, .22f, .31f));
+}
+
+void CompanionDroneActor::OnDraw(RenderContext& context) const
+{
+    auto& r = context.renderer;
+    const Point p = WorldPosition();
+    const double hover = p.z + 36 + std::sin(time * 3) * 3;
+    const Color cyan(.10f, .88f, .95f);
+    ActorDrawing::Floor(r, p.x - 7, p.y - 7, 14, 14, p.z + .3, Color(.025f, .05f, .075f));
+    r.Box(p.x - 7, p.y - 5, hover, 14, 10, 6, Color(.72f, .80f, .88f));
+    r.Box(p.x - 3, p.y + 5, hover + 1, 6, 1, 3, cyan.Glow(2));
+    for (int side = -1; side <= 1; side += 2)
+    {
+        r.Box(p.x + side * 11 - 3, p.y - 4, hover + 2, 6, 8, 2, cyan * .7f);
+    }
+}

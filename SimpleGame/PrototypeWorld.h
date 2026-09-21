@@ -1,10 +1,12 @@
-﻿#pragma once
-#include "Renderer.h"
+#pragma once
+#include "SceneGraph.h"
 #include "LevelOne.h"
-#include <cstdint>
+#include "NavigationField.h"
+#include "GameEvents.h"
 #include <map>
 #include <utility>
-#include <vector>
+class PlayerActor;
+class KoreanText;
 
 class PrototypeWorld
 {
@@ -12,20 +14,41 @@ public:
     PrototypeWorld();
     void Update(float dt, float horizontal, float vertical, bool running, int width, int height);
     void Draw(Renderer& renderer) const;
+    void DrawOverlay(Renderer& renderer, KoreanText& text, bool help, bool paused) const;
     void Reset();
     void Zoom(float delta);
+    void ToggleRange();
     bool IsWalkable(double x, double y, double radius = 10) const;
     bool CanTravel(double x, double y, double targetX, double targetY, double radius = 10) const;
     void MoveActor(double& x, double& y, double dx, double dy, double radius = 10) const;
+    PlayerActor* Player();
+    const PlayerActor* Player() const;
+    double PlayerX() const;
+    double PlayerY() const;
 
-    double PlayerX() const
+    SceneGraph& Scene()
     {
-        return playerX;
+        return scene;
     }
 
-    double PlayerY() const
+    const SceneGraph& Scene() const
     {
-        return playerY;
+        return scene;
+    }
+
+    NavigationField& Navigation()
+    {
+        return navigation;
+    }
+
+    const NavigationField& Navigation() const
+    {
+        return navigation;
+    }
+
+    ActorId CombatRoot() const
+    {
+        return combatRoot;
     }
 
     LevelOne& Level()
@@ -38,9 +61,26 @@ public:
         return levelOne;
     }
 
+    void Emit(GameEvent event)
+    {
+        events.push_back(event);
+    }
+
+    std::vector<GameEvent> TakeEvents()
+    {
+        auto result = std::move(events);
+        events.clear();
+        return result;
+    }
+
     void ToggleChunks()
     {
         showChunks = !showChunks;
+    }
+
+    bool ShowChunkBorders() const
+    {
+        return showChunks;
     }
 
     double CameraX() const
@@ -69,29 +109,26 @@ public:
 private:
     using Key = std::pair<std::int64_t, std::int64_t>;
 
-    struct Building
-    {
-        double x, y, w, d, h;
-        Color color;
-        Color neon;
-    };
-
     struct Chunk
     {
-        std::vector<Building> buildings;
-        bool plaza;
+        ActorId root;
     };
 
     static const int ChunkSize = 384;
     static std::uint64_t Hash(std::int64_t x, std::int64_t y);
-    Chunk Generate(Key key) const;
+    Chunk Generate(Key key);
     void Stream(int width, int height);
+    void RebuildCollisionIndex();
     bool Blocked(double x, double y, double radius = 8) const;
-    void DrawBuilding(Renderer& renderer, const Building& building) const;
+    SceneGraph scene;
+    NavigationField navigation;
+    LevelOne levelOne;
     std::map<Key, Chunk> chunks;
-    double playerX = 32, playerY = 32, cameraX = 32, cameraY = 32, droneX = 10, droneY = 10;
-    float zoom = 1.15f, time = 0;
+    std::map<Key, std::vector<ActorId>> colliders;
+    std::vector<GameEvent> events;
+    ActorId terrainRoot = 0, combatRoot = 0, playerId = 0, rangeId = 0;
+    double cameraX = 32, cameraY = 32;
+    float zoom = 1.15f;
     bool showChunks = false;
     std::uint64_t worldSeed = 0;
-    LevelOne levelOne;
 };

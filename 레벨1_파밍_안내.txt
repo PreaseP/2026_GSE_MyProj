@@ -80,9 +80,15 @@ R로 새 훈련을 시작할 수 있습니다. 영속적인 죽음·NPC 전승�
 레벨 1은 끝없이 이어지는 청크 월드 위의 튜토리얼 목표이며, 유한한 별도 맵은 아닙니다.
 
 주요 구현 파일
-SimpleGame/LevelOne.h, LevelOne.cpp: 전투, 드롭, 성장, 학습 목표, 적 이동과 표시.
-SimpleGame/PrototypeWorld.h, PrototypeWorld.cpp: 맵 시드, 통행·발사체 충돌, 전투 연결.
-SimpleGame/SimpleGame.cpp: 한글 정보, 일시정지, 재시작 및 범위 표시 입력.
+SimpleGame/Actor.h, Actor.cpp: 배치 오브젝트 공통 기반.
+SimpleGame/SceneGraph.h, SceneGraph.cpp: 계층, 수명, 갱신과 렌더링 관리.
+SimpleGame/PlayerActor.cpp, EnemyActor.cpp, ProjectileActor.cpp, PickupActor.cpp: 개별 게임 동작.
+SimpleGame/PlayerStats.cpp, NavigationField.cpp: 성장 수치와 공유 경로 탐색.
+SimpleGame/EnvironmentActors.cpp, HudActor.cpp: 환경과 한글 정보 표시.
+SimpleGame/LevelOne.h, LevelOne.cpp: 적 생성 주기, 처치 보상, 학습 목표와 안내.
+SimpleGame/PrototypeWorld.h, PrototypeWorld.cpp: 맵 시드, 청크, 충돌, 씬 구성.
+SimpleGame/SimpleGame.cpp: 창과 입력, 일시정지, 후처리와 화면 합성 연결.
+상세 구조와 사용 예제: Actor_씬그래프_구조.md.
 
 직접 확인할 항목
 - 영혼석을 수집하면 경험치가 증가하고, 사거리 밖에서는 공격하지 않는지.
