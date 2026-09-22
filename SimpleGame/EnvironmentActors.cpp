@@ -117,17 +117,29 @@ void DecorationActor::OnDraw(RenderContext& context) const
     auto& r = context.renderer;
     if (type == DecorationType::DeliveryDrone)
     {
-        r.Box(p.x, p.y, p.z, 13, 9, 5, Color(.40f, .46f, .58f));
-        r.Box(p.x + 4, p.y + 2, p.z + 6, 5, 5, 2, Gold.Glow(2));
+        r.DrawModel("delivery_drone", p,
+                    [&]()
+                    {
+                        r.Box(p.x, p.y, p.z, 13, 9, 5, Color(.40f, .46f, .58f));
+                        r.Box(p.x + 4, p.y + 2, p.z + 6, 5, 5, 2, Gold.Glow(2));
+                    });
     }
     else if (type == DecorationType::PlazaLight)
     {
-        r.Box(p.x, p.y, p.z, 17, 17, 5, Cyan.Glow(4));
+        r.DrawModel("plaza_light", p,
+                    [&]()
+                    {
+                        r.Box(p.x, p.y, p.z, 17, 17, 5, Cyan.Glow(4));
+                    });
     }
     else if (context.world.ShowChunkBorders())
     {
-        ActorDrawing::Floor(r, p.x, p.y, 384, 1, p.z + 1, Gold);
-        ActorDrawing::Floor(r, p.x, p.y, 1, 384, p.z + 1, Gold);
+        r.DrawModel("chunk_boundary", p,
+                    [&]()
+                    {
+                        ActorDrawing::Floor(r, p.x, p.y, 384, 1, p.z + 1, Gold);
+                        ActorDrawing::Floor(r, p.x, p.y, 1, 384, p.z + 1, Gold);
+                    });
     }
 }
 

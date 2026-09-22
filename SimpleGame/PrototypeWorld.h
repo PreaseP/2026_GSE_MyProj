@@ -101,6 +101,21 @@ public:
     std::int64_t ChunkX() const;
     std::int64_t ChunkY() const;
 
+    std::uint64_t Seed() const
+    {
+        return worldSeed;
+    }
+
+    std::uint64_t CollisionRevision() const
+    {
+        return collisionRevision;
+    }
+
+    double CollisionIndexMs() const
+    {
+        return collisionIndexMs;
+    }
+
     size_t ActiveChunks() const
     {
         return chunks.size();
@@ -124,7 +139,23 @@ private:
     NavigationField navigation;
     LevelOne levelOne;
     std::map<Key, Chunk> chunks;
-    std::map<Key, std::vector<ActorId>> colliders;
+
+    struct Obstacle
+    {
+        ActorId id;
+        double left, top, right, bottom;
+
+        bool operator==(const Obstacle& other) const
+        {
+            return id == other.id && left == other.left && top == other.top && right == other.right &&
+                   bottom == other.bottom;
+        }
+    };
+
+    std::vector<Obstacle> obstacles;
+    std::map<Key, std::vector<Obstacle>> colliders;
+    std::uint64_t collisionRevision = 0;
+    double collisionIndexMs = 0;
     std::vector<GameEvent> events;
     ActorId terrainRoot = 0, combatRoot = 0, playerId = 0, rangeId = 0;
     double cameraX = 32, cameraY = 32;

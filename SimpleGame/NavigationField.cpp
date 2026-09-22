@@ -1,8 +1,10 @@
-﻿#include "stdafx.h"
+#include "stdafx.h"
 #include "NavigationField.h"
 #include "PrototypeWorld.h"
 #include "EnemyActor.h"
 #include "ActorDrawing.h"
+#include "CpuScopeTimer.h"
+#include <chrono>
 #include <queue>
 #include <cmath>
 
@@ -18,25 +20,22 @@ void NavigationField::Reset()
 {
     timer = 0;
     navigation.distance.clear();
+    working.distance.clear();
+    frontier = {};
+    building = false;
+    collisionRevision = 0;
+    metrics = {};
 }
 
-void NavigationField::Update(float dt, const PrototypeWorld& world)
+void NavigationField::StartBuild(const PrototypeWorld& world)
 {
-    timer -= dt;
-    if (timer <= 0 || navigation.distance.empty())
-    {
-        Rebuild(world);
-        timer = .6f;
-    }
-}
-
-void NavigationField::Rebuild(const PrototypeWorld& world)
-{
-    navigation.x = world.PlayerX();
-    navigation.y = world.PlayerY();
+    targetX = world.PlayerX();
+    targetY = world.PlayerY();
+    working.x = world.PlayerX();
+    working.y = world.PlayerY();
     // A player can stand closer to a wall than the larger enemy navigation radius.
     // Anchor the field on an adjacent reachable point in that case.
-    if (!world.IsWalkable(navigation.x, navigation.y, 10))
+    if (!world.IsWalkable(working.x, working.y, 10))
     {
         bool found = false;
 
@@ -49,49 +48,84 @@ void NavigationField::Rebuild(const PrototypeWorld& world)
                 if (world.IsWalkable(nx, ny, 10) &&
                     world.CanTravel(world.PlayerX(), world.PlayerY(), nx, ny, 8))
                 {
-                    navigation.x = nx;
-                    navigation.y = ny;
+                    working.x = nx;
+                    working.y = ny;
                     found = true;
                 }
             }
         }
     }
-    navigation.distance.assign(Navigation::Side * Navigation::Side, -1);
-    const int center = Navigation::Center;
-    const int start = center * Navigation::Side + center;
-    navigation.distance[start] = 0;
-    std::queue<int> frontier;
-    frontier.push(start);
-    const int offsets[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    working.distance.assign(Navigation::Side * Navigation::Side, -1);
+    const int start = Navigation::Center * Navigation::Side + Navigation::Center;
+    frontier = {};
+    if (world.IsWalkable(working.x, working.y, 10))
+    {
+        working.distance[start] = 0;
+        frontier.push(start);
+    }
+    building = true;
+    metrics.started = true;
+}
 
-    while (!frontier.empty())
+void NavigationField::Update(float dt, const PrototypeWorld& world)
+{
+    metrics = {};
+    CpuScopeTimer measurement(metrics.milliseconds);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(1);
+    timer -= dt;
+    if (collisionRevision != world.CollisionRevision())
+    {
+        collisionRevision = world.CollisionRevision();
+        navigation.distance.clear();
+        building = false;
+        timer = 0;
+    }
+    if (building && Distance(targetX, targetY, world.PlayerX(), world.PlayerY()) >
+                        Navigation::Center * Navigation::Step * .75)
+    {
+        building = false;
+        timer = 0;
+    }
+    if (!building && (navigation.distance.empty() ||
+                      (timer <= 0 && Distance(targetX, targetY, world.PlayerX(), world.PlayerY()) >= 10)))
+    {
+        StartBuild(world);
+    }
+    const int offsets[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    // Publish only a completed field; consumers keep using the previous complete field.
+    while (building && !frontier.empty() && metrics.nodes < 64 && std::chrono::steady_clock::now() < deadline)
     {
         const int current = frontier.front();
         frontier.pop();
+        ++metrics.nodes;
         const int x = current % Navigation::Side, y = current / Navigation::Side;
-        const double wx = navigation.x + (x - center) * Navigation::Step;
-        const double wy = navigation.y + (y - center) * Navigation::Step;
-
+        const double wx = working.x + (x - Navigation::Center) * Navigation::Step;
+        const double wy = working.y + (y - Navigation::Center) * Navigation::Step;
         for (const auto& offset : offsets)
         {
             const int nx = x + offset[0], ny = y + offset[1];
-
             if (nx < 0 || ny < 0 || nx >= Navigation::Side || ny >= Navigation::Side)
             {
                 continue;
             }
-
             const int next = ny * Navigation::Side + nx;
-            const double tx = navigation.x + (nx - center) * Navigation::Step;
-            const double ty = navigation.y + (ny - center) * Navigation::Step;
-
-            if (navigation.distance[next] < 0 && world.CanTravel(wx, wy, tx, ty, 10))
+            const double tx = working.x + (nx - Navigation::Center) * Navigation::Step;
+            const double ty = working.y + (ny - Navigation::Center) * Navigation::Step;
+            if (working.distance[next] < 0 && world.CanTravel(wx, wy, tx, ty, 10))
             {
-                navigation.distance[next] = navigation.distance[current] + 1;
+                working.distance[next] = working.distance[current] + 1;
                 frontier.push(next);
             }
         }
     }
+    if (building && frontier.empty())
+    {
+        std::swap(navigation, working);
+        building = false;
+        timer = .6f;
+        metrics.published = true;
+    }
+    metrics.pending = building;
 }
 
 Point NavigationField::NextTarget(Point position, const PrototypeWorld& world) const

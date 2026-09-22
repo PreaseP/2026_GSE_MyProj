@@ -1,4 +1,6 @@
 #pragma once
+#include "RenderMetrics.h"
+#include <string>
 #include <vector>
 #include <map>
 #include <tuple>
@@ -50,7 +52,7 @@ public:
     bool IsInitialized() const
     {
         return program != 0 && vao != 0 && vbo != 0 && boxVao != 0 && boxVbo != 0 && dynamicBuffers[0] != 0 &&
-               dynamicBuffers[1] != 0;
+               dynamicBuffers[1] != 0 && staticBuffers[0] != 0 && staticBuffers[1] != 0;
     }
 
     void Resize(int width, int height);
@@ -59,6 +61,19 @@ public:
     void Box(double x, double y, double z, double w, double d, double h, Color color);
     using MeshKey = std::tuple<std::uint64_t, std::int64_t, std::int64_t, std::uint64_t>;
     void DrawCachedMesh(const MeshKey& key, Point origin, const std::function<void()>& build);
+    // Immutable model in local space; the callback runs only on a cold/invalid cache.
+    void DrawModel(const std::string& asset, Point origin, const std::function<void()>& build);
+
+    const RenderMetrics& Metrics() const
+    {
+        return metrics;
+    }
+
+    const std::wstring& CacheDirectory() const
+    {
+        return cacheDirectory;
+    }
+
     void Flush();
     void Present();
 
@@ -133,12 +148,21 @@ private:
 
     struct CachedMesh
     {
-        GLuint buffers[2] = {};
-        GLsizei counts[2] = {};
-        Point origin;
+        std::vector<Instance> data[2];
         std::uint64_t lastFrame = 0;
     };
 
+    struct BatchEntry
+    {
+        MeshKey key;
+        Point origin;
+    };
+
+    bool LoadModel(const std::string& asset, CachedMesh& mesh);
+    void SaveModel(const std::string& asset, const CachedMesh& mesh);
+    void Capture(CachedMesh& mesh, Point origin, const std::function<void()>& build);
+    void RebuildStaticBatch();
+    void Upload(GLuint buffer, const std::vector<Instance>& data, GLenum usage);
     void CreatePrimitiveMeshes();
     void DrawInstances(int type, GLuint buffer, GLsizei count, Point offset);
     void AppendInstance(int type, Point origin, Point b, Point c, Point d, Color color);
@@ -151,7 +175,14 @@ private:
     std::vector<Instance> instances[2];
     std::vector<Instance> capturedInstances[2];
     std::map<MeshKey, CachedMesh> meshCache;
-    std::vector<CachedMesh*> cachedDraws;
+    std::vector<BatchEntry> cachedDraws, previousBatch;
+    std::map<std::string, CachedMesh> models;
+    GLuint staticBuffers[2] = {};
+    GLsizei staticCounts[2] = {};
+    Point batchOrigin;
+    bool staticDirty = true;
+    RenderMetrics metrics;
+    std::wstring cacheDirectory;
     bool capturing = false;
     Point captureOrigin;
     std::uint64_t frame = 0;

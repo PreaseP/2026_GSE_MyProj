@@ -3,6 +3,7 @@
 #include "PlayerActor.h"
 #include "EnvironmentActors.h"
 #include "HudActor.h"
+#include "CpuScopeTimer.h"
 #include <algorithm>
 #include <cmath>
 #include <chrono>
@@ -114,6 +115,7 @@ void PrototypeWorld::Stream(int width, int height)
         if (it->first.first < cx - radius || it->first.first > cx + radius ||
             it->first.second < cy - radius || it->first.second > cy + radius)
         {
+            ++collisionRevision;
             scene.Destroy(it->second.root);
             it = chunks.erase(it);
         }
@@ -132,6 +134,7 @@ void PrototypeWorld::Stream(int width, int height)
             if (chunks.find(key) == chunks.end())
             {
                 chunks.emplace(key, Generate(key));
+                ++collisionRevision;
             }
         }
     }
@@ -140,19 +143,33 @@ void PrototypeWorld::Stream(int width, int height)
 
 void PrototypeWorld::RebuildCollisionIndex()
 {
-    colliders.clear();
+    collisionIndexMs = 0;
+    CpuScopeTimer timer(collisionIndexMs);
+    std::vector<Obstacle> current;
     for (const auto* building : scene.Query<BuildingActor>())
     {
         const auto p = building->WorldPosition();
-        const auto minX = static_cast<std::int64_t>(std::floor((p.x - 4) / ChunkSize));
-        const auto minY = static_cast<std::int64_t>(std::floor((p.y - 4) / ChunkSize));
-        const auto maxX = static_cast<std::int64_t>(std::floor((p.x + building->Width() + 4) / ChunkSize));
-        const auto maxY = static_cast<std::int64_t>(std::floor((p.y + building->Depth() + 4) / ChunkSize));
+        current.push_back(
+            {building->Id(), p.x - 4, p.y - 4, p.x + building->Width() + 4, p.y + building->Depth() + 4});
+    }
+    if (current == obstacles)
+    {
+        return;
+    }
+    obstacles = std::move(current);
+    colliders.clear();
+    ++collisionRevision;
+    for (const auto& obstacle : obstacles)
+    {
+        const auto minX = static_cast<std::int64_t>(std::floor(obstacle.left / ChunkSize));
+        const auto minY = static_cast<std::int64_t>(std::floor(obstacle.top / ChunkSize));
+        const auto maxX = static_cast<std::int64_t>(std::floor(obstacle.right / ChunkSize));
+        const auto maxY = static_cast<std::int64_t>(std::floor(obstacle.bottom / ChunkSize));
         for (auto y = minY; y <= maxY; ++y)
         {
             for (auto x = minX; x <= maxX; ++x)
             {
-                colliders[{x, y}].push_back(building->Id());
+                colliders[{x, y}].push_back(obstacle);
             }
         }
     }
@@ -160,26 +177,29 @@ void PrototypeWorld::RebuildCollisionIndex()
 
 bool PrototypeWorld::Blocked(double x, double y, double radius) const
 {
-    const auto cx = static_cast<std::int64_t>(std::floor(x / ChunkSize));
-    const auto cy = static_cast<std::int64_t>(std::floor(y / ChunkSize));
-    const auto reach = (std::max)(std::int64_t(1), static_cast<std::int64_t>(std::ceil(radius / ChunkSize)));
-    for (auto yy = cy - reach; yy <= cy + reach; ++yy)
+    // Only buckets touched by the circle's bounds can contain a collision.
+    const auto minX = static_cast<std::int64_t>(std::floor((x - radius) / ChunkSize));
+    const auto minY = static_cast<std::int64_t>(std::floor((y - radius) / ChunkSize));
+    const auto maxX = static_cast<std::int64_t>(std::floor((x + radius) / ChunkSize));
+    const auto maxY = static_cast<std::int64_t>(std::floor((y + radius) / ChunkSize));
+    for (auto yy = minY; yy <= maxY; ++yy)
     {
-        for (auto xx = cx - reach; xx <= cx + reach; ++xx)
+        for (auto xx = minX; xx <= maxX; ++xx)
         {
             if (chunks.find({xx, yy}) == chunks.end())
             {
                 return true;
             }
-            auto it = colliders.find({xx, yy});
+            const auto it = colliders.find({xx, yy});
             if (it == colliders.end())
             {
                 continue;
             }
-            for (auto id : it->second)
+            for (const auto& obstacle : it->second)
             {
-                const auto building = scene.Find<BuildingActor>(id);
-                if (building && building->Overlaps(x, y, radius))
+                const double dx = x - (std::max)(obstacle.left, (std::min)(x, obstacle.right));
+                const double dy = y - (std::max)(obstacle.top, (std::min)(y, obstacle.bottom));
+                if (dx * dx + dy * dy < radius * radius)
                 {
                     return true;
                 }
@@ -230,6 +250,7 @@ void PrototypeWorld::MoveActor(double& x, double& y, double dx, double dy, doubl
 
 void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool running, int width, int height)
 {
+    navigation.ResetMetrics();
     Stream(width, height);
     RebuildCollisionIndex();
     if (dt <= 0 || levelOne.IsDown())
@@ -253,6 +274,8 @@ void PrototypeWorld::Reset()
 {
     chunks.clear();
     colliders.clear();
+    obstacles.clear();
+    ++collisionRevision;
     events.clear();
     scene.Clear();
     navigation.Reset();

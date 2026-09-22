@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "Renderer.h"
 #include <Windows.h>
 #include <map>
@@ -19,10 +19,21 @@ public:
         return font != nullptr;
     }
 
+    void BeginFrame()
+    {
+        frameCalls = 0;
+    }
+
+    std::uint64_t FrameCalls() const
+    {
+        return frameCalls;
+    }
+
     void Draw(int x, int baseline, int screenHeight, const std::wstring& text, Color color);
 
 private:
     GLuint Glyph(wchar_t character);
     HFONT font = nullptr;
+    std::uint64_t frameCalls = 0;
     std::map<wchar_t, GLuint> glyphs;
 };

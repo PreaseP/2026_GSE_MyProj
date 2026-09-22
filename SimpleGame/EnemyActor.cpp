@@ -69,30 +69,35 @@ void EnemyActor::OnDraw(RenderContext& context) const
     auto& r = context.renderer;
     const Point position = WorldPosition();
 
-    const Color body = hitFlash > 0
-                           ? Color(1, 1, 1)
-                           : (kind == 0 ? Color(.75f, .23f, .25f)
-                                        : (kind == 1 ? Color(.63f, .30f, .67f) : Color(.60f, .39f, .18f)));
-    const Color eye = Color(1, .12f, .08f).Glow(1.5f);
-    r.Box(position.x - 8, position.y - 8, position.z + 7, 16, 16, kind == 2 ? 22 : 12, body);
-
-    if (kind == 0)
-    {
-        r.Box(position.x - 17, position.y - 3, position.z + 13, 34, 6, 3, body);
-    }
-    else if (kind == 1)
-    {
-        for (int side = -1; side <= 1; side += 2)
+    r.DrawModel(
+        "enemy_" + std::to_string(kind) + (hitFlash > 0 ? "_hit" : "_normal"), position,
+        [&]()
         {
-            r.Box(position.x + side * 11 - 2, position.y - 10, position.z + 1, 4, 20, 8, body);
-        }
-    }
-    else
-    {
-        r.Box(position.x - 12, position.y - 12, position.z + 2, 24, 24, 6, body * .6f);
-    }
+            const Color body =
+                hitFlash > 0 ? Color(1, 1, 1)
+                             : (kind == 0 ? Color(.75f, .23f, .25f)
+                                          : (kind == 1 ? Color(.63f, .30f, .67f) : Color(.60f, .39f, .18f)));
+            const Color eye = Color(1, .12f, .08f).Glow(1.5f);
+            r.Box(position.x - 8, position.y - 8, position.z + 7, 16, 16, kind == 2 ? 22 : 12, body);
 
-    r.Box(position.x - 4, position.y + 8, position.z + 14, 8, 1, 3, eye);
+            if (kind == 0)
+            {
+                r.Box(position.x - 17, position.y - 3, position.z + 13, 34, 6, 3, body);
+            }
+            else if (kind == 1)
+            {
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    r.Box(position.x + side * 11 - 2, position.y - 10, position.z + 1, 4, 20, 8, body);
+                }
+            }
+            else
+            {
+                r.Box(position.x - 12, position.y - 12, position.z + 2, 24, 24, 6, body * .6f);
+            }
+
+            r.Box(position.x - 4, position.y + 8, position.z + 14, 8, 1, 3, eye);
+        });
     r.Quad({position.x - 12, position.y, position.z + 38}, {position.x + 12, position.y, position.z + 38},
            {position.x + 12, position.y, position.z + 41}, {position.x - 12, position.y, position.z + 41},
            Color(.15f, .08f, .12f));

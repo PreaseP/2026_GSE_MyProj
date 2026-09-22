@@ -228,4 +228,17 @@
     <ClCompile Include="FrameProfiler.cpp" />
     <ClInclude Include="FrameProfiler.h" />
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="RenderMetrics.h" />
+    <ClInclude Include="RuntimeFiles.h" />
+    <ClCompile Include="RuntimeFiles.cpp" />
+    <ClCompile Include="RendererMeshCache.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="CpuScopeTimer.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="ProfileLogWriter.h" />
+    <ClCompile Include="ProfileLogWriter.cpp" />
+  </ItemGroup>
 </Project>

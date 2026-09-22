@@ -1,4 +1,4 @@
-﻿#include "stdafx.h"
+#include "stdafx.h"
 #include "KoreanText.h"
 
 KoreanText::KoreanText()
@@ -84,6 +84,7 @@ void KoreanText::Draw(int x, int baseline, int screenHeight, const std::wstring&
         if (glyph)
         {
             glCallList(glyph);
+            ++frameCalls;
         }
     }
 }

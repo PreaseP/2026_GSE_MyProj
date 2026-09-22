@@ -18,3 +18,7 @@
 /x64/Debug/Shaders/
 /x64/Release/Shaders/
 
+
+# Runtime model caches and profiling sessions.
+**/MeshCache/
+**/PerformanceLogs/

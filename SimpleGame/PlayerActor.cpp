@@ -142,14 +142,18 @@ void PlayerActor::OnDraw(RenderContext& context) const
 {
     auto& r = context.renderer;
     const Point p = WorldPosition();
-    const double x = p.x, y = p.y, z = p.z;
-    ActorDrawing::Floor(r, x - 10, y - 10, 20, 20, z + .2, Color(.03f, .045f, .065f));
-    r.Box(x - 6, y - 5, z + 1, 5, 10, 8, Color(.20f, .24f, .31f));
-    r.Box(x + 1, y - 5, z + 1, 5, 10, 8, Color(.20f, .24f, .31f));
-    r.Box(x - 7, y - 6, z + 8, 14, 12, 17, Color(.59f, .66f, .75f));
-    r.Box(x - 5, y - 5, z + 25, 10, 10, 9, Color(.89f, .72f, .59f));
-    r.Box(x - 5, y + 5.1, z + 29, 10, 1, 3, Color(.10f, .88f, .95f).Glow(1.2f));
-    r.Box(x - 4, y - 9, z + 11, 8, 3, 12, Color(.15f, .22f, .31f));
+    r.DrawModel("player", p,
+                [&]()
+                {
+                    const double x = p.x, y = p.y, z = p.z;
+                    ActorDrawing::Floor(r, x - 10, y - 10, 20, 20, z + .2, Color(.03f, .045f, .065f));
+                    r.Box(x - 6, y - 5, z + 1, 5, 10, 8, Color(.20f, .24f, .31f));
+                    r.Box(x + 1, y - 5, z + 1, 5, 10, 8, Color(.20f, .24f, .31f));
+                    r.Box(x - 7, y - 6, z + 8, 14, 12, 17, Color(.59f, .66f, .75f));
+                    r.Box(x - 5, y - 5, z + 25, 10, 10, 9, Color(.89f, .72f, .59f));
+                    r.Box(x - 5, y + 5.1, z + 29, 10, 1, 3, Color(.10f, .88f, .95f).Glow(1.2f));
+                    r.Box(x - 4, y - 9, z + 11, 8, 3, 12, Color(.15f, .22f, .31f));
+                });
 }
 
 void CompanionDroneActor::OnDraw(RenderContext& context) const
@@ -158,11 +162,19 @@ void CompanionDroneActor::OnDraw(RenderContext& context) const
     const Point p = WorldPosition();
     const double hover = p.z + 36 + std::sin(time * 3) * 3;
     const Color cyan(.10f, .88f, .95f);
-    ActorDrawing::Floor(r, p.x - 7, p.y - 7, 14, 14, p.z + .3, Color(.025f, .05f, .075f));
-    r.Box(p.x - 7, p.y - 5, hover, 14, 10, 6, Color(.72f, .80f, .88f));
-    r.Box(p.x - 3, p.y + 5, hover + 1, 6, 1, 3, cyan.Glow(2));
-    for (int side = -1; side <= 1; side += 2)
-    {
-        r.Box(p.x + side * 11 - 3, p.y - 4, hover + 2, 6, 8, 2, cyan * .7f);
-    }
+    r.DrawModel("companion_shadow", p,
+                [&]()
+                {
+                    ActorDrawing::Floor(r, p.x - 7, p.y - 7, 14, 14, p.z + .3, Color(.025f, .05f, .075f));
+                });
+    r.DrawModel("companion_drone", {p.x, p.y, hover},
+                [&]()
+                {
+                    r.Box(p.x - 7, p.y - 5, hover, 14, 10, 6, Color(.72f, .80f, .88f));
+                    r.Box(p.x - 3, p.y + 5, hover + 1, 6, 1, 3, cyan.Glow(2));
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        r.Box(p.x + side * 11 - 3, p.y - 4, hover + 2, 6, 8, 2, cyan * .7f);
+                    }
+                });
 }

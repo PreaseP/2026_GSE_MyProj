@@ -61,19 +61,32 @@ namespace
             return;
         }
 
+        FrameTiming timing;
+        auto stage = Clock::now();
+        const auto elapsed = [&]()
+        {
+            const auto now = Clock::now();
+            const double ms = std::chrono::duration<double, std::milli>(now - stage).count();
+            stage = now;
+            return ms;
+        };
         renderer->Begin(world.CameraX(), world.CameraY(), world.Scale());
         world.Draw(*renderer);
+        timing.collectMs = elapsed();
         renderer->Flush();
+        timing.flushMs = elapsed();
         renderer->Present();
-        // Compatibility context is intentional: Unicode HUD uses Windows font bitmaps.
+        timing.postMs = elapsed();
         glDisable(GL_DEPTH_TEST);
         if (koreanText)
         {
+            koreanText->BeginFrame();
             world.DrawOverlay(*renderer, *koreanText, help, paused);
         }
-
+        timing.hudMs = elapsed();
         glutSwapBuffers();
-        profiler.EndFrame(renderer->DrawCallCount());
+        timing.swapMs = elapsed();
+        profiler.EndFrame(*renderer, timing, world, koreanText ? koreanText->FrameCalls() : 0, paused);
     }
 
     void Tick(int)
@@ -96,7 +109,10 @@ namespace
                 float(keys['s'] || keys['S'] || arrows[3]) - float(keys['w'] || keys['W'] || arrows[2]);
             if (!paused)
             {
+                const auto updateStarted = Clock::now();
                 world.Update(dt, horizontal, vertical, keys[' '], renderer->Width(), renderer->Height());
+                profiler.AddUpdateTime(
+                    std::chrono::duration<double, std::milli>(Clock::now() - updateStarted).count());
             }
             glutPostRedisplay();
         }
@@ -231,6 +247,7 @@ namespace
 
     void Close()
     {
+        profiler.FlushFiles();
         koreanText.reset();
         renderer.reset();
     }
@@ -305,8 +322,9 @@ int main(int argc, char** argv)
     std::cout << u8"자동 공격 | Q: 사거리 표시 | Tab: 일시정지 | 모든 아이템은 접근 시 자동 수집\n";
     std::cout
         << u8"성능 로그: 약 1초 간격 | DrawCall은 월드·후처리 glDraw* 호출 횟수 (HUD glCallList 제외)\n";
-    profiler.Reset();
+    profiler.Initialize(*renderer);
     glutMainLoop();
+    profiler.Shutdown();
     // Close callback releases GPU objects while the context still exists.
     return 0;
 }

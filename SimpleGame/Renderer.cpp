@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include "Renderer.h"
 #include "ShaderProgram.h"
+#include "RuntimeFiles.h"
+#include "CpuScopeTimer.h"
 #include <iostream>
 #include <cstddef>
 #include <algorithm>
@@ -8,6 +10,7 @@
 
 Renderer::Renderer(int w, int h)
 {
+    cacheDirectory = RuntimeFiles::Directory(L"MeshCache");
     Resize(w, h);
     program = ShaderPrograms::Load("SolidRect.vs", "SolidRect.fs");
     if (!program)
@@ -40,10 +43,7 @@ Renderer::Renderer(int w, int h)
 
 Renderer::~Renderer()
 {
-    for (auto& entry : meshCache)
-    {
-        glDeleteBuffers(2, entry.second.buffers);
-    }
+    glDeleteBuffers(2, staticBuffers);
 
     glDeleteBuffers(2, dynamicBuffers);
     if (boxVbo)
@@ -230,6 +230,7 @@ void Renderer::AdjustExposure(float delta)
 void Renderer::Begin(double x, double y, float scale)
 {
     drawCalls = 0;
+    metrics = {};
     cameraX = x;
     cameraY = y;
     zoom = scale;
@@ -281,8 +282,10 @@ void Renderer::CreatePrimitiveMeshes()
     glGenBuffers(1, &vbo);
     glGenBuffers(1, &boxVbo);
     glGenBuffers(2, dynamicBuffers);
+    glGenBuffers(2, staticBuffers);
 
-    if (!vao || !boxVao || !vbo || !boxVbo || !dynamicBuffers[0] || !dynamicBuffers[1])
+    if (!vao || !boxVao || !vbo || !boxVbo || !dynamicBuffers[0] || !dynamicBuffers[1] || !staticBuffers[0] ||
+        !staticBuffers[1])
     {
         std::cerr << u8"기본 메시 버퍼를 생성하지 못했습니다.\n";
         return;
@@ -310,6 +313,7 @@ void Renderer::CreatePrimitiveMeshes()
 
 void Renderer::AppendInstance(int type, Point origin, Point b, Point c, Point d, Color color)
 {
+    ++metrics.primitiveSubmissions;
     const Point base = capturing ? captureOrigin : Point(cameraX, cameraY, 0);
     Instance instance = {{static_cast<float>(origin.x - base.x), static_cast<float>(origin.y - base.y),
                           static_cast<float>(origin.z - base.z)},
@@ -331,55 +335,150 @@ void Renderer::Box(double x, double y, double z, double w, double d, double h, C
     AppendInstance(1, {x, y, z}, {w, d, h}, {}, {}, color);
 }
 
+void Renderer::Capture(CachedMesh& mesh, Point origin, const std::function<void()>& build)
+{
+    CpuScopeTimer timer(metrics.geometryBuildMs);
+    capturedInstances[0].clear();
+    capturedInstances[1].clear();
+    capturing = true;
+    captureOrigin = origin;
+    build();
+    capturing = false;
+    for (int type = 0; type < 2; ++type)
+    {
+        mesh.data[type] = std::move(capturedInstances[type]);
+    }
+}
+
 void Renderer::DrawCachedMesh(const MeshKey& key, Point origin, const std::function<void()>& build)
 {
     auto found = meshCache.find(key);
-
     if (found == meshCache.end())
     {
-        capturedInstances[0].clear();
-        capturedInstances[1].clear();
-        capturing = true;
-        captureOrigin = origin;
-        build();
-        capturing = false;
-
         CachedMesh mesh;
-        mesh.origin = origin;
-        glGenBuffers(2, mesh.buffers);
+        Capture(mesh, origin, build);
+        found = meshCache.emplace(key, std::move(mesh)).first;
+        ++metrics.chunkBuilds;
+        staticDirty = true;
+    }
+    else
+    {
+        ++metrics.chunkHits;
+    }
+    found->second.lastFrame = frame;
+    cachedDraws.push_back({key, origin});
+}
 
-        if (!mesh.buffers[0] || !mesh.buffers[1])
+void Renderer::DrawModel(const std::string& asset, Point origin, const std::function<void()>& build)
+{
+    // Preserve correct capture semantics if a model is used inside a static group.
+    if (capturing)
+    {
+        build();
+        return;
+    }
+    ++metrics.modelSubmissions;
+    auto found = models.find(asset);
+    if (found == models.end())
+    {
+        CachedMesh mesh;
+        if (!LoadModel(asset, mesh))
         {
-            glDeleteBuffers(2, mesh.buffers);
-            // Keep rendering this frame if an instance-cache allocation fails.
-            for (int type = 0; type < 2; ++type)
-            {
-                for (auto instance : capturedInstances[type])
-                {
-                    instance.origin[0] += static_cast<float>(origin.x - cameraX);
-                    instance.origin[1] += static_cast<float>(origin.y - cameraY);
-                    instance.origin[2] += static_cast<float>(origin.z);
-                    instances[type].push_back(instance);
-                }
-            }
-
-            return;
+            Capture(mesh, origin, build);
+            ++metrics.modelBuilds;
+            metrics.events.push_back({asset, "build"});
+            SaveModel(asset, mesh);
         }
+        found = models.emplace(asset, std::move(mesh)).first;
+    }
+    else
+    {
+        ++metrics.modelHits;
+    }
+    const Point offset(origin.x - cameraX, origin.y - cameraY, origin.z);
+    for (int type = 0; type < 2; ++type)
+    {
+        for (auto instance : found->second.data[type])
+        {
+            instance.origin[0] += static_cast<float>(offset.x);
+            instance.origin[1] += static_cast<float>(offset.y);
+            instance.origin[2] += static_cast<float>(offset.z);
+            instances[type].push_back(instance);
+        }
+    }
+}
 
+void Renderer::Upload(GLuint buffer, const std::vector<Instance>& data, GLenum usage)
+{
+    glBindBuffer(GL_ARRAY_BUFFER, buffer);
+    glBufferData(GL_ARRAY_BUFFER, data.size() * sizeof(Instance), data.empty() ? nullptr : data.data(),
+                 usage);
+    ++metrics.uploadCalls;
+    metrics.uploadBytes += data.size() * sizeof(Instance);
+}
+
+void Renderer::RebuildStaticBatch()
+{
+    bool changed = staticDirty || cachedDraws.size() != previousBatch.size();
+    if (!changed)
+    {
+        for (size_t i = 0; i < cachedDraws.size(); ++i)
+        {
+            const auto& a = cachedDraws[i];
+            const auto& b = previousBatch[i];
+            if (a.key != b.key || a.origin.x != b.origin.x || a.origin.y != b.origin.y ||
+                a.origin.z != b.origin.z)
+            {
+                changed = true;
+                break;
+            }
+        }
+    }
+    if (!changed)
+    {
+        return;
+    }
+    CpuScopeTimer timer(metrics.staticBatchMs);
+    // A stable nearby anchor keeps double precision camera subtraction outside the GPU.
+    batchOrigin = {cameraX, cameraY, 0};
+    std::vector<Instance> merged[2];
+    size_t sizes[2] = {};
+    for (const auto& entry : cachedDraws)
+    {
+        const auto& mesh = meshCache.at(entry.key);
         for (int type = 0; type < 2; ++type)
         {
-            mesh.counts[type] = static_cast<GLsizei>(capturedInstances[type].size());
-            glBindBuffer(GL_ARRAY_BUFFER, mesh.buffers[type]);
-            glBufferData(GL_ARRAY_BUFFER, capturedInstances[type].size() * sizeof(Instance),
-                         capturedInstances[type].data(), GL_STATIC_DRAW);
+            sizes[type] += mesh.data[type].size();
         }
-
-        found = meshCache.emplace(key, mesh).first;
     }
-
-    found->second.origin = origin;
-    found->second.lastFrame = frame;
-    cachedDraws.push_back(&found->second);
+    for (int type = 0; type < 2; ++type)
+    {
+        merged[type].reserve(sizes[type]);
+    }
+    for (const auto& entry : cachedDraws)
+    {
+        const auto& mesh = meshCache.at(entry.key);
+        const Point offset(entry.origin.x - batchOrigin.x, entry.origin.y - batchOrigin.y,
+                           entry.origin.z - batchOrigin.z);
+        for (int type = 0; type < 2; ++type)
+        {
+            for (auto instance : mesh.data[type])
+            {
+                instance.origin[0] += static_cast<float>(offset.x);
+                instance.origin[1] += static_cast<float>(offset.y);
+                instance.origin[2] += static_cast<float>(offset.z);
+                merged[type].push_back(instance);
+            }
+        }
+    }
+    for (int type = 0; type < 2; ++type)
+    {
+        Upload(staticBuffers[type], merged[type], GL_STATIC_DRAW);
+        staticCounts[type] = static_cast<GLsizei>(merged[type].size());
+    }
+    previousBatch = cachedDraws;
+    staticDirty = false;
+    ++metrics.batchRebuilds;
 }
 
 void Renderer::DrawInstances(int type, GLuint buffer, GLsizei count, Point offset)
@@ -420,38 +519,52 @@ void Renderer::Flush()
     glUniform1i(linearLocation, PostProcessingActive() ? 1 : 0);
     glUniform2f(projectionLocation, zoom * 2 / width, zoom * 2 / height);
 
-    for (const auto* mesh : cachedDraws)
-    {
-        const Point offset(mesh->origin.x - cameraX, mesh->origin.y - cameraY, mesh->origin.z);
-
-        for (int type = 0; type < 2; ++type)
-        {
-            DrawInstances(type, mesh->buffers[type], mesh->counts[type], offset);
-        }
-    }
-
+    RebuildStaticBatch();
+    const Point offset(batchOrigin.x - cameraX, batchOrigin.y - cameraY, batchOrigin.z);
     for (int type = 0; type < 2; ++type)
     {
+        const auto before = drawCalls;
+        DrawInstances(type, staticBuffers[type], staticCounts[type], offset);
+        metrics.staticDraws += drawCalls - before;
+        metrics.staticInstances += staticCounts[type];
+    }
+    for (int type = 0; type < 2; ++type)
+    {
+        metrics.dynamicInstances += instances[type].size();
         if (!instances[type].empty())
         {
-            glBindBuffer(GL_ARRAY_BUFFER, dynamicBuffers[type]);
-            glBufferData(GL_ARRAY_BUFFER, instances[type].size() * sizeof(Instance), instances[type].data(),
-                         GL_STREAM_DRAW);
+            Upload(dynamicBuffers[type], instances[type], GL_STREAM_DRAW);
+            const auto before = drawCalls;
             DrawInstances(type, dynamicBuffers[type], static_cast<GLsizei>(instances[type].size()), {});
+            metrics.dynamicDraws += drawCalls - before;
         }
     }
 
-    // Match GPU cache lifetime to streamed chunks, including a new world seed on reset.
+    // CPU chunk cache follows streaming; the aggregate GPU buffers are reused.
     for (auto it = meshCache.begin(); it != meshCache.end();)
     {
         if (it->second.lastFrame != frame)
         {
-            glDeleteBuffers(2, it->second.buffers);
             it = meshCache.erase(it);
         }
         else
         {
             ++it;
+        }
+    }
+
+    for (const auto& entry : meshCache)
+    {
+        for (const auto& data : entry.second.data)
+        {
+            metrics.cacheBytes += data.size() * sizeof(Instance);
+        }
+    }
+    for (const auto& entry : models)
+    {
+        for (const auto& data : entry.second.data)
+        {
+            metrics.cacheBytes += data.size() * sizeof(Instance);
         }
     }
 
@@ -476,6 +589,7 @@ GLuint Renderer::Blur(int firstTarget, GLuint source, int passes)
                     pass % 2 == 1 ? 1.0f / halfHeight : 0);
         glDrawArrays(GL_TRIANGLES, 0, 3);
         ++drawCalls;
+        ++metrics.postDraws;
         source = textures[target];
     }
 
@@ -511,6 +625,7 @@ void Renderer::Present()
                 edgeBlurEnabled ? 1.0f : 0.0f);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     ++drawCalls;
+    ++metrics.postDraws;
     // Return to the default framebuffer and fixed-function state for the Korean HUD.
     for (int unit = 2; unit >= 0; --unit)
     {

@@ -51,7 +51,17 @@ void ProjectileActor::OnUpdate(float dt, ActorContext& context)
 void ProjectileActor::OnDraw(RenderContext& context) const
 {
     const Point p = WorldPosition();
-    context.renderer.Box(p.x - 2, p.y - 2, p.z + 18, 4, 4, 4, Color(.25f, .9f, 1).Glow(2));
-    context.renderer.Box(p.x - direction.x * 7 - 1, p.y - direction.y * 7 - 1, p.z + 19, 2, 2, 2,
-                         Color(.25f, .6f, .85f).Glow(.7f));
+    auto& renderer = context.renderer;
+    renderer.DrawModel("projectile", p,
+                       [&]()
+                       {
+                           renderer.Box(p.x - 2, p.y - 2, p.z + 18, 4, 4, 4, Color(.25f, .9f, 1).Glow(2));
+                       });
+    const Point tail(p.x - direction.x * 7, p.y - direction.y * 7, p.z);
+    renderer.DrawModel("projectile_tail", tail,
+                       [&]()
+                       {
+                           renderer.Box(tail.x - 1, tail.y - 1, tail.z + 19, 2, 2, 2,
+                                        Color(.25f, .6f, .85f).Glow(.7f));
+                       });
 }
