@@ -36,7 +36,8 @@ void PlayerActor::OnUpdate(float dt, ActorContext& context)
         context.world.MoveActor(position.x, position.y, dx / length * travel, dy / length * travel, 8);
         SetWorldPosition(position);
     }
-    context.world.Navigation().Update(dt, context.world);
+    const auto position = WorldPosition();
+    context.world.Society().Player().position = {position.x, position.y};
 }
 
 AutoWeaponActor::AutoWeaponActor(ActorId ownerId)
@@ -56,6 +57,16 @@ void AutoWeaponActor::OnUpdate(float dt, ActorContext& context)
     cooldown = (std::max)(0.0f, (std::min)(cooldown, stats.Cooldown()) - dt);
     if (cooldown > 0)
     {
+        return;
+    }
+    if (context.world.Society().Fire(stats.Range(), stats.Damage(),
+                                     [&](WorldSociety::Position a, WorldSociety::Position b)
+                                     {
+                                         return context.world.CanTravel(a.x, a.y, b.x, b.y, 2);
+                                     }))
+    {
+        cooldown = stats.Cooldown();
+        context.world.Society().Player().cooldown = cooldown;
         return;
     }
     const Point origin = WorldPosition();

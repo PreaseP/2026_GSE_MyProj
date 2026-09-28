@@ -25,7 +25,6 @@ void LevelOne::Reset(unsigned int seed, PrototypeWorld& world)
     spawnTimer = 2;
     complete = false;
     SetNotice(L"레벨 1: 가까운 영혼석으로 이동하세요. 사거리 안의 적은 자동으로 공격합니다.");
-    Drop(world, {122, 32, 0}, DropType::Soul);
 }
 
 const PlayerStats& LevelOne::Stats() const

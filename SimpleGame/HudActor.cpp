@@ -1,9 +1,10 @@
-﻿#include "stdafx.h"
+#include "stdafx.h"
 #include "HudActor.h"
 #include "PrototypeWorld.h"
 #include "KoreanText.h"
 #include <sstream>
 #include <iomanip>
+#include <cmath>
 
 void HudActor::OnDraw(RenderContext& context) const
 {
@@ -11,52 +12,107 @@ void HudActor::OnDraw(RenderContext& context) const
     {
         return;
     }
-    auto* renderer = &context.renderer;
     const auto& world = context.world;
-    const bool help = context.help, paused = context.paused;
-    const auto Text = [&](int x, int y, const std::wstring& text, Color color)
+    const auto& society = world.Society();
+    const auto& player = society.Player();
+    auto& renderer = context.renderer;
+    const Color white(.85f, .91f, .97f), cyan(.3f, .95f, 1), gold(1, .8f, .3f);
+    const auto Text = [&](int x, int y, const std::wstring& value, Color color)
     {
-        const auto origin = WorldPosition();
-        context.text->Draw(x + static_cast<int>(origin.x), y + static_cast<int>(origin.y), renderer->Height(),
-                           text, color);
+        if (y > 0 && y < renderer.Height())
+        {
+            context.text->Draw(x, y, renderer.Height(), value, color);
+        }
     };
-    Text(24, 30, L"전승의 도시 / 레벨 1 — 파밍 훈련", Color(.35f, .92f, .97f));
-    Text(24, 54, world.Level().Status(), Color(.85f, .9f, .95f));
-    Text(24, 80, world.Level().Objectives(), Color(.94f, .75f, .32f));
-    Text(24, 106, paused ? L"일시정지 · Tab을 누르면 계속합니다." : world.Level().Notice(),
-         Color(.55f, .9f, .72f));
-    Text(24, 132, L"보라 기둥: 영혼석 · 금색 부품: 강화 · 초록 십자: 회복 · 파란 자석: 광역 수집",
-         Color(.72f, .78f, .88f));
-    std::wostringstream status;
-    status << L"현재 구역 [" << world.ChunkX() << L", " << world.ChunkY() << L"]   활성 청크 "
-           << world.ActiveChunks() << L"개   확대 " << std::fixed << std::setprecision(2) << world.Scale()
-           << L"배";
-    std::wostringstream effects;
-
-    if (renderer->PostProcessingActive())
+    Text(20, 28, L"전승의 도시 / 살아가는 오픈월드", cyan);
+    Text(20, 52, world.Level().Status(), white);
+    Text(20, 76,
+         L"자산 " + std::to_wstring(player.gold) + L" Cr · 부품 " + std::to_wstring(player.cargo) +
+             L" · 처치 " + std::to_wstring(player.kills) + L" · PK " +
+             (society.PK() ? L"켜짐: 선택 인물 공격" : L"꺼짐: 적대 대상만 공격"),
+         gold);
+    Text(20, 100,
+         L"NPC 18명 / 몹 15기 · 거래 " + std::to_wstring(society.Trades()) + L"회 · 즉시 부활 " +
+             std::to_wstring(society.Respawns()) + L"회 · 세계 시간 " +
+             std::to_wstring(static_cast<int>(society.Time())) + L"초" +
+             (context.paused ? L" [일시정지]" : L""),
+         white);
+    const int town = society.TownAt(player.position);
+    if (town >= 0)
     {
-        effects << L"후처리 켜짐   빛 번짐 " << (renderer->BloomEnabled() ? L"켜짐" : L"꺼짐") << L"   비넷 "
-                << (renderer->VignetteEnabled() ? L"켜짐" : L"꺼짐") << L"   가장자리 흐림 "
-                << (renderer->EdgeBlurEnabled() ? L"켜짐" : L"꺼짐") << L"   노출 " << std::fixed
-                << std::setprecision(1) << renderer->Exposure();
+        const auto& market = society.Towns()[town];
+        Text(20, 124,
+             market.name + L" · 부품 매입 " + std::to_wstring(market.price) + L" Cr · 재고 " +
+                 std::to_wstring(market.stock) + L" · 시장 자금 " + std::to_wstring(market.gold),
+             cyan);
     }
     else
     {
-        effects << L"후처리 꺼짐 · 기본 화면";
+        Text(20, 124, L"위험 구역 · 고장 드론과 약탈자를 경계하세요. 청록색 고리는 마을입니다.", gold);
     }
-
-    if (help)
+    if (const auto* person = society.Selected())
     {
-        Text(24, 158, status.str(), Color(.60f, .72f, .83f));
-        Text(24, 184, effects.str(), Color(.60f, .78f, .84f));
-        const int bottom = renderer->Height();
-        Text(24, bottom - 102, L"이동: WASD / 방향키   달리기: 스페이스   확대·축소: 마우스 휠 / + / -",
-             Color(.80f, .86f, .94f));
-        Text(24, bottom - 76, L"후처리: P   빛 번짐: B   비넷: V   가장자리 흐림: F   노출 감소/증가: [ / ]",
-             Color(.80f, .86f, .94f));
-        Text(24, bottom - 50, L"청크: C   사거리: Q   일시정지: Tab   훈련 재시작: R   도움말: H   종료: Esc",
-             Color(.60f, .72f, .83f));
-        Text(24, bottom - 24, L"사거리 안의 가까운 적을 자동 공격합니다. 아이템에 접근하면 자동 수집합니다.",
-             Color(.48f, .59f, .72f));
+        Text(20, 151,
+             L"관찰 #" + std::to_wstring(person->id) + L" " + WorldSociety::JobName(person->job) + L" / " +
+                 WorldSociety::ActivityName(person->activity) + L" · HP " +
+                 std::to_wstring(static_cast<int>(person->health)) + L"/" +
+                 std::to_wstring(static_cast<int>(person->maxHealth)) + L" · 자산 " +
+                 std::to_wstring(person->gold) + L" · 부품 " + std::to_wstring(person->cargo) +
+                 L" · 깨달음 " + std::to_wstring(person->insight),
+             white);
+        std::wostringstream weights;
+        weights << std::fixed << std::setprecision(2) << L"목표 가중치: 자산 " << person->greed << L" / 약탈 "
+                << person->violence << L" / 깨달음 " << person->wisdom << L" · 거점 "
+                << society.Towns()[person->home].name << L" · 거리 "
+                << static_cast<int>(WorldSociety::Distance(player.position, person->position));
+        Text(20, 175, weights.str(), gold);
     }
+    else
+    {
+        Text(20, 151, L"N: 인물 순환 관찰 · 초록 사냥꾼 / 금색 상인 / 빨강 약탈자 / 보라 구도자", white);
+    }
+    if (!context.help)
+    {
+        return;
+    }
+    for (const auto& market : society.Towns())
+    {
+        const double x = market.position.x - world.CameraX();
+        const double y = market.position.y - world.CameraY();
+        const int sx = static_cast<int>(renderer.Width() * .5 + (x - y) * world.Scale());
+        const int sy = static_cast<int>(renderer.Height() * .5 + (.5 * (x + y) - 55) * world.Scale());
+        if (sx >= 90 && sx < renderer.Width() - 90 && sy > 215 && sy < renderer.Height() - 190)
+        {
+            Text(sx - 55, sy, market.name, cyan);
+        }
+    }
+    int row = 202;
+    for (const auto& market : society.Towns())
+    {
+        Text(20, row,
+             market.name + L" [" + std::to_wstring(static_cast<int>(market.position.x)) + L", " +
+                 std::to_wstring(static_cast<int>(market.position.y)) + L"] · 거리 " +
+                 std::to_wstring(static_cast<int>(WorldSociety::Distance(player.position, market.position))),
+             cyan);
+        row += 22;
+    }
+    Text(20, row,
+         L"내 위치 [" + std::to_wstring(static_cast<int>(player.position.x)) + L", " +
+             std::to_wstring(static_cast<int>(player.position.y)) + L"] · 사냥터: 각 마을에서 월드 X +240",
+         white);
+    if (renderer.Height() >= 640)
+    {
+        row = renderer.Height() - 170;
+        for (const auto& event : society.Events())
+        {
+            Text(20, row, event, Color(.7f, .8f, .85f));
+            row += 22;
+        }
+    }
+    Text(20, renderer.Height() - 66,
+         L"WASD 이동 · Space 달리기 · 휠 확대 · E 판매 · T 치료(10 Cr) · Y 드론 강화", white);
+    Text(20, renderer.Height() - 42,
+         L"N 인물 선택 · K PK 전환 · Tab 일시정지 · R 월드 초기화 · H 안내 · Esc 종료", white);
+    Text(20, renderer.Height() - 18,
+         L"드론 자동 공격 · Q 사거리 · C 청크 · P 후처리 · B 블룸 · V 비넷 · F 흐림 · [ / ] 노출", cyan);
 }

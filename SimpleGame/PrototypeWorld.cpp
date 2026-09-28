@@ -4,6 +4,7 @@
 #include "EnvironmentActors.h"
 #include "HudActor.h"
 #include "CpuScopeTimer.h"
+#include "SocietyView.h"
 #include <algorithm>
 #include <cmath>
 #include <chrono>
@@ -253,7 +254,7 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
     navigation.ResetMetrics();
     Stream(width, height);
     RebuildCollisionIndex();
-    if (dt <= 0 || levelOne.IsDown())
+    if (dt <= 0)
     {
         return;
     }
@@ -262,8 +263,23 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
         player->SetInput(horizontal, vertical, running);
     }
     ActorContext context{*this, scene};
+    const int previousKills = society.Player().kills;
     scene.Update(dt, context);
-    levelOne.Update(dt, *this);
+    if (auto player = Player())
+    {
+        const Point p = player->WorldPosition();
+        society.Player().position = {p.x, p.y};
+        society.Update(dt);
+        auto& stats = player->Stats();
+        stats.health = society.Player().health;
+        stats.AddExperience((society.Player().kills - previousKills) * 8);
+        society.Player().maxHealth = stats.MaxHealth();
+        society.Player().health = stats.health;
+        stats.weapon = society.Player().weapon;
+        const auto position = society.Player().position;
+        player->SetWorldPosition({position.x, position.y, 0});
+    }
+    events.clear();
     scene.Commit();
     const double follow = 1 - std::exp(-9 * dt);
     cameraX += (PlayerX() - cameraX) * follow;
@@ -281,6 +297,7 @@ void PrototypeWorld::Reset()
     navigation.Reset();
     cameraX = cameraY = 32;
     worldSeed = static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+    society.Reset(static_cast<unsigned>(worldSeed ^ (worldSeed >> 32)));
     terrainRoot = scene.Spawn<Actor>(0, "TerrainRoot").Id();
     combatRoot = scene.Spawn<Actor>(0, "CombatRoot").Id();
     playerId = scene.Spawn<PlayerActor>(0).Id();
@@ -310,6 +327,28 @@ void PrototypeWorld::Draw(Renderer& renderer) const
 {
     RenderContext context{renderer, *this};
     scene.Draw(context, RenderLayer::World);
+    DrawSociety(renderer, *this);
+}
+
+void PrototypeWorld::SocietyAction(char action)
+{
+    if (action == 'k')
+    {
+        society.TogglePK();
+    }
+    else if (action == 'n')
+    {
+        society.SelectNext();
+    }
+    else
+    {
+        society.Interact(action);
+        if (auto player = Player())
+        {
+            player->Stats().health = society.Player().health;
+            player->Stats().weapon = society.Player().weapon;
+        }
+    }
 }
 
 void PrototypeWorld::DrawOverlay(Renderer& renderer, KoreanText& text, bool help, bool paused) const

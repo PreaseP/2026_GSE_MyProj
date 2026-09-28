@@ -3,6 +3,7 @@
 #include "LevelOne.h"
 #include "NavigationField.h"
 #include "GameEvents.h"
+#include "WorldSociety.h"
 #include <map>
 #include <utility>
 class PlayerActor;
@@ -18,6 +19,18 @@ public:
     void Reset();
     void Zoom(float delta);
     void ToggleRange();
+    void SocietyAction(char action);
+
+    WorldSociety& Society()
+    {
+        return society;
+    }
+
+    const WorldSociety& Society() const
+    {
+        return society;
+    }
+
     bool IsWalkable(double x, double y, double radius = 10) const;
     bool CanTravel(double x, double y, double targetX, double targetY, double radius = 10) const;
     void MoveActor(double& x, double& y, double dx, double dy, double radius = 10) const;
@@ -138,6 +151,7 @@ private:
     SceneGraph scene;
     NavigationField navigation;
     LevelOne levelOne;
+    WorldSociety society;
     std::map<Key, Chunk> chunks;
 
     struct Obstacle

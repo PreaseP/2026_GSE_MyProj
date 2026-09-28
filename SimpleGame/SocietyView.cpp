@@ -1,0 +1,95 @@
+#include "stdafx.h"
+#include "SocietyView.h"
+#include "PrototypeWorld.h"
+#include "ActorDrawing.h"
+#include <cmath>
+
+namespace
+{
+    Color JobColor(WorldSociety::Job job)
+    {
+        switch (job)
+        {
+            case WorldSociety::Job::Hunter:
+                return Color(.25f, .85f, .55f);
+            case WorldSociety::Job::Merchant:
+                return Color(1, .72f, .18f);
+            case WorldSociety::Job::Raider:
+                return Color(.95f, .16f, .28f);
+            case WorldSociety::Job::Seeker:
+                return Color(.6f, .4f, 1);
+            default:
+                return Color(.9f, .35f, .12f);
+        }
+    }
+} // namespace
+
+void DrawSociety(Renderer& renderer, const PrototypeWorld& world)
+{
+    const auto& society = world.Society();
+    const WorldSociety::Position camera{world.CameraX(), world.CameraY()};
+    const double view = (renderer.Width() + renderer.Height()) / world.Scale();
+    for (const auto& town : society.Towns())
+    {
+        if (WorldSociety::Distance(camera, town.position) > view)
+        {
+            continue;
+        }
+        const Point p(town.position.x - 20, town.position.y - 20, 0);
+        ActorDrawing::Ring(renderer, {town.position.x, town.position.y, 0}, 78, Color(.12f, .8f, .85f));
+        renderer.DrawModel("society_market_v1", p,
+                           [&]()
+                           {
+                               renderer.Box(p.x - 5, p.y - 5, 0, 10, 10, 30, Color(.1f, .35f, .4f));
+                               renderer.Box(p.x - 12, p.y - 12, 30, 24, 24, 5, Color(.1f, .9f, .95f).Glow(2));
+                               renderer.Box(p.x - 18, p.y + 18, 0, 36, 8, 10, Color(.7f, .5f, .18f));
+                           });
+    }
+    for (const auto& person : society.People())
+    {
+        if (WorldSociety::Distance(camera, person.position) > view || !person.alive)
+        {
+            continue;
+        }
+        const Point p(person.position.x, person.position.y, 0);
+        if (person.job != WorldSociety::Job::Player)
+        {
+            const Color color = JobColor(person.job);
+            renderer.DrawModel("society_person_v1_" + std::to_string(static_cast<int>(person.job)), p,
+                               [&]()
+                               {
+                                   if (person.job == WorldSociety::Job::Machine)
+                                   {
+                                       renderer.Box(p.x - 12, p.y - 7, 18, 24, 14, 7, color);
+                                       renderer.Box(p.x - 4, p.y + 7, 20, 8, 2, 3,
+                                                    Color(1, .1f, .1f).Glow(2));
+                                   }
+                                   else
+                                   {
+                                       renderer.Box(p.x - 6, p.y - 5, 0, 5, 10, 10, Color(.12f, .15f, .22f));
+                                       renderer.Box(p.x + 1, p.y - 5, 0, 5, 10, 10, Color(.12f, .15f, .22f));
+                                       renderer.Box(p.x - 7, p.y - 6, 10, 14, 12, 16, color);
+                                       renderer.Box(p.x - 4, p.y - 4, 26, 8, 8, 8, Color(.85f, .7f, .6f));
+                                       // Every human fights through a companion drone, as specified by the
+                                       // story.
+                                       renderer.Box(p.x - 22, p.y - 8, 32, 10, 8, 4, color.Glow(1));
+                                   }
+                               });
+            const double hp = 24 * person.health / person.maxHealth;
+            renderer.Box(p.x - 12, p.y, 42, 24, 2, 2, Color(.15f, .1f, .15f));
+            renderer.Box(p.x - 12, p.y, 44, hp, 2, 2, color);
+            if (society.Selected() && society.Selected()->id == person.id)
+            {
+                ActorDrawing::Ring(renderer, p, 19, Color(1, .9f, .4f));
+            }
+        }
+        if (person.shotTime > 0)
+        {
+            const Point start(p.x - 17, p.y - 4, 34);
+            const Point end(person.shotEnd.x, person.shotEnd.y, 22);
+            renderer.Quad(start, {start.x + 1.5, start.y, start.z}, {end.x + 1.5, end.y, end.z}, end,
+                          person.job == WorldSociety::Job::Player ? Color(.1f, 1, 1).Glow(3)
+                                                                  : Color(1, .3f, .2f).Glow(2));
+        }
+    }
+}

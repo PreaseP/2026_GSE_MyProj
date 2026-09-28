@@ -101,19 +101,22 @@ namespace
         previous = now;
         dt = (std::min)(dt, .05f);
 
-        if (visible)
+        if (!paused)
         {
             const float horizontal =
                 float(keys['d'] || keys['D'] || arrows[1]) - float(keys['a'] || keys['A'] || arrows[0]);
             const float vertical =
                 float(keys['s'] || keys['S'] || arrows[3]) - float(keys['w'] || keys['W'] || arrows[2]);
-            if (!paused)
+            const auto updateStarted = Clock::now();
+            world.Update(dt, horizontal, vertical, keys[' '], renderer->Width(), renderer->Height());
+            if (visible)
             {
-                const auto updateStarted = Clock::now();
-                world.Update(dt, horizontal, vertical, keys[' '], renderer->Width(), renderer->Height());
                 profiler.AddUpdateTime(
                     std::chrono::duration<double, std::milli>(Clock::now() - updateStarted).count());
             }
+        }
+        if (visible)
+        {
             glutPostRedisplay();
         }
 
@@ -139,6 +142,21 @@ namespace
             case 'q':
             case 'Q':
                 world.ToggleRange();
+                break;
+            case 'e':
+            case 'E':
+            case 't':
+            case 'T':
+            case 'y':
+            case 'Y':
+            case 'k':
+            case 'K':
+            case 'n':
+            case 'N':
+                if (!paused)
+                {
+                    world.SocietyAction(static_cast<char>(key >= 'A' && key <= 'Z' ? key + 32 : key));
+                }
                 break;
             case 27:
                 glutLeaveMainLoop();
@@ -268,7 +286,7 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    SetWindowTextW(WindowFromDC(wglGetCurrentDC()), L"전승의 도시 | 레벨 1: 파밍 훈련");
+    SetWindowTextW(WindowFromDC(wglGetCurrentDC()), L"전승의 도시 | 살아가는 오픈월드");
     glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE, GLUT_ACTION_GLUTMAINLOOP_RETURNS);
     glewExperimental = GL_TRUE;
     const GLenum result = glewInit();
@@ -319,7 +337,8 @@ int main(int argc, char** argv)
     std::cout << u8"이동: WASD/방향키 | 달리기: 스페이스 | 확대·축소: 휠 | 청크 경계: C | 훈련 재시작: R | "
                  u8"도움말: H | 종료: Esc\n";
     std::cout << u8"후처리: P | 빛 번짐: B | 비넷: V | 가장자리 흐림: F | 노출 감소/증가: [ / ]\n";
-    std::cout << u8"자동 공격 | Q: 사거리 표시 | Tab: 일시정지 | 모든 아이템은 접근 시 자동 수집\n";
+    std::cout << u8"드론 자동 공격 | E: 부품 판매 | T: 치료 | Y: 강화 | K: PK | N: NPC 선택\n";
+    std::cout << u8"마을 3곳 / NPC 18명 / 고장 드론 15기 · 사망 즉시 부활 · R: 월드 전체 초기화\n";
     std::cout
         << u8"성능 로그: 약 1초 간격 | DrawCall은 월드·후처리 glDraw* 호출 횟수 (HUD glCallList 제외)\n";
     profiler.Initialize(*renderer);

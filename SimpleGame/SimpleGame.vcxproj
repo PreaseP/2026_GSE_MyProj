@@ -241,4 +241,10 @@
     <ClInclude Include="ProfileLogWriter.h" />
     <ClCompile Include="ProfileLogWriter.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="WorldSociety.h" />
+    <ClInclude Include="SocietyView.h" />
+    <ClCompile Include="WorldSociety.cpp" />
+    <ClCompile Include="SocietyView.cpp" />
+  </ItemGroup>
 </Project>
