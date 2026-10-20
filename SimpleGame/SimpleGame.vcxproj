@@ -247,4 +247,10 @@
     <ClCompile Include="WorldSociety.cpp" />
     <ClCompile Include="SocietyView.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="MonitoringSnapshot.h" />
+    <ClInclude Include="MonitoringPublisher.h" />
+    <ClCompile Include="MonitoringSnapshot.cpp" />
+    <ClCompile Include="MonitoringPublisher.cpp" />
+  </ItemGroup>
 </Project>

@@ -10,6 +10,8 @@ but WITHOUT ANY WARRANTY.
 #include "PrototypeWorld.h"
 #include "KoreanText.h"
 #include "FrameProfiler.h"
+#include "MonitoringSnapshot.h"
+#include "MonitoringPublisher.h"
 #include "Dependencies/freeglut.h"
 #include <algorithm>
 #include <chrono>
@@ -27,9 +29,15 @@ namespace
     std::unique_ptr<KoreanText> koreanText;
     PrototypeWorld world;
     FrameProfiler profiler;
+    MonitoringPublisher monitor;
     bool keys[256] = {}, arrows[4] = {}, visible = true, help = true, paused = false;
     using Clock = std::chrono::steady_clock;
     Clock::time_point previous = Clock::now();
+    Clock::time_point nextSnapshot = Clock::now();
+    std::uint64_t snapshotSequence = 0;
+    const std::string monitorSession =
+        std::to_string(GetCurrentProcessId()) + "-" +
+        std::to_string(std::chrono::system_clock::now().time_since_epoch().count());
 
     int ArrowIndex(int key)
     {
@@ -118,6 +126,12 @@ namespace
         if (visible)
         {
             glutPostRedisplay();
+        }
+        if (now >= nextSnapshot)
+        {
+            monitor.Publish(MonitoringSnapshot::Serialize(world.Society(), paused, world.Seed(),
+                                                          monitorSession, ++snapshotSequence));
+            nextSnapshot = now + std::chrono::milliseconds(500);
         }
 
         glutTimerFunc(16, Tick, 0);
@@ -338,11 +352,27 @@ int main(int argc, char** argv)
                  u8"도움말: H | 종료: Esc\n";
     std::cout << u8"후처리: P | 빛 번짐: B | 비넷: V | 가장자리 흐림: F | 노출 감소/증가: [ / ]\n";
     std::cout << u8"드론 자동 공격 | E: 부품 판매 | T: 치료 | Y: 강화 | K: PK | N: NPC 선택\n";
-    std::cout << u8"마을 3곳 / NPC 18명 / 고장 드론 15기 · 사망 즉시 부활 · R: 월드 전체 초기화\n";
+    size_t npcCount = 0, monsterCount = 0;
+    for (const auto& person : world.Society().People())
+    {
+        if (person.job == WorldSociety::Job::Machine)
+        {
+            ++monsterCount;
+        }
+        else if (person.job != WorldSociety::Job::Player)
+        {
+            ++npcCount;
+        }
+    }
+    std::cout << u8"마을 " << world.Society().Towns().size() << u8"곳 / NPC " << npcCount
+              << u8"명 / 고장 드론 " << monsterCount << u8"기 · 사망 즉시 부활 · R: 월드 전체 초기화\n";
     std::cout
         << u8"성능 로그: 약 1초 간격 | DrawCall은 월드·후처리 glDraw* 호출 횟수 (HUD glCallList 제외)\n";
     profiler.Initialize(*renderer);
+    monitor.Start();
+    std::cout << u8"모니터링: monitoring/start_monitor.cmd → http://127.0.0.1:8765 (JSON 0.5초 간격)\n";
     glutMainLoop();
+    monitor.Stop();
     profiler.Shutdown();
     // Close callback releases GPU objects while the context still exists.
     return 0;

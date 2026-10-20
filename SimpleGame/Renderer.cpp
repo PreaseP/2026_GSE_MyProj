@@ -234,6 +234,7 @@ void Renderer::Begin(double x, double y, float scale)
     cameraX = x;
     cameraY = y;
     zoom = scale;
+    visibilityFocusEnabled = false;
     ++frame;
     instances[0].clear();
     instances[1].clear();
@@ -309,6 +310,27 @@ void Renderer::CreatePrimitiveMeshes()
     projectionLocation = glGetUniformLocation(program, "u_Projection");
     offsetLocation = glGetUniformLocation(program, "u_Offset");
     boxLocation = glGetUniformLocation(program, "u_Box");
+    revealFocusLocation = glGetUniformLocation(program, "u_RevealFocus");
+    revealEnabledLocation = glGetUniformLocation(program, "u_RevealEnabled");
+}
+
+void Renderer::SetVisibilityFocus(Point position)
+{
+    visibilityFocus = position;
+    visibilityFocusEnabled = true;
+}
+
+void Renderer::DrawOccluder(Point minimum, Point maximum, const std::function<void()>& draw)
+{
+    const Point previousMinimum = occluderMinimum, previousMaximum = occluderMaximum;
+    const bool previousTagging = taggingOccluder;
+    occluderMinimum = minimum;
+    occluderMaximum = maximum;
+    taggingOccluder = true;
+    draw();
+    occluderMinimum = previousMinimum;
+    occluderMaximum = previousMaximum;
+    taggingOccluder = previousTagging;
 }
 
 void Renderer::AppendInstance(int type, Point origin, Point b, Point c, Point d, Color color)
@@ -320,7 +342,18 @@ void Renderer::AppendInstance(int type, Point origin, Point b, Point c, Point d,
                          {static_cast<float>(b.x), static_cast<float>(b.y), static_cast<float>(b.z)},
                          {static_cast<float>(c.x), static_cast<float>(c.y), static_cast<float>(c.z)},
                          {static_cast<float>(d.x), static_cast<float>(d.y), static_cast<float>(d.z)},
-                         {color.r, color.g, color.b, color.emission}};
+                         {color.r, color.g, color.b, color.emission},
+                         {},
+                         {}};
+    if (taggingOccluder)
+    {
+        instance.occluderMinimum[0] = static_cast<float>(occluderMinimum.x - base.x);
+        instance.occluderMinimum[1] = static_cast<float>(occluderMinimum.y - base.y);
+        instance.occluderMinimum[2] = static_cast<float>(occluderMinimum.z - base.z);
+        instance.occluderMaximum[0] = static_cast<float>(occluderMaximum.x - base.x);
+        instance.occluderMaximum[1] = static_cast<float>(occluderMaximum.y - base.y);
+        instance.occluderMaximum[2] = static_cast<float>(occluderMaximum.z - base.z);
+    }
     (capturing ? capturedInstances[type] : instances[type]).push_back(instance);
 }
 
@@ -403,6 +436,16 @@ void Renderer::DrawModel(const std::string& asset, Point origin, const std::func
             instance.origin[0] += static_cast<float>(offset.x);
             instance.origin[1] += static_cast<float>(offset.y);
             instance.origin[2] += static_cast<float>(offset.z);
+            if (instance.occluderMaximum[2] > instance.occluderMinimum[2])
+            {
+                const float translation[] = {static_cast<float>(offset.x), static_cast<float>(offset.y),
+                                             static_cast<float>(offset.z)};
+                for (int axis = 0; axis < 3; ++axis)
+                {
+                    instance.occluderMinimum[axis] += translation[axis];
+                    instance.occluderMaximum[axis] += translation[axis];
+                }
+            }
             instances[type].push_back(instance);
         }
     }
@@ -467,6 +510,16 @@ void Renderer::RebuildStaticBatch()
                 instance.origin[0] += static_cast<float>(offset.x);
                 instance.origin[1] += static_cast<float>(offset.y);
                 instance.origin[2] += static_cast<float>(offset.z);
+                if (instance.occluderMaximum[2] > instance.occluderMinimum[2])
+                {
+                    const float translation[] = {static_cast<float>(offset.x), static_cast<float>(offset.y),
+                                                 static_cast<float>(offset.z)};
+                    for (int axis = 0; axis < 3; ++axis)
+                    {
+                        instance.occluderMinimum[axis] += translation[axis];
+                        instance.occluderMaximum[axis] += translation[axis];
+                    }
+                }
                 merged[type].push_back(instance);
             }
         }
@@ -490,10 +543,15 @@ void Renderer::DrawInstances(int type, GLuint buffer, GLsizei count, Point offse
 
     glBindVertexArray(type == 0 ? vao : boxVao);
     glBindBuffer(GL_ARRAY_BUFFER, buffer);
-    const size_t offsets[] = {offsetof(Instance, origin), offsetof(Instance, b), offsetof(Instance, c),
-                              offsetof(Instance, d), offsetof(Instance, color)};
+    const size_t offsets[] = {offsetof(Instance, origin),
+                              offsetof(Instance, b),
+                              offsetof(Instance, c),
+                              offsetof(Instance, d),
+                              offsetof(Instance, color),
+                              offsetof(Instance, occluderMinimum),
+                              offsetof(Instance, occluderMaximum)};
 
-    for (GLuint index = 0; index < 5; ++index)
+    for (GLuint index = 0; index < 7; ++index)
     {
         glEnableVertexAttribArray(index + 2);
         glVertexAttribPointer(index + 2, index == 4 ? 4 : 3, GL_FLOAT, GL_FALSE, sizeof(Instance),
@@ -518,6 +576,9 @@ void Renderer::Flush()
     glUseProgram(program);
     glUniform1i(linearLocation, PostProcessingActive() ? 1 : 0);
     glUniform2f(projectionLocation, zoom * 2 / width, zoom * 2 / height);
+    glUniform1i(revealEnabledLocation, visibilityFocusEnabled ? 1 : 0);
+    glUniform3f(revealFocusLocation, static_cast<float>(visibilityFocus.x - cameraX),
+                static_cast<float>(visibilityFocus.y - cameraY), static_cast<float>(visibilityFocus.z));
 
     RebuildStaticBatch();
     const Point offset(batchOrigin.x - cameraX, batchOrigin.y - cameraY, batchOrigin.z);

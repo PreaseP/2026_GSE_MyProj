@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "palettes": [
+    {
+      "index": 0,
+      "name": "Cyberpunk_Default",
+      "materials": {
+        "skin": "#c58f78",
+        "hair": "#202736",
+        "cloth": "#304d60",
+        "cloth_light": "#728895",
+        "metal": "#263748",
+        "edge": "#526776",
+        "rubber": "#162330",
+        "cyan": "#43e5dd",
+        "amber": "#f4ac53",
+        "pink": "#de5c91",
+        "white": "#d1dfdc",
+        "eye": "#09151d",
+        "leaf": "#456f63",
+        "leaf_light": "#708b69",
+        "bark": "#514d49",
+        "rock": "#63727b",
+        "rock_light": "#8b9694",
+        "soil": "#3c4546"
+      }
+    }
+  ],
+  "note": "Mesh geometry is shared. Future color variations should override named materials per instance; do not duplicate geometry."
+}

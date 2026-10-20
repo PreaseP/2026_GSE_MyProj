@@ -1,0 +1,414 @@
+{
+  "fps": 30,
+  "method": "Evaluated Blender FK matrices and rigid sole vertices, every integer frame. In-place stance drift uses the documented external movement speed.",
+  "assets": [
+    {
+      "id": "NPC_CommonRig",
+      "clips": [
+        {
+          "name": "Idle",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 1.001,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "Walk",
+          "minFootSoleZ": -2e-06,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 7e-06,
+          "maxBoneAnglePerFrameDeg": 10.871,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "Run",
+          "minFootSoleZ": -4e-06,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 8e-06,
+          "maxBoneAnglePerFrameDeg": 14.669,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "TurnLeft45",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 10.023,
+          "loopMatrixDifference": null
+        },
+        {
+          "name": "TurnRight45",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 10.864,
+          "loopMatrixDifference": null
+        },
+        {
+          "name": "Jump",
+          "minFootSoleZ": -3e-06,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 19.667,
+          "loopMatrixDifference": null
+        }
+      ]
+    },
+    {
+      "id": "M01_Warden",
+      "clips": [
+        {
+          "name": "Idle",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 1.001,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "Walk",
+          "minFootSoleZ": -3e-06,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 8e-06,
+          "maxBoneAnglePerFrameDeg": 10.871,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "Run",
+          "minFootSoleZ": -5e-06,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 1e-05,
+          "maxBoneAnglePerFrameDeg": 14.669,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "TurnLeft45",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 10.023,
+          "loopMatrixDifference": null
+        },
+        {
+          "name": "TurnRight45",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 10.864,
+          "loopMatrixDifference": null
+        },
+        {
+          "name": "Jump",
+          "minFootSoleZ": -4e-06,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 19.666,
+          "loopMatrixDifference": null
+        }
+      ]
+    },
+    {
+      "id": "M02_Breaker",
+      "clips": [
+        {
+          "name": "Idle",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 1.001,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "Walk",
+          "minFootSoleZ": -3e-06,
+          "maxPlantedSoleHeight": 0.0,
+          "maxStanceDriftPerFrameM": 6e-06,
+          "maxBoneAnglePerFrameDeg": 10.871,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "Run",
+          "minFootSoleZ": -7e-06,
+          "maxPlantedSoleHeight": 0.0,
+          "maxStanceDriftPerFrameM": 6e-06,
+          "maxBoneAnglePerFrameDeg": 14.669,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "TurnLeft45",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 10.023,
+          "loopMatrixDifference": null
+        },
+        {
+          "name": "TurnRight45",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 10.864,
+          "loopMatrixDifference": null
+        },
+        {
+          "name": "Jump",
+          "minFootSoleZ": -5e-06,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 19.667,
+          "loopMatrixDifference": null
+        }
+      ]
+    },
+    {
+      "id": "M03_Slicer",
+      "clips": [
+        {
+          "name": "Idle",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 1.001,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "Walk",
+          "minFootSoleZ": -3e-06,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 7e-06,
+          "maxBoneAnglePerFrameDeg": 10.871,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "Run",
+          "minFootSoleZ": -5e-06,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 8e-06,
+          "maxBoneAnglePerFrameDeg": 14.669,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "TurnLeft45",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 10.023,
+          "loopMatrixDifference": null
+        },
+        {
+          "name": "TurnRight45",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 10.864,
+          "loopMatrixDifference": null
+        },
+        {
+          "name": "Jump",
+          "minFootSoleZ": -4e-06,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 19.667,
+          "loopMatrixDifference": null
+        }
+      ]
+    },
+    {
+      "id": "M04_Hound",
+      "clips": [
+        {
+          "name": "Idle",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 0.791,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "Walk",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0.0,
+          "maxStanceDriftPerFrameM": 1e-06,
+          "maxBoneAnglePerFrameDeg": 8.592,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "Run",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0.0,
+          "maxStanceDriftPerFrameM": 8e-06,
+          "maxBoneAnglePerFrameDeg": 13.991,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "TurnLeft45",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 8.061,
+          "loopMatrixDifference": null
+        },
+        {
+          "name": "TurnRight45",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 4.291,
+          "loopMatrixDifference": null
+        },
+        {
+          "name": "Jump",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 11.997,
+          "loopMatrixDifference": null
+        }
+      ]
+    },
+    {
+      "id": "M05_Hauler",
+      "clips": [
+        {
+          "name": "Idle",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 0.791,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "Walk",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0.0,
+          "maxStanceDriftPerFrameM": 0.0,
+          "maxBoneAnglePerFrameDeg": 7.648,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "Run",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0.0,
+          "maxStanceDriftPerFrameM": 7e-06,
+          "maxBoneAnglePerFrameDeg": 11.766,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "TurnLeft45",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 8.471,
+          "loopMatrixDifference": null
+        },
+        {
+          "name": "TurnRight45",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 4.222,
+          "loopMatrixDifference": null
+        },
+        {
+          "name": "Jump",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 11.352,
+          "loopMatrixDifference": null
+        }
+      ]
+    },
+    {
+      "id": "M06_Stalker",
+      "clips": [
+        {
+          "name": "Idle",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 0.791,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "Walk",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0.0,
+          "maxStanceDriftPerFrameM": 9e-06,
+          "maxBoneAnglePerFrameDeg": 10.338,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "Run",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0.0,
+          "maxStanceDriftPerFrameM": 8e-06,
+          "maxBoneAnglePerFrameDeg": 19.563,
+          "loopMatrixDifference": 0.0
+        },
+        {
+          "name": "TurnLeft45",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 10.597,
+          "loopMatrixDifference": null
+        },
+        {
+          "name": "TurnRight45",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 4.832,
+          "loopMatrixDifference": null
+        },
+        {
+          "name": "Jump",
+          "minFootSoleZ": -0.0,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 13.063,
+          "loopMatrixDifference": null
+        }
+      ]
+    },
+    {
+      "id": "M07_Wisp",
+      "clips": [
+        {
+          "name": "HoverIdle",
+          "minFootSoleZ": null,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 24.0,
+          "loopMatrixDifference": 7e-07
+        },
+        {
+          "name": "HoverMove",
+          "minFootSoleZ": null,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 40.003,
+          "loopMatrixDifference": 7e-07
+        },
+        {
+          "name": "TurnLeft45",
+          "minFootSoleZ": null,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 35.892,
+          "loopMatrixDifference": null
+        },
+        {
+          "name": "TurnRight45",
+          "minFootSoleZ": null,
+          "maxPlantedSoleHeight": 0,
+          "maxStanceDriftPerFrameM": 0,
+          "maxBoneAnglePerFrameDeg": 35.892,
+          "loopMatrixDifference": null
+        }
+      ]
+    }
+  ]
+}

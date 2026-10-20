@@ -22,3 +22,4 @@
 # Runtime model caches and profiling sessions.
 **/MeshCache/
 **/PerformanceLogs/
+__pycache__/

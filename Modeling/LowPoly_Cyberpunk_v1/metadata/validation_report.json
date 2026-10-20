@@ -1,0 +1,454 @@
+{
+  "status": "pass",
+  "date": "2026-10-20",
+  "checks": [
+    "GLB v2 headers and chunk lengths",
+    "Binary buffer bounds and alignment",
+    "Unique mesh names within each file",
+    "Finite float positions and normals",
+    "Accessor bounds recomputed from binary",
+    "Nonzero triangle area and matching outward face normals",
+    "Valid material and mesh references",
+    "All preset slot indices resolve to exported parts",
+    "Unique NPC example ids",
+    "SHA256 of all 65 individual mesh files"
+  ],
+  "meshCount": 65,
+  "npcPartCount": 40,
+  "environmentCount": 25,
+  "uniqueTriangles": 8648,
+  "npcTriangleRange": [
+    936,
+    1346
+  ],
+  "visualChecks": [
+    "12 NPC lineups",
+    "25 environment assets",
+    "Exploded part layout",
+    "3 NPC combinations from 4 angles",
+    "City-edge diorama"
+  ],
+  "notValidated": [
+    "Game import/rendering",
+    "External DCC import",
+    "Animation or rigging",
+    "All possible part combinations",
+    "Collision topology or watertightness"
+  ],
+  "glbFiles": [
+    {
+      "file": "meshes/environment/ENV_Building_AbandonedFactory.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 672
+    },
+    {
+      "file": "meshes/environment/ENV_Building_EternaLab.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 1092
+    },
+    {
+      "file": "meshes/environment/ENV_Building_Habitat.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 532
+    },
+    {
+      "file": "meshes/environment/ENV_Building_OutskirtsWorkshop.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 336
+    },
+    {
+      "file": "meshes/environment/ENV_Bush.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 84
+    },
+    {
+      "file": "meshes/environment/ENV_Grass_Clump.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 28
+    },
+    {
+      "file": "meshes/environment/ENV_Grass_Dry.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 28
+    },
+    {
+      "file": "meshes/environment/ENV_Ground_City.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 84
+    },
+    {
+      "file": "meshes/environment/ENV_Ground_Growth.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 100
+    },
+    {
+      "file": "meshes/environment/ENV_Ground_Outskirts.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 88
+    },
+    {
+      "file": "meshes/environment/ENV_Growth_UnknownMonolith.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 76
+    },
+    {
+      "file": "meshes/environment/ENV_Module_NeonSign.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 168
+    },
+    {
+      "file": "meshes/environment/ENV_Module_RoofHVAC.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 100
+    },
+    {
+      "file": "meshes/environment/ENV_Module_Skybridge.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 308
+    },
+    {
+      "file": "meshes/environment/ENV_Prop_Crate.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 112
+    },
+    {
+      "file": "meshes/environment/ENV_Prop_Pipe.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 84
+    },
+    {
+      "file": "meshes/environment/ENV_Prop_Streetlight.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 108
+    },
+    {
+      "file": "meshes/environment/ENV_Prop_Terminal.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 84
+    },
+    {
+      "file": "meshes/environment/ENV_Reed_Clump.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 100
+    },
+    {
+      "file": "meshes/environment/ENV_Rock_Boulder.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 28
+    },
+    {
+      "file": "meshes/environment/ENV_Rock_Layered.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 52
+    },
+    {
+      "file": "meshes/environment/ENV_Rock_Small.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 24
+    },
+    {
+      "file": "meshes/environment/ENV_Tree_Broadleaf.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 148
+    },
+    {
+      "file": "meshes/environment/ENV_Tree_Conifer.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 136
+    },
+    {
+      "file": "meshes/environment/ENV_Tree_Dead.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 64
+    },
+    {
+      "file": "meshes/npc/NPC_Accessory_01_Goggles.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 128
+    },
+    {
+      "file": "meshes/npc/NPC_Accessory_02_NeuralTemple.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 56
+    },
+    {
+      "file": "meshes/npc/NPC_Accessory_03_Respirator.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 68
+    },
+    {
+      "file": "meshes/npc/NPC_ArmL_00_Cloth.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 40
+    },
+    {
+      "file": "meshes/npc/NPC_ArmL_01_Armor.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 68
+    },
+    {
+      "file": "meshes/npc/NPC_ArmL_02_Ranger.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 40
+    },
+    {
+      "file": "meshes/npc/NPC_ArmL_03_Lab.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 40
+    },
+    {
+      "file": "meshes/npc/NPC_ArmR_00_Cloth.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 40
+    },
+    {
+      "file": "meshes/npc/NPC_ArmR_01_Armor.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 68
+    },
+    {
+      "file": "meshes/npc/NPC_ArmR_02_Ranger.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 40
+    },
+    {
+      "file": "meshes/npc/NPC_ArmR_03_Lab.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 40
+    },
+    {
+      "file": "meshes/npc/NPC_Back_01_SalvagePack.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 108
+    },
+    {
+      "file": "meshes/npc/NPC_Back_02_Quiver.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 156
+    },
+    {
+      "file": "meshes/npc/NPC_Back_03_DroneDock.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 116
+    },
+    {
+      "file": "meshes/npc/NPC_FootL_00_WorkBoot.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 84
+    },
+    {
+      "file": "meshes/npc/NPC_FootL_01_ArmoredBoot.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 84
+    },
+    {
+      "file": "meshes/npc/NPC_FootR_00_WorkBoot.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 84
+    },
+    {
+      "file": "meshes/npc/NPC_FootR_01_ArmoredBoot.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 84
+    },
+    {
+      "file": "meshes/npc/NPC_Gear_01_UtilityTool.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 56
+    },
+    {
+      "file": "meshes/npc/NPC_Gear_02_TechBow.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 96
+    },
+    {
+      "file": "meshes/npc/NPC_Hair_01_ShortSweep.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 42
+    },
+    {
+      "file": "meshes/npc/NPC_Hair_02_Bob.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 126
+    },
+    {
+      "file": "meshes/npc/NPC_Hair_03_Long.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 126
+    },
+    {
+      "file": "meshes/npc/NPC_Hair_04_Ponytail.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 102
+    },
+    {
+      "file": "meshes/npc/NPC_HandL_00_Shared.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 28
+    },
+    {
+      "file": "meshes/npc/NPC_HandR_00_Shared.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 28
+    },
+    {
+      "file": "meshes/npc/NPC_Head_00_Masculine.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 268
+    },
+    {
+      "file": "meshes/npc/NPC_Head_01_Feminine.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 268
+    },
+    {
+      "file": "meshes/npc/NPC_LegL_00_Cargo.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 56
+    },
+    {
+      "file": "meshes/npc/NPC_LegL_01_Armor.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 56
+    },
+    {
+      "file": "meshes/npc/NPC_LegL_02_Ranger.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 56
+    },
+    {
+      "file": "meshes/npc/NPC_LegR_00_Cargo.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 56
+    },
+    {
+      "file": "meshes/npc/NPC_LegR_01_Armor.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 56
+    },
+    {
+      "file": "meshes/npc/NPC_LegR_02_Ranger.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 56
+    },
+    {
+      "file": "meshes/npc/NPC_Torso_00_Casual_M.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 168
+    },
+    {
+      "file": "meshes/npc/NPC_Torso_01_Casual_F.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 168
+    },
+    {
+      "file": "meshes/npc/NPC_Torso_02_SecurityArmor.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 224
+    },
+    {
+      "file": "meshes/npc/NPC_Torso_03_Ranger.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 184
+    },
+    {
+      "file": "meshes/npc/NPC_Torso_04_Mechanic.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 252
+    },
+    {
+      "file": "meshes/npc/NPC_Torso_05_Researcher.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 196
+    },
+    {
+      "file": "scenes/ArtDirection_Diorama.glb",
+      "meshCount": 40,
+      "nodeCount": 75,
+      "trianglesStored": 4936
+    },
+    {
+      "file": "scenes/Environment_Catalog.glb",
+      "meshCount": 25,
+      "nodeCount": 25,
+      "trianglesStored": 4636
+    },
+    {
+      "file": "scenes/NPC_CombinationGallery.glb",
+      "meshCount": 40,
+      "nodeCount": 153,
+      "trianglesStored": 4012
+    },
+    {
+      "file": "scenes/NPC_PartLibrary.glb",
+      "meshCount": 40,
+      "nodeCount": 40,
+      "trianglesStored": 4012
+    }
+  ]
+}

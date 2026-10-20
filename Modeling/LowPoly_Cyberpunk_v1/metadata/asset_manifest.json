@@ -1,0 +1,1258 @@
+{
+  "version": "1.0.0",
+  "units": "meter",
+  "exportAxes": {
+    "up": "+Y",
+    "forward": "+Z",
+    "right": "+X"
+  },
+  "authorAxes": {
+    "up": "+Z",
+    "forward": "-Y"
+  },
+  "npcAnatomicalHeight": 1.8,
+  "npcHeadHeight": 0.6,
+  "npcHeadRatio": 3,
+  "hairMayExceedCrown": true,
+  "origin": "NPC: center between feet on ground. Environment: base center; skybridge: deck center. Ground tile upper surface is Z=0.",
+  "rigged": false,
+  "uvUnwrapped": false,
+  "textures": "None; flat material colors",
+  "assets": [
+    {
+      "name": "NPC_Head_00_Masculine",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Head_00_Masculine.glb",
+      "triangles": 268,
+      "boundsZUp": {
+        "min": [
+          -0.30100000000000005,
+          -0.2976620058851317,
+          1.135
+        ],
+        "max": [
+          0.30100000000000005,
+          0.23,
+          1.8
+        ]
+      },
+      "sha256": "fb0f243d10f0706564060365e8fc6c257148f5c3290747aa59ff522d8b8a5506"
+    },
+    {
+      "name": "NPC_Head_01_Feminine",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Head_01_Feminine.glb",
+      "triangles": 268,
+      "boundsZUp": {
+        "min": [
+          -0.30100000000000005,
+          -0.2976620058851317,
+          1.135
+        ],
+        "max": [
+          0.30100000000000005,
+          0.23,
+          1.8
+        ]
+      },
+      "sha256": "91f614a63a1a47e94ef490d1ce53f588eaf1b93c3306bcc67f11c3e03201c603"
+    },
+    {
+      "name": "NPC_Hair_01_ShortSweep",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Hair_01_ShortSweep.glb",
+      "triangles": 42,
+      "boundsZUp": {
+        "min": [
+          -0.302,
+          -0.29287678506104964,
+          1.63
+        ],
+        "max": [
+          0.302,
+          0.27,
+          1.85
+        ]
+      },
+      "sha256": "961b42d9163c8497d266ffd1c6a087f38073aaf74245dead0124d3cda7934ee0"
+    },
+    {
+      "name": "NPC_Hair_02_Bob",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Hair_02_Bob.glb",
+      "triangles": 126,
+      "boundsZUp": {
+        "min": [
+          -0.3305,
+          -0.29287678506104964,
+          1.38
+        ],
+        "max": [
+          0.3305,
+          0.27999999999999997,
+          1.85
+        ]
+      },
+      "sha256": "d89444808774aaf2ad6f6643c8d33fbdea9246a6241d221617fb3e4d710c4b61"
+    },
+    {
+      "name": "NPC_Hair_03_Long",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Hair_03_Long.glb",
+      "triangles": 126,
+      "boundsZUp": {
+        "min": [
+          -0.3305,
+          -0.29287678506104964,
+          1.0100000000000002
+        ],
+        "max": [
+          0.3305,
+          0.27999999999999997,
+          1.85
+        ]
+      },
+      "sha256": "c57272e8e297693f74c87dcfa256ee7201d94f5a09432851d90cef1a2cab6858"
+    },
+    {
+      "name": "NPC_Hair_04_Ponytail",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Hair_04_Ponytail.glb",
+      "triangles": 102,
+      "boundsZUp": {
+        "min": [
+          -0.40962800108442404,
+          -0.29287678506104964,
+          1.1144710995916987
+        ],
+        "max": [
+          0.302,
+          0.3887176071576169,
+          1.85
+        ]
+      },
+      "sha256": "f13820ba8c328acc2386fbaff720927eff56cfd04bb3d50532c338bcb4aab24b"
+    },
+    {
+      "name": "NPC_Torso_00_Casual_M",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Torso_00_Casual_M.glb",
+      "triangles": 168,
+      "boundsZUp": {
+        "min": [
+          -0.24,
+          -0.2005,
+          0.6599999999999999
+        ],
+        "max": [
+          0.24,
+          0.165,
+          1.19
+        ]
+      },
+      "sha256": "9330d0d6bb56b34ec1e4470f5f0af4df97425cda21dbcbea3eea29d65c07aec1"
+    },
+    {
+      "name": "NPC_Torso_01_Casual_F",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Torso_01_Casual_F.glb",
+      "triangles": 168,
+      "boundsZUp": {
+        "min": [
+          -0.225,
+          -0.2005,
+          0.6599999999999999
+        ],
+        "max": [
+          0.225,
+          0.165,
+          1.19
+        ]
+      },
+      "sha256": "4492e955eea885de6b198dd2dc68196e9279cdd6f3330f7a20ac767eaa8cf817"
+    },
+    {
+      "name": "NPC_Torso_02_SecurityArmor",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Torso_02_SecurityArmor.glb",
+      "triangles": 224,
+      "boundsZUp": {
+        "min": [
+          -0.24,
+          -0.25,
+          0.6599999999999999
+        ],
+        "max": [
+          0.24,
+          0.165,
+          1.19
+        ]
+      },
+      "sha256": "940bfde7a5de5d0216190dd913662f0ec09863abf44ab54c067ff6baf843f530"
+    },
+    {
+      "name": "NPC_Torso_03_Ranger",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Torso_03_Ranger.glb",
+      "triangles": 184,
+      "boundsZUp": {
+        "min": [
+          -0.24,
+          -0.23,
+          0.6599999999999999
+        ],
+        "max": [
+          0.24,
+          0.165,
+          1.19
+        ]
+      },
+      "sha256": "d3f8fa8c26b3a0aaea316e2b540da0ce8e3074ade51a4b65200ad2aab0f56de1"
+    },
+    {
+      "name": "NPC_Torso_04_Mechanic",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Torso_04_Mechanic.glb",
+      "triangles": 252,
+      "boundsZUp": {
+        "min": [
+          -0.24,
+          -0.245,
+          0.655
+        ],
+        "max": [
+          0.24,
+          0.165,
+          1.19
+        ]
+      },
+      "sha256": "4c73de6549643dc923973857c54e72c9da3e6c97fe29efa630bb755d31da68a2"
+    },
+    {
+      "name": "NPC_Torso_05_Researcher",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Torso_05_Researcher.glb",
+      "triangles": 196,
+      "boundsZUp": {
+        "min": [
+          -0.24,
+          -0.20750000000000002,
+          0.6599999999999999
+        ],
+        "max": [
+          0.24,
+          0.165,
+          1.19
+        ]
+      },
+      "sha256": "01a780f3c1df2184a8c1e0e9c2a45e92662b6c3f0cb8a7bfea1d845dd76a9ad4"
+    },
+    {
+      "name": "NPC_ArmL_00_Cloth",
+      "category": "npc",
+      "file": "meshes/npc/NPC_ArmL_00_Cloth.glb",
+      "triangles": 40,
+      "boundsZUp": {
+        "min": [
+          0.17579426000448578,
+          -0.09699484522385714,
+          0.7097915419178664
+        ],
+        "max": [
+          0.5035723822582779,
+          0.09699484522385712,
+          1.141050746058839
+        ]
+      },
+      "sha256": "ccfb1151cbe8ccffedd98b8c3d34b31e44d37491e7f88c44414917e386aad50c"
+    },
+    {
+      "name": "NPC_ArmL_01_Armor",
+      "category": "npc",
+      "file": "meshes/npc/NPC_ArmL_01_Armor.glb",
+      "triangles": 68,
+      "boundsZUp": {
+        "min": [
+          0.17579426000448578,
+          -0.155,
+          0.7097915419178664
+        ],
+        "max": [
+          0.5035723822582779,
+          0.155,
+          1.1800000000000002
+        ]
+      },
+      "sha256": "3cbcefd4a4e804aa107dbbcc29fc9fddaa1c49ef41463cc1bee4a8604e5500a6"
+    },
+    {
+      "name": "NPC_ArmL_02_Ranger",
+      "category": "npc",
+      "file": "meshes/npc/NPC_ArmL_02_Ranger.glb",
+      "triangles": 40,
+      "boundsZUp": {
+        "min": [
+          0.17579426000448578,
+          -0.09699484522385714,
+          0.7097915419178664
+        ],
+        "max": [
+          0.5035723822582779,
+          0.09699484522385712,
+          1.141050746058839
+        ]
+      },
+      "sha256": "bb6e385eee0347796fb703c67ac9651d499a197f453249f3828ace99920deba4"
+    },
+    {
+      "name": "NPC_ArmL_03_Lab",
+      "category": "npc",
+      "file": "meshes/npc/NPC_ArmL_03_Lab.glb",
+      "triangles": 40,
+      "boundsZUp": {
+        "min": [
+          0.17579426000448578,
+          -0.09699484522385714,
+          0.7097915419178664
+        ],
+        "max": [
+          0.5035723822582779,
+          0.09699484522385712,
+          1.141050746058839
+        ]
+      },
+      "sha256": "ac29d1accd606b8f1cd1939246aeb9af1d59be6cf156d8de1db620afe1a3f41d"
+    },
+    {
+      "name": "NPC_HandL_00_Shared",
+      "category": "npc",
+      "file": "meshes/npc/NPC_HandL_00_Shared.glb",
+      "triangles": 28,
+      "boundsZUp": {
+        "min": [
+          0.3635,
+          -0.085,
+          0.617
+        ],
+        "max": [
+          0.5065,
+          0.075,
+          0.7669999999999999
+        ]
+      },
+      "sha256": "da9206103d1a112d6a5962d1783aff90ccba7070a1c31e534165a701a7a88e4a"
+    },
+    {
+      "name": "NPC_LegL_00_Cargo",
+      "category": "npc",
+      "file": "meshes/npc/NPC_LegL_00_Cargo.glb",
+      "triangles": 56,
+      "boundsZUp": {
+        "min": [
+          0.012999999999999998,
+          -0.135,
+          0.175
+        ],
+        "max": [
+          0.2535,
+          0.135,
+          0.655
+        ]
+      },
+      "sha256": "de37c5cc3cfb6582f8ab28bc4003f4645f74d2dfa08aa52738c13b52e7be6324"
+    },
+    {
+      "name": "NPC_LegL_01_Armor",
+      "category": "npc",
+      "file": "meshes/npc/NPC_LegL_01_Armor.glb",
+      "triangles": 56,
+      "boundsZUp": {
+        "min": [
+          0.012999999999999998,
+          -0.1815,
+          0.175
+        ],
+        "max": [
+          0.22699999999999998,
+          0.135,
+          0.655
+        ]
+      },
+      "sha256": "290c317caefa57fe67fe16c703c3bdb67d974f52d570d6efa2139c0c7f00f652"
+    },
+    {
+      "name": "NPC_LegL_02_Ranger",
+      "category": "npc",
+      "file": "meshes/npc/NPC_LegL_02_Ranger.glb",
+      "triangles": 56,
+      "boundsZUp": {
+        "min": [
+          0.012999999999999998,
+          -0.16249999999999998,
+          0.175
+        ],
+        "max": [
+          0.22699999999999998,
+          0.135,
+          0.655
+        ]
+      },
+      "sha256": "12647365ed7a0fccd2911ab40685af1cc7db2af3b9ac77d8082ff8d9588c32d7"
+    },
+    {
+      "name": "NPC_FootL_00_WorkBoot",
+      "category": "npc",
+      "file": "meshes/npc/NPC_FootL_00_WorkBoot.glb",
+      "triangles": 84,
+      "boundsZUp": {
+        "min": [
+          0.0010000000000000009,
+          -0.236,
+          0.0
+        ],
+        "max": [
+          0.239,
+          0.14200000000000002,
+          0.2
+        ]
+      },
+      "sha256": "7b76034fb3f6c40dbe829fe971a9ad655a8dbee0b6391d4a8359cf062e9cfa6d"
+    },
+    {
+      "name": "NPC_FootL_01_ArmoredBoot",
+      "category": "npc",
+      "file": "meshes/npc/NPC_FootL_01_ArmoredBoot.glb",
+      "triangles": 84,
+      "boundsZUp": {
+        "min": [
+          0.0010000000000000009,
+          -0.236,
+          0.0
+        ],
+        "max": [
+          0.239,
+          0.14200000000000002,
+          0.2
+        ]
+      },
+      "sha256": "9469621798fcb7b16fad113704a746eec990424780158180de8190dd92ab1cea"
+    },
+    {
+      "name": "NPC_ArmR_00_Cloth",
+      "category": "npc",
+      "file": "meshes/npc/NPC_ArmR_00_Cloth.glb",
+      "triangles": 40,
+      "boundsZUp": {
+        "min": [
+          -0.5035723822582779,
+          -0.09699484522385714,
+          0.7097915419178664
+        ],
+        "max": [
+          -0.17579426000448578,
+          0.09699484522385712,
+          1.141050746058839
+        ]
+      },
+      "sha256": "aff790c9dad2d263b2892fb5492d6e285614700b82e5c7fcc46c8b1e82992340"
+    },
+    {
+      "name": "NPC_ArmR_01_Armor",
+      "category": "npc",
+      "file": "meshes/npc/NPC_ArmR_01_Armor.glb",
+      "triangles": 68,
+      "boundsZUp": {
+        "min": [
+          -0.5035723822582779,
+          -0.155,
+          0.7097915419178664
+        ],
+        "max": [
+          -0.17579426000448578,
+          0.155,
+          1.1800000000000002
+        ]
+      },
+      "sha256": "e2ee19b025a61d63a05bfc97a66fcf66c481046db516a97f5872dc702b814af1"
+    },
+    {
+      "name": "NPC_ArmR_02_Ranger",
+      "category": "npc",
+      "file": "meshes/npc/NPC_ArmR_02_Ranger.glb",
+      "triangles": 40,
+      "boundsZUp": {
+        "min": [
+          -0.5035723822582779,
+          -0.09699484522385714,
+          0.7097915419178664
+        ],
+        "max": [
+          -0.17579426000448578,
+          0.09699484522385712,
+          1.141050746058839
+        ]
+      },
+      "sha256": "e032921223621f701ce4fbff713c95472724cf68ce88f15c4a30f90d538a13cc"
+    },
+    {
+      "name": "NPC_ArmR_03_Lab",
+      "category": "npc",
+      "file": "meshes/npc/NPC_ArmR_03_Lab.glb",
+      "triangles": 40,
+      "boundsZUp": {
+        "min": [
+          -0.5035723822582779,
+          -0.09699484522385714,
+          0.7097915419178664
+        ],
+        "max": [
+          -0.17579426000448578,
+          0.09699484522385712,
+          1.141050746058839
+        ]
+      },
+      "sha256": "1c019695bdfad42ab8bdebfd6b174cc5ce76ec60d9045ab2fee4a4da5f2e0806"
+    },
+    {
+      "name": "NPC_HandR_00_Shared",
+      "category": "npc",
+      "file": "meshes/npc/NPC_HandR_00_Shared.glb",
+      "triangles": 28,
+      "boundsZUp": {
+        "min": [
+          -0.5065,
+          -0.085,
+          0.617
+        ],
+        "max": [
+          -0.3635,
+          0.075,
+          0.7669999999999999
+        ]
+      },
+      "sha256": "d00817c9bdbe54e923568904da932d33d517d702c888b480a1b64415fa4de8ba"
+    },
+    {
+      "name": "NPC_LegR_00_Cargo",
+      "category": "npc",
+      "file": "meshes/npc/NPC_LegR_00_Cargo.glb",
+      "triangles": 56,
+      "boundsZUp": {
+        "min": [
+          -0.2535,
+          -0.135,
+          0.175
+        ],
+        "max": [
+          -0.012999999999999998,
+          0.135,
+          0.655
+        ]
+      },
+      "sha256": "e8a9dcb77c523572a0182ab8372daab31b5ad597dad6433919d21c1d48061cee"
+    },
+    {
+      "name": "NPC_LegR_01_Armor",
+      "category": "npc",
+      "file": "meshes/npc/NPC_LegR_01_Armor.glb",
+      "triangles": 56,
+      "boundsZUp": {
+        "min": [
+          -0.22699999999999998,
+          -0.1815,
+          0.175
+        ],
+        "max": [
+          -0.012999999999999998,
+          0.135,
+          0.655
+        ]
+      },
+      "sha256": "543721a51f07cd3ecf6426e3daf51fa7bc9504ce3ccb95962be2d90fda681ad6"
+    },
+    {
+      "name": "NPC_LegR_02_Ranger",
+      "category": "npc",
+      "file": "meshes/npc/NPC_LegR_02_Ranger.glb",
+      "triangles": 56,
+      "boundsZUp": {
+        "min": [
+          -0.22699999999999998,
+          -0.16249999999999998,
+          0.175
+        ],
+        "max": [
+          -0.012999999999999998,
+          0.135,
+          0.655
+        ]
+      },
+      "sha256": "78cbd45831322077f2e6e757adc43f535b91bc296d5619e632ef9dd835bf1106"
+    },
+    {
+      "name": "NPC_FootR_00_WorkBoot",
+      "category": "npc",
+      "file": "meshes/npc/NPC_FootR_00_WorkBoot.glb",
+      "triangles": 84,
+      "boundsZUp": {
+        "min": [
+          -0.239,
+          -0.236,
+          0.0
+        ],
+        "max": [
+          -0.0010000000000000009,
+          0.14200000000000002,
+          0.2
+        ]
+      },
+      "sha256": "a2cdd41289a11e6a3a31e0da2cf02466772dbf4979bb68d9e160783bd2afc22b"
+    },
+    {
+      "name": "NPC_FootR_01_ArmoredBoot",
+      "category": "npc",
+      "file": "meshes/npc/NPC_FootR_01_ArmoredBoot.glb",
+      "triangles": 84,
+      "boundsZUp": {
+        "min": [
+          -0.239,
+          -0.236,
+          0.0
+        ],
+        "max": [
+          -0.0010000000000000009,
+          0.14200000000000002,
+          0.2
+        ]
+      },
+      "sha256": "9625abdd1c402dd732aa885678e8a0b050d60326135706cecc441b760ac06e70"
+    },
+    {
+      "name": "NPC_Back_01_SalvagePack",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Back_01_SalvagePack.glb",
+      "triangles": 108,
+      "boundsZUp": {
+        "min": [
+          -0.20700000000000002,
+          0.145,
+          0.77
+        ],
+        "max": [
+          0.18,
+          0.56,
+          1.2
+        ]
+      },
+      "sha256": "ad3f7d20962c39c00187aff647c53d4d34d4ae433d22df012f981ec1713f5c1d"
+    },
+    {
+      "name": "NPC_Back_02_Quiver",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Back_02_Quiver.glb",
+      "triangles": 156,
+      "boundsZUp": {
+        "min": [
+          -0.10377641290737884,
+          0.145,
+          0.765
+        ],
+        "max": [
+          0.2147483022548853,
+          0.525,
+          1.4949999999999999
+        ]
+      },
+      "sha256": "369f93e15ebaac78ac915a414886b532236ed53aad314f04ff7cabb680e9ee82"
+    },
+    {
+      "name": "NPC_Back_03_DroneDock",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Back_03_DroneDock.glb",
+      "triangles": 116,
+      "boundsZUp": {
+        "min": [
+          -0.175,
+          0.145,
+          0.87
+        ],
+        "max": [
+          0.175,
+          0.5175000000000001,
+          1.13
+        ]
+      },
+      "sha256": "c6b2cc5bedf273d3e3df966514502c5a8a13f6d377f38029435e00e78df00460"
+    },
+    {
+      "name": "NPC_Accessory_01_Goggles",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Accessory_01_Goggles.glb",
+      "triangles": 128,
+      "boundsZUp": {
+        "min": [
+          -0.2,
+          -0.31,
+          1.6424999999999998
+        ],
+        "max": [
+          0.2,
+          -0.2175,
+          1.7575
+        ]
+      },
+      "sha256": "cd0a47e66789fc5f954a00c74b347646bdeee4c5c6cc8d90b10405776572dd0b"
+    },
+    {
+      "name": "NPC_Accessory_02_NeuralTemple",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Accessory_02_NeuralTemple.glb",
+      "triangles": 56,
+      "boundsZUp": {
+        "min": [
+          0.25749999999999995,
+          -0.16,
+          1.46
+        ],
+        "max": [
+          0.3265,
+          0.04000000000000001,
+          1.6
+        ]
+      },
+      "sha256": "fbbdf3415c741ff129f68609a59424e3e54cd695d432e0b5ec92796b90d1f3d9"
+    },
+    {
+      "name": "NPC_Accessory_03_Respirator",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Accessory_03_Respirator.glb",
+      "triangles": 68,
+      "boundsZUp": {
+        "min": [
+          -0.17763139720814414,
+          -0.35,
+          1.3099999999999998
+        ],
+        "max": [
+          0.17763139720814414,
+          -0.2,
+          1.45
+        ]
+      },
+      "sha256": "ac72a9975727cd168f09a23e6b666bfca5942bf9f73ac56ec0bb97b62de01f79"
+    },
+    {
+      "name": "NPC_Gear_01_UtilityTool",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Gear_01_UtilityTool.glb",
+      "triangles": 56,
+      "boundsZUp": {
+        "min": [
+          -0.38,
+          -0.07,
+          0.525
+        ],
+        "max": [
+          -0.24,
+          0.030000000000000002,
+          0.8200000000000001
+        ]
+      },
+      "sha256": "42ecca390562cd99e376167633a25d0bffae33a691af5c96693864bffe2c07f8"
+    },
+    {
+      "name": "NPC_Gear_02_TechBow",
+      "category": "npc",
+      "file": "meshes/npc/NPC_Gear_02_TechBow.glb",
+      "triangles": 96,
+      "boundsZUp": {
+        "min": [
+          0.3708504658430023,
+          -0.03204293994002423,
+          0.14908090844425032
+        ],
+        "max": [
+          0.5264655938633197,
+          0.05559405687576097,
+          1.2709190915557498
+        ]
+      },
+      "sha256": "91b760fdc7c8f4ae59e06f951315601b052badf45b9704d91f8fe8aa30e98ae3"
+    },
+    {
+      "name": "ENV_Building_Habitat",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Building_Habitat.glb",
+      "triangles": 532,
+      "boundsZUp": {
+        "min": [
+          -1.6900000000000002,
+          -1.4500000000000002,
+          0.0
+        ],
+        "max": [
+          1.6900000000000002,
+          1.3900000000000001,
+          4.919999999999999
+        ]
+      },
+      "sha256": "94f2412a10dd22bcfc9978b48c5e37ec89e16cd49664680324fcd95e3b927bdb"
+    },
+    {
+      "name": "ENV_Building_EternaLab",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Building_EternaLab.glb",
+      "triangles": 1092,
+      "boundsZUp": {
+        "min": [
+          -1.99,
+          -1.8025,
+          0.0
+        ],
+        "max": [
+          1.99,
+          1.6900000000000002,
+          7.319999999999999
+        ]
+      },
+      "sha256": "00fb3e27097d545b28896f629fcd2e453556f5b935b0bc79bf07e0fb522322d3"
+    },
+    {
+      "name": "ENV_Building_AbandonedFactory",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Building_AbandonedFactory.glb",
+      "triangles": 672,
+      "boundsZUp": {
+        "min": [
+          -2.59,
+          -1.9500000000000002,
+          0.0
+        ],
+        "max": [
+          2.59,
+          1.8900000000000001,
+          4.8
+        ]
+      },
+      "sha256": "d0a2a564ce6354fec7c430cd91a47ce788279ab3f1f5035315b149875023e37a"
+    },
+    {
+      "name": "ENV_Building_OutskirtsWorkshop",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Building_OutskirtsWorkshop.glb",
+      "triangles": 336,
+      "boundsZUp": {
+        "min": [
+          -1.75,
+          -1.7200000000000002,
+          0.0
+        ],
+        "max": [
+          1.75,
+          1.35,
+          2.81
+        ]
+      },
+      "sha256": "4b7dfbbf72b975613addf85db7d40ae18d1720da59fc55ec70edb517420ea0fd"
+    },
+    {
+      "name": "ENV_Module_RoofHVAC",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Module_RoofHVAC.glb",
+      "triangles": 100,
+      "boundsZUp": {
+        "min": [
+          -0.575,
+          -0.4,
+          0.0
+        ],
+        "max": [
+          0.575,
+          0.4,
+          0.8
+        ]
+      },
+      "sha256": "8f2a995678332325e0db3820158d0cf072647c5d671da97ce643299eb97df282"
+    },
+    {
+      "name": "ENV_Module_NeonSign",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Module_NeonSign.glb",
+      "triangles": 168,
+      "boundsZUp": {
+        "min": [
+          -0.24,
+          -0.1295,
+          0.0
+        ],
+        "max": [
+          0.24,
+          0.1,
+          1.8
+        ]
+      },
+      "sha256": "b4e19088ba8f665bd1731895f0db6a9137e39701ab91c639fb51ad7d914cb502"
+    },
+    {
+      "name": "ENV_Module_Skybridge",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Module_Skybridge.glb",
+      "triangles": 308,
+      "boundsZUp": {
+        "min": [
+          -2.0,
+          -0.5775,
+          -0.1
+        ],
+        "max": [
+          2.0,
+          0.5775,
+          0.6375
+        ]
+      },
+      "sha256": "47de7ce79c2a149671149b3fa0a251e285b50d1bac2e7392aaedb267a6346348"
+    },
+    {
+      "name": "ENV_Prop_Streetlight",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Prop_Streetlight.glb",
+      "triangles": 108,
+      "boundsZUp": {
+        "min": [
+          -0.19,
+          -0.665,
+          0.0
+        ],
+        "max": [
+          0.19,
+          0.19,
+          3.32
+        ]
+      },
+      "sha256": "984f9bab9310a70fa9c703da3e92aae4ac32e3b63bf2d7752b405e3f9424ebde"
+    },
+    {
+      "name": "ENV_Prop_Terminal",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Prop_Terminal.glb",
+      "triangles": 84,
+      "boundsZUp": {
+        "min": [
+          -0.4,
+          -0.3,
+          0.0
+        ],
+        "max": [
+          0.4,
+          0.3,
+          1.2
+        ]
+      },
+      "sha256": "7a8e42dc9215f43a31ba93fa9107e61def07d21ee3a365b2ade9db97758eb22b"
+    },
+    {
+      "name": "ENV_Prop_Crate",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Prop_Crate.glb",
+      "triangles": 112,
+      "boundsZUp": {
+        "min": [
+          -0.45,
+          -0.38,
+          0.0
+        ],
+        "max": [
+          0.45,
+          0.35,
+          0.76
+        ]
+      },
+      "sha256": "c0a4f1cdb5be1fb18f7ded02464790ba7f58d2805666c8980ab91b7d528cab6a"
+    },
+    {
+      "name": "ENV_Prop_Pipe",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Prop_Pipe.glb",
+      "triangles": 84,
+      "boundsZUp": {
+        "min": [
+          -0.9,
+          -0.23,
+          -0.05000000000000002
+        ],
+        "max": [
+          0.9,
+          0.23,
+          0.41000000000000003
+        ]
+      },
+      "sha256": "98dfebd69a20703cd874413586feefafa447abaab0b7aa616acf91e84da80f69"
+    },
+    {
+      "name": "ENV_Growth_UnknownMonolith",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Growth_UnknownMonolith.glb",
+      "triangles": 76,
+      "boundsZUp": {
+        "min": [
+          -0.475,
+          -0.4,
+          0.0
+        ],
+        "max": [
+          0.475,
+          0.4,
+          2.2
+        ]
+      },
+      "sha256": "f554409636c7a153b8d8957d12d746cbe267799d0681899605b876b7eacf557b"
+    },
+    {
+      "name": "ENV_Tree_Broadleaf",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Tree_Broadleaf.glb",
+      "triangles": 148,
+      "boundsZUp": {
+        "min": [
+          -0.9348225008186016,
+          -0.6464609597686477,
+          -0.004639225223678752
+        ],
+        "max": [
+          0.9864762315683945,
+          0.6118309459451748,
+          2.69
+        ]
+      },
+      "sha256": "52cd2a6d1562ccf58da783f064aa58b0407d31a5c6122ca8e979c5bdbfb1ee69"
+    },
+    {
+      "name": "ENV_Tree_Conifer",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Tree_Conifer.glb",
+      "triangles": 136,
+      "boundsZUp": {
+        "min": [
+          -0.79,
+          -0.7701930506236407,
+          -0.004639225223678752
+        ],
+        "max": [
+          0.7117654056429111,
+          0.7701930506236407,
+          2.98
+        ]
+      },
+      "sha256": "191ce5dd770f703ef0cfa8f3094d6f95e2d2bb0bb8919a0c83fc9c95f5378f25"
+    },
+    {
+      "name": "ENV_Tree_Dead",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Tree_Dead.glb",
+      "triangles": 64,
+      "boundsZUp": {
+        "min": [
+          -0.5407180970633988,
+          -0.16573774507091002,
+          -0.004639225223678752
+        ],
+        "max": [
+          0.5407180970633988,
+          0.16573774507091002,
+          1.733991442172685
+        ]
+      },
+      "sha256": "70ef3f2dbe7633dc0c108a8aebbaa75afcc403bd5a055e01b62de96dfd65cbda"
+    },
+    {
+      "name": "ENV_Rock_Small",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Rock_Small.glb",
+      "triangles": 24,
+      "boundsZUp": {
+        "min": [
+          -0.35741110890739186,
+          -0.25492797885984153,
+          -0.05760000000000001
+        ],
+        "max": [
+          0.35741110890739186,
+          0.2549279788598416,
+          0.4032
+        ]
+      },
+      "sha256": "858a02f9fbbaaf17c5cca3b448f75a22216e1456b1013d3962f99a088ed70085"
+    },
+    {
+      "name": "ENV_Rock_Boulder",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Rock_Boulder.glb",
+      "triangles": 28,
+      "boundsZUp": {
+        "min": [
+          -0.8044662248847052,
+          -0.6509364587208921,
+          -0.13600000000000007
+        ],
+        "max": [
+          0.8438873404757863,
+          0.6160666986478721,
+          0.952
+        ]
+      },
+      "sha256": "17e6e26c6a8400a8c98aa9244d5d2a5f84527aa97ed9f9424aa6a4875229f593"
+    },
+    {
+      "name": "ENV_Rock_Layered",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Rock_Layered.glb",
+      "triangles": 52,
+      "boundsZUp": {
+        "min": [
+          -0.615541354229397,
+          -0.47396684275663575,
+          -0.09920000000000001
+        ],
+        "max": [
+          0.6767638861342399,
+          0.5124840916197337,
+          0.98
+        ]
+      },
+      "sha256": "231dcc2437cd916a8e7814ff8caa4b62df94156c0d87d6cd7199a16025c20848"
+    },
+    {
+      "name": "ENV_Grass_Clump",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Grass_Clump.glb",
+      "triangles": 28,
+      "boundsZUp": {
+        "min": [
+          -0.28575941223448553,
+          -0.2889379081636752,
+          0.0
+        ],
+        "max": [
+          0.29000000000000004,
+          0.2804877939681427,
+          0.41000000000000003
+        ]
+      },
+      "sha256": "fe94b223a1e5eaf0a901617234859e4b2379c5ee08a668c8ece53a7145b884c6"
+    },
+    {
+      "name": "ENV_Grass_Dry",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Grass_Dry.glb",
+      "triangles": 28,
+      "boundsZUp": {
+        "min": [
+          -0.28575941223448553,
+          -0.2889379081636752,
+          0.0
+        ],
+        "max": [
+          0.29000000000000004,
+          0.2804877939681427,
+          0.41000000000000003
+        ]
+      },
+      "sha256": "1194ffb6d893c6fa817248ce8b9ba0df55b624f68c1fae4404c42d1c980da53e"
+    },
+    {
+      "name": "ENV_Reed_Clump",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Reed_Clump.glb",
+      "triangles": 100,
+      "boundsZUp": {
+        "min": [
+          -0.28575941223448553,
+          -0.2889379081636752,
+          0.0
+        ],
+        "max": [
+          0.29000000000000004,
+          0.22963337993072394,
+          0.8500000000000001
+        ]
+      },
+      "sha256": "16cf7bffd160622bd06cd07bff9c50048432e869100a58a298345b63d2cf8d4e"
+    },
+    {
+      "name": "ENV_Bush",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Bush.glb",
+      "triangles": 84,
+      "boundsZUp": {
+        "min": [
+          -0.6485723411222142,
+          -0.42847549036187893,
+          -0.032499999999999946
+        ],
+        "max": [
+          0.6966200588513172,
+          0.41392067026982415,
+          0.7424999999999999
+        ]
+      },
+      "sha256": "3ef3febb44b3012e674c71282ae1a41f1e3662f949820ef95132328fbe107339"
+    },
+    {
+      "name": "ENV_Ground_Outskirts",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Ground_Outskirts.glb",
+      "triangles": 88,
+      "boundsZUp": {
+        "min": [
+          -1.0,
+          -1.0,
+          -0.12
+        ],
+        "max": [
+          1.0,
+          1.0,
+          0.10500000000000001
+        ]
+      },
+      "sha256": "2ee3d489db10282055fbd4572adfaf162b55dd74235cd68f04f8b777a3818fb7"
+    },
+    {
+      "name": "ENV_Ground_City",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Ground_City.glb",
+      "triangles": 84,
+      "boundsZUp": {
+        "min": [
+          -1.0,
+          -1.0,
+          -0.12
+        ],
+        "max": [
+          1.0,
+          1.0,
+          0.012
+        ]
+      },
+      "sha256": "705ced24c6ad10548fdc555d93708938010bbbcc336fc4528ddb403718de4d83"
+    },
+    {
+      "name": "ENV_Ground_Growth",
+      "category": "environment",
+      "file": "meshes/environment/ENV_Ground_Growth.glb",
+      "triangles": 100,
+      "boundsZUp": {
+        "min": [
+          -1.0,
+          -1.0,
+          -0.12
+        ],
+        "max": [
+          1.0,
+          1.0,
+          0.165
+        ]
+      },
+      "sha256": "6c310d788b3819b55ef8f11e8a96b28ea29ec967c39850c84291000c28c884eb"
+    }
+  ]
+}

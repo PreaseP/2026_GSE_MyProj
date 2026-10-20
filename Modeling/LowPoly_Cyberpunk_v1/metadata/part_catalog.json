@@ -1,0 +1,238 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "1.0.0",
+  "indexPolicy": "Independent slot indices; -1=None; append-only; never renumber or reuse retired indices",
+  "slotOrder": [
+    "Head",
+    "Hair",
+    "Torso",
+    "ArmL",
+    "ArmR",
+    "HandL",
+    "HandR",
+    "LegL",
+    "LegR",
+    "FootL",
+    "FootR",
+    "Back",
+    "Accessory",
+    "Gear"
+  ],
+  "requiredSlots": [
+    "Head",
+    "Torso",
+    "ArmL",
+    "ArmR",
+    "HandL",
+    "HandR",
+    "LegL",
+    "LegR",
+    "FootL",
+    "FootR"
+  ],
+  "slots": {
+    "Head": [
+      {
+        "index": 0,
+        "mesh": "NPC_Head_00_Masculine"
+      },
+      {
+        "index": 1,
+        "mesh": "NPC_Head_01_Feminine"
+      }
+    ],
+    "Hair": [
+      {
+        "index": 1,
+        "mesh": "NPC_Hair_01_ShortSweep"
+      },
+      {
+        "index": 2,
+        "mesh": "NPC_Hair_02_Bob"
+      },
+      {
+        "index": 3,
+        "mesh": "NPC_Hair_03_Long"
+      },
+      {
+        "index": 4,
+        "mesh": "NPC_Hair_04_Ponytail"
+      }
+    ],
+    "Torso": [
+      {
+        "index": 0,
+        "mesh": "NPC_Torso_00_Casual_M"
+      },
+      {
+        "index": 1,
+        "mesh": "NPC_Torso_01_Casual_F"
+      },
+      {
+        "index": 2,
+        "mesh": "NPC_Torso_02_SecurityArmor"
+      },
+      {
+        "index": 3,
+        "mesh": "NPC_Torso_03_Ranger"
+      },
+      {
+        "index": 4,
+        "mesh": "NPC_Torso_04_Mechanic"
+      },
+      {
+        "index": 5,
+        "mesh": "NPC_Torso_05_Researcher"
+      }
+    ],
+    "ArmL": [
+      {
+        "index": 0,
+        "mesh": "NPC_ArmL_00_Cloth"
+      },
+      {
+        "index": 1,
+        "mesh": "NPC_ArmL_01_Armor"
+      },
+      {
+        "index": 2,
+        "mesh": "NPC_ArmL_02_Ranger"
+      },
+      {
+        "index": 3,
+        "mesh": "NPC_ArmL_03_Lab"
+      }
+    ],
+    "HandL": [
+      {
+        "index": 0,
+        "mesh": "NPC_HandL_00_Shared"
+      }
+    ],
+    "LegL": [
+      {
+        "index": 0,
+        "mesh": "NPC_LegL_00_Cargo"
+      },
+      {
+        "index": 1,
+        "mesh": "NPC_LegL_01_Armor"
+      },
+      {
+        "index": 2,
+        "mesh": "NPC_LegL_02_Ranger"
+      }
+    ],
+    "FootL": [
+      {
+        "index": 0,
+        "mesh": "NPC_FootL_00_WorkBoot"
+      },
+      {
+        "index": 1,
+        "mesh": "NPC_FootL_01_ArmoredBoot"
+      }
+    ],
+    "ArmR": [
+      {
+        "index": 0,
+        "mesh": "NPC_ArmR_00_Cloth"
+      },
+      {
+        "index": 1,
+        "mesh": "NPC_ArmR_01_Armor"
+      },
+      {
+        "index": 2,
+        "mesh": "NPC_ArmR_02_Ranger"
+      },
+      {
+        "index": 3,
+        "mesh": "NPC_ArmR_03_Lab"
+      }
+    ],
+    "HandR": [
+      {
+        "index": 0,
+        "mesh": "NPC_HandR_00_Shared"
+      }
+    ],
+    "LegR": [
+      {
+        "index": 0,
+        "mesh": "NPC_LegR_00_Cargo"
+      },
+      {
+        "index": 1,
+        "mesh": "NPC_LegR_01_Armor"
+      },
+      {
+        "index": 2,
+        "mesh": "NPC_LegR_02_Ranger"
+      }
+    ],
+    "FootR": [
+      {
+        "index": 0,
+        "mesh": "NPC_FootR_00_WorkBoot"
+      },
+      {
+        "index": 1,
+        "mesh": "NPC_FootR_01_ArmoredBoot"
+      }
+    ],
+    "Back": [
+      {
+        "index": 1,
+        "mesh": "NPC_Back_01_SalvagePack"
+      },
+      {
+        "index": 2,
+        "mesh": "NPC_Back_02_Quiver"
+      },
+      {
+        "index": 3,
+        "mesh": "NPC_Back_03_DroneDock"
+      }
+    ],
+    "Accessory": [
+      {
+        "index": 1,
+        "mesh": "NPC_Accessory_01_Goggles"
+      },
+      {
+        "index": 2,
+        "mesh": "NPC_Accessory_02_NeuralTemple"
+      },
+      {
+        "index": 3,
+        "mesh": "NPC_Accessory_03_Respirator"
+      }
+    ],
+    "Gear": [
+      {
+        "index": 1,
+        "mesh": "NPC_Gear_01_UtilityTool"
+      },
+      {
+        "index": 2,
+        "mesh": "NPC_Gear_02_TechBow"
+      }
+    ]
+  },
+  "compatibility": {
+    "allHeadsFitAllHair": true,
+    "allTorsosFitAllHeads": true,
+    "armSidesIndependent": true,
+    "legSidesIndependent": true,
+    "suggestedArmIndicesByTorso": [
+      0,
+      0,
+      1,
+      2,
+      0,
+      3
+    ],
+    "hairAccessoryRule": "All supplied hair and accessories use reserved face/temple clearances; long hair may overlap back gear in motion; animation clearance must be checked after rigging."
+  }
+}

@@ -31,9 +31,22 @@ void HudActor::OnDraw(RenderContext& context) const
              L" · 처치 " + std::to_wstring(player.kills) + L" · PK " +
              (society.PK() ? L"켜짐: 선택 인물 공격" : L"꺼짐: 적대 대상만 공격"),
          gold);
+    size_t npcCount = 0, monsterCount = 0;
+    for (const auto& person : society.People())
+    {
+        if (person.job == WorldSociety::Job::Machine)
+        {
+            ++monsterCount;
+        }
+        else if (person.job != WorldSociety::Job::Player)
+        {
+            ++npcCount;
+        }
+    }
     Text(20, 100,
-         L"NPC 18명 / 몹 15기 · 거래 " + std::to_wstring(society.Trades()) + L"회 · 즉시 부활 " +
-             std::to_wstring(society.Respawns()) + L"회 · 세계 시간 " +
+         L"NPC " + std::to_wstring(npcCount) + L"명 / 몹 " + std::to_wstring(monsterCount) + L"기 · 마을 " +
+             std::to_wstring(society.Towns().size()) + L"곳 · 거래 " + std::to_wstring(society.Trades()) +
+             L"회 · 즉시 부활 " + std::to_wstring(society.Respawns()) + L"회 · 세계 시간 " +
              std::to_wstring(static_cast<int>(society.Time())) + L"초" +
              (context.paused ? L" [일시정지]" : L""),
          white);
@@ -48,14 +61,15 @@ void HudActor::OnDraw(RenderContext& context) const
     }
     else
     {
-        Text(20, 124, L"위험 구역 · 고장 드론과 약탈자를 경계하세요. 청록색 고리는 마을입니다.", gold);
+        Text(20, 124, L"마을 밖 위험 구역 · 고장 드론과 약탈자 경계 · 인접 거점 중심까지 도보 약 21.5초",
+             gold);
     }
     if (const auto* person = society.Selected())
     {
         Text(20, 151,
-             L"관찰 #" + std::to_wstring(person->id) + L" " + WorldSociety::JobName(person->job) + L" / " +
-                 WorldSociety::ActivityName(person->activity) + L" · HP " +
-                 std::to_wstring(static_cast<int>(person->health)) + L"/" +
+             L"관찰 " + person->name + L" #" + std::to_wstring(person->id) + L" " +
+                 WorldSociety::JobName(person->job) + L" / " + WorldSociety::ActivityName(person->activity) +
+                 L" · HP " + std::to_wstring(static_cast<int>(person->health)) + L"/" +
                  std::to_wstring(static_cast<int>(person->maxHealth)) + L" · 자산 " +
                  std::to_wstring(person->gold) + L" · 부품 " + std::to_wstring(person->cargo) +
                  L" · 깨달음 " + std::to_wstring(person->insight),
@@ -64,13 +78,23 @@ void HudActor::OnDraw(RenderContext& context) const
         weights << std::fixed << std::setprecision(2) << L"목표 가중치: 자산 " << person->greed << L" / 약탈 "
                 << person->violence << L" / 깨달음 " << person->wisdom << L" · 거점 "
                 << society.Towns()[person->home].name << L" · 거리 "
-                << static_cast<int>(WorldSociety::Distance(player.position, person->position));
+                << static_cast<int>(WorldSociety::Distance(player.position, person->position)) << L" · 집 "
+                << (person->house >= 0 ? L"#" + std::to_wstring(person->house + 1) : L"없음") << L" · 소식 "
+                << person->news.size() << L"곳";
+        if (person->migrationTarget >= 0)
+        {
+            weights << L" → " << society.Towns()[person->migrationTarget].name;
+        }
         Text(20, 175, weights.str(), gold);
     }
     else
     {
         Text(20, 151, L"N: 인물 순환 관찰 · 초록 사냥꾼 / 금색 상인 / 빨강 약탈자 / 보라 구도자", white);
     }
+    Text(20, 202,
+         L"편지 배달 " + std::to_wstring(society.DeliveredLetters()) + L"건 · 이사 완료 " +
+             std::to_wstring(society.Migrations()) + L"건 · 초기 주민 30명/마을 · 주거 구역 1,536 × 1,536",
+         cyan);
     if (!context.help)
     {
         return;
@@ -86,7 +110,23 @@ void HudActor::OnDraw(RenderContext& context) const
             Text(sx - 55, sy, market.name, cyan);
         }
     }
-    int row = 202;
+    if (const auto* person = society.Selected())
+    {
+        if (person->house >= 0)
+        {
+            const auto& house = society.Houses()[person->house];
+            const double x = house.position.x + 45 - world.CameraX();
+            const double y = house.position.y + 42 - world.CameraY();
+            const int sx = static_cast<int>(renderer.Width() * .5 + (x - y) * world.Scale());
+            const int sy = static_cast<int>(renderer.Height() * .5 +
+                                            (.5 * (x + y) - 145 - house.id % 4 * 7) * world.Scale());
+            if (sx > 80 && sx < renderer.Width() - 160 && sy > 215 && sy < renderer.Height() - 190)
+            {
+                Text(sx - 65, sy, person->name + L" 집 #" + std::to_wstring(house.id + 1), gold);
+            }
+        }
+    }
+    int row = 228;
     for (const auto& market : society.Towns())
     {
         Text(20, row,
@@ -98,7 +138,7 @@ void HudActor::OnDraw(RenderContext& context) const
     }
     Text(20, row,
          L"내 위치 [" + std::to_wstring(static_cast<int>(player.position.x)) + L", " +
-             std::to_wstring(static_cast<int>(player.position.y)) + L"] · 사냥터: 각 마을에서 월드 X +240",
+             std::to_wstring(static_cast<int>(player.position.y)) + L"] · 사냥터: 각 마을에서 월드 X +1152",
          white);
     if (renderer.Height() >= 640)
     {

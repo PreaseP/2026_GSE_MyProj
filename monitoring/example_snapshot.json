@@ -1,0 +1,70 @@
+{
+  "type": "world_snapshot",
+  "schema_version": 1,
+  "session_id": "example-session",
+  "sequence": 1,
+  "sent_at_ms": 0,
+  "world": {
+    "seed": "123",
+    "time_seconds": 10,
+    "paused": false,
+    "pk": false,
+    "trades": 3,
+    "respawns": 1
+  },
+  "towns": [
+    {
+      "id": 0,
+      "name": "예제 마을",
+      "position": {"x": 32, "y": 32},
+      "gold": 1500,
+      "stock": 20,
+      "price": 8
+    }
+  ],
+  "entities": [
+    {
+      "id": "2",
+      "name": "Ethan Carter",
+      "job": "hunter",
+      "activity": "hunt",
+      "alive": true,
+      "home_town": 0,
+      "current_town": -1,
+      "market_town": 0,
+      "position": {"x": 272, "y": 32},
+      "destination": {"x": 300, "y": 32},
+      "health": 90,
+      "max_health": 100,
+      "gold": 80,
+      "cargo": 2,
+      "insight": 0,
+      "kills": 1,
+      "weapon": 0,
+      "weights": {"greed": 0.45, "violence": 0.08, "wisdom": 0.2},
+      "hostile_seconds": 0
+    },
+    {
+      "id": "8",
+      "name": "고장 드론 8",
+      "job": "monster",
+      "activity": "hunt",
+      "alive": true,
+      "home_town": 0,
+      "current_town": -1,
+      "market_town": 0,
+      "position": {"x": 300, "y": 32},
+      "destination": {"x": 272, "y": 32},
+      "health": 50,
+      "max_health": 58,
+      "gold": 0,
+      "cargo": 0,
+      "insight": 0,
+      "kills": 0,
+      "weapon": 0,
+      "weights": {"greed": 0, "violence": 1, "wisdom": 0},
+      "hostile_seconds": 0
+    }
+  ],
+  "events": ["[10초] 예제 사냥 이벤트"]
+}

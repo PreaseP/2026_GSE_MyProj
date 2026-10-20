@@ -18,6 +18,8 @@ namespace
                 return Color(.95f, .16f, .28f);
             case WorldSociety::Job::Seeker:
                 return Color(.6f, .4f, 1);
+            case WorldSociety::Job::Courier:
+                return Color(.3f, .8f, 1);
             default:
                 return Color(.9f, .35f, .12f);
         }
@@ -35,23 +37,63 @@ void DrawSociety(Renderer& renderer, const PrototypeWorld& world)
         {
             continue;
         }
-        const Point p(town.position.x - 20, town.position.y - 20, 0);
-        ActorDrawing::Ring(renderer, {town.position.x, town.position.y, 0}, 78, Color(.12f, .8f, .85f));
-        renderer.DrawModel("society_market_v1", p,
-                           [&]()
-                           {
-                               renderer.Box(p.x - 5, p.y - 5, 0, 10, 10, 30, Color(.1f, .35f, .4f));
-                               renderer.Box(p.x - 12, p.y - 12, 30, 24, 24, 5, Color(.1f, .9f, .95f).Glow(2));
-                               renderer.Box(p.x - 18, p.y + 18, 0, 36, 8, 10, Color(.7f, .5f, .18f));
-                           });
+        const Point p(town.position.x, town.position.y, 0);
+        const auto district = static_cast<int>(&town - society.Towns().data()) % 3;
+        const Color accent = district == 0   ? Color(.12f, .82f, .91f)
+                             : district == 1 ? Color(.91f, .16f, .49f)
+                                             : Color(.96f, .64f, .24f);
+        ActorDrawing::Ring(renderer, p, 78, accent.Glow(.8f));
+        renderer.DrawModel(
+            "society_market_cyber_v2_" + std::to_string(district), p,
+            [&]()
+            {
+                // Open center for spawn/traffic; terminals sit around the street junction.
+                const Point kiosks[] = {{p.x - 50, p.y, 0}, {p.x + 50, p.y, 0}, {p.x, p.y + 50, 0}};
+                for (const auto kiosk : kiosks)
+                {
+                    renderer.Box(kiosk.x - 7, kiosk.y - 6, 0, 14, 12, 20, Color(.055f, .11f, .16f));
+                    renderer.Box(kiosk.x - 5, kiosk.y + 6, 10, 10, .6, 7, accent.Glow(1.8f));
+                    renderer.Box(kiosk.x - 9, kiosk.y - 8, 28, 18, 16, 3, Color(.10f, .16f, .21f));
+                    renderer.Box(kiosk.x - 9, kiosk.y + 8, 29, 18, 1, 1, accent.Glow(2.4f));
+                    renderer.Box(kiosk.x - 8, kiosk.y - 7, 20, 1, 1, 8, Color(.22f, .29f, .33f));
+                    renderer.Box(kiosk.x + 7, kiosk.y - 7, 20, 1, 1, 8, Color(.22f, .29f, .33f));
+                    ActorDrawing::Floor(renderer, kiosk.x - 9, kiosk.y + 10, 18, 8, -.2,
+                                        (accent * .18f).Glow(.15f));
+                }
+                ActorDrawing::Floor(renderer, p.x - 12, p.y - 12, 24, 1, .2, accent.Glow(1));
+                ActorDrawing::Floor(renderer, p.x - 12, p.y + 12, 24, 1, .2, accent.Glow(1));
+            });
+        // Mark the large residential district separately from its central market.
+        const double edge = WorldSociety::TownHalfExtent;
+        const Color boundary = (accent * .45f).Glow(.3f);
+        ActorDrawing::Floor(renderer, p.x - edge, p.y - edge, edge * 2, 2, -.25, boundary);
+        ActorDrawing::Floor(renderer, p.x - edge, p.y + edge, edge * 2, 2, -.25, boundary);
+        ActorDrawing::Floor(renderer, p.x - edge, p.y - edge, 2, edge * 2, -.25, boundary);
+        ActorDrawing::Floor(renderer, p.x + edge, p.y - edge, 2, edge * 2, -.25, boundary);
     }
-    for (const auto& person : society.People())
+    for (const auto& house : society.Houses())
     {
-        if (WorldSociety::Distance(camera, person.position) > view || !person.alive)
+        if (WorldSociety::Distance(camera, house.position) > view)
         {
             continue;
         }
-        const Point p(person.position.x, person.position.y, 0);
+        const Point marker{house.position.x + 42, house.position.y + 38, 128.0 + house.id % 4 * 7};
+        const Color color = house.owner ? Color(.2f, .7f, .6f) : Color(.34f, .4f, .46f);
+        renderer.Box(marker.x, marker.y, marker.z, 8, 8, 2, color.Glow(.5f));
+        if (society.Selected() && society.Selected()->house == house.id)
+        {
+            ActorDrawing::Ring(renderer, {house.entrance.x, house.entrance.y, 0}, 16,
+                               Color(.3f, 1, .75f).Glow(1));
+        }
+    }
+    for (const auto& person : society.People())
+    {
+        const auto position = society.RenderPosition(person);
+        if (WorldSociety::Distance(camera, position) > view || !person.alive)
+        {
+            continue;
+        }
+        const Point p(position.x, position.y, 0);
         if (person.job != WorldSociety::Job::Player)
         {
             const Color color = JobColor(person.job);

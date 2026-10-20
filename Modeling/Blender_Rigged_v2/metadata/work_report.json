@@ -1,0 +1,693 @@
+{
+  "blender": "5.2.2 LTS",
+  "fps": 30,
+  "assets": [
+    {
+      "weightedMeshCount": 40,
+      "allVertexWeightsNormalized": true,
+      "boneCount": 16,
+      "clips": [
+        {
+          "name": "Idle",
+          "action": "NPC__Idle",
+          "frames": [
+            1,
+            61
+          ],
+          "durationSeconds": 2.0,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "Walk",
+          "action": "NPC__Walk",
+          "frames": [
+            1,
+            37
+          ],
+          "durationSeconds": 1.2,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0.39
+        },
+        {
+          "name": "Run",
+          "action": "NPC__Run",
+          "frames": [
+            1,
+            25
+          ],
+          "durationSeconds": 0.8,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 1.344
+        },
+        {
+          "name": "TurnLeft45",
+          "action": "NPC__TurnLeft45",
+          "frames": [
+            1,
+            43
+          ],
+          "durationSeconds": 1.4,
+          "loop": false,
+          "rootYawDegrees": 45,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "TurnRight45",
+          "action": "NPC__TurnRight45",
+          "frames": [
+            1,
+            43
+          ],
+          "durationSeconds": 1.4,
+          "loop": false,
+          "rootYawDegrees": -45,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "Jump",
+          "action": "NPC__Jump",
+          "frames": [
+            1,
+            49
+          ],
+          "durationSeconds": 1.6,
+          "loop": false,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        }
+      ],
+      "id": "NPC_CommonRig",
+      "type": "modular_biped",
+      "parts": 40,
+      "blend": "blend/NPC_Modular_Rig.blend",
+      "animationExport": "exports/npc/NPC_CommonRig_Animations.glb"
+    },
+    {
+      "weightedMeshCount": 15,
+      "allVertexWeightsNormalized": true,
+      "boneCount": 16,
+      "clips": [
+        {
+          "name": "Idle",
+          "action": "M01_Warden__Idle",
+          "frames": [
+            1,
+            61
+          ],
+          "durationSeconds": 2.0,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "Walk",
+          "action": "M01_Warden__Walk",
+          "frames": [
+            1,
+            37
+          ],
+          "durationSeconds": 1.2,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0.448
+        },
+        {
+          "name": "Run",
+          "action": "M01_Warden__Run",
+          "frames": [
+            1,
+            25
+          ],
+          "durationSeconds": 0.8,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 1.545
+        },
+        {
+          "name": "TurnLeft45",
+          "action": "M01_Warden__TurnLeft45",
+          "frames": [
+            1,
+            43
+          ],
+          "durationSeconds": 1.4,
+          "loop": false,
+          "rootYawDegrees": 45,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "TurnRight45",
+          "action": "M01_Warden__TurnRight45",
+          "frames": [
+            1,
+            43
+          ],
+          "durationSeconds": 1.4,
+          "loop": false,
+          "rootYawDegrees": -45,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "Jump",
+          "action": "M01_Warden__Jump",
+          "frames": [
+            1,
+            49
+          ],
+          "durationSeconds": 1.6,
+          "loop": false,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        }
+      ],
+      "id": "M01_Warden",
+      "type": "biped",
+      "label": "경비 이족 기계",
+      "blend": "blend/M01_Warden.blend",
+      "export": "exports/monsters/M01_Warden.glb"
+    },
+    {
+      "weightedMeshCount": 15,
+      "allVertexWeightsNormalized": true,
+      "boneCount": 16,
+      "clips": [
+        {
+          "name": "Idle",
+          "action": "M02_Breaker__Idle",
+          "frames": [
+            1,
+            61
+          ],
+          "durationSeconds": 2.0,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "Walk",
+          "action": "M02_Breaker__Walk",
+          "frames": [
+            1,
+            37
+          ],
+          "durationSeconds": 1.2,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0.604
+        },
+        {
+          "name": "Run",
+          "action": "M02_Breaker__Run",
+          "frames": [
+            1,
+            25
+          ],
+          "durationSeconds": 0.8,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 2.083
+        },
+        {
+          "name": "TurnLeft45",
+          "action": "M02_Breaker__TurnLeft45",
+          "frames": [
+            1,
+            43
+          ],
+          "durationSeconds": 1.4,
+          "loop": false,
+          "rootYawDegrees": 45,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "TurnRight45",
+          "action": "M02_Breaker__TurnRight45",
+          "frames": [
+            1,
+            43
+          ],
+          "durationSeconds": 1.4,
+          "loop": false,
+          "rootYawDegrees": -45,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "Jump",
+          "action": "M02_Breaker__Jump",
+          "frames": [
+            1,
+            49
+          ],
+          "durationSeconds": 1.6,
+          "loop": false,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        }
+      ],
+      "id": "M02_Breaker",
+      "type": "biped",
+      "label": "중장갑 이족 파쇄기",
+      "blend": "blend/M02_Breaker.blend",
+      "export": "exports/monsters/M02_Breaker.glb"
+    },
+    {
+      "weightedMeshCount": 15,
+      "allVertexWeightsNormalized": true,
+      "boneCount": 16,
+      "clips": [
+        {
+          "name": "Idle",
+          "action": "M03_Slicer__Idle",
+          "frames": [
+            1,
+            61
+          ],
+          "durationSeconds": 2.0,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "Walk",
+          "action": "M03_Slicer__Walk",
+          "frames": [
+            1,
+            37
+          ],
+          "durationSeconds": 1.2,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0.39
+        },
+        {
+          "name": "Run",
+          "action": "M03_Slicer__Run",
+          "frames": [
+            1,
+            25
+          ],
+          "durationSeconds": 0.8,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 1.344
+        },
+        {
+          "name": "TurnLeft45",
+          "action": "M03_Slicer__TurnLeft45",
+          "frames": [
+            1,
+            43
+          ],
+          "durationSeconds": 1.4,
+          "loop": false,
+          "rootYawDegrees": 45,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "TurnRight45",
+          "action": "M03_Slicer__TurnRight45",
+          "frames": [
+            1,
+            43
+          ],
+          "durationSeconds": 1.4,
+          "loop": false,
+          "rootYawDegrees": -45,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "Jump",
+          "action": "M03_Slicer__Jump",
+          "frames": [
+            1,
+            49
+          ],
+          "durationSeconds": 1.6,
+          "loop": false,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        }
+      ],
+      "id": "M03_Slicer",
+      "type": "biped",
+      "label": "절삭 이족 추적기",
+      "blend": "blend/M03_Slicer.blend",
+      "export": "exports/monsters/M03_Slicer.glb"
+    },
+    {
+      "weightedMeshCount": 15,
+      "allVertexWeightsNormalized": true,
+      "boneCount": 16,
+      "clips": [
+        {
+          "name": "Idle",
+          "action": "M04_Hound__Idle",
+          "frames": [
+            1,
+            61
+          ],
+          "durationSeconds": 2.0,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "Walk",
+          "action": "M04_Hound__Walk",
+          "frames": [
+            1,
+            37
+          ],
+          "durationSeconds": 1.2,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0.463
+        },
+        {
+          "name": "Run",
+          "action": "M04_Hound__Run",
+          "frames": [
+            1,
+            25
+          ],
+          "durationSeconds": 0.8,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 1.79
+        },
+        {
+          "name": "TurnLeft45",
+          "action": "M04_Hound__TurnLeft45",
+          "frames": [
+            1,
+            43
+          ],
+          "durationSeconds": 1.4,
+          "loop": false,
+          "rootYawDegrees": 45,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "TurnRight45",
+          "action": "M04_Hound__TurnRight45",
+          "frames": [
+            1,
+            43
+          ],
+          "durationSeconds": 1.4,
+          "loop": false,
+          "rootYawDegrees": -45,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "Jump",
+          "action": "M04_Hound__Jump",
+          "frames": [
+            1,
+            49
+          ],
+          "durationSeconds": 1.6,
+          "loop": false,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        }
+      ],
+      "id": "M04_Hound",
+      "type": "quad",
+      "label": "사족 기계 사냥개",
+      "blend": "blend/M04_Hound.blend",
+      "export": "exports/monsters/M04_Hound.glb"
+    },
+    {
+      "weightedMeshCount": 15,
+      "allVertexWeightsNormalized": true,
+      "boneCount": 16,
+      "clips": [
+        {
+          "name": "Idle",
+          "action": "M05_Hauler__Idle",
+          "frames": [
+            1,
+            61
+          ],
+          "durationSeconds": 2.0,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "Walk",
+          "action": "M05_Hauler__Walk",
+          "frames": [
+            1,
+            37
+          ],
+          "durationSeconds": 1.2,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0.625
+        },
+        {
+          "name": "Run",
+          "action": "M05_Hauler__Run",
+          "frames": [
+            1,
+            25
+          ],
+          "durationSeconds": 0.8,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 2.416
+        },
+        {
+          "name": "TurnLeft45",
+          "action": "M05_Hauler__TurnLeft45",
+          "frames": [
+            1,
+            43
+          ],
+          "durationSeconds": 1.4,
+          "loop": false,
+          "rootYawDegrees": 45,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "TurnRight45",
+          "action": "M05_Hauler__TurnRight45",
+          "frames": [
+            1,
+            43
+          ],
+          "durationSeconds": 1.4,
+          "loop": false,
+          "rootYawDegrees": -45,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "Jump",
+          "action": "M05_Hauler__Jump",
+          "frames": [
+            1,
+            49
+          ],
+          "durationSeconds": 1.6,
+          "loop": false,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        }
+      ],
+      "id": "M05_Hauler",
+      "type": "quad",
+      "label": "중장갑 사족 운반기",
+      "blend": "blend/M05_Hauler.blend",
+      "export": "exports/monsters/M05_Hauler.glb"
+    },
+    {
+      "weightedMeshCount": 15,
+      "allVertexWeightsNormalized": true,
+      "boneCount": 16,
+      "clips": [
+        {
+          "name": "Idle",
+          "action": "M06_Stalker__Idle",
+          "frames": [
+            1,
+            61
+          ],
+          "durationSeconds": 2.0,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "Walk",
+          "action": "M06_Stalker__Walk",
+          "frames": [
+            1,
+            37
+          ],
+          "durationSeconds": 1.2,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0.509
+        },
+        {
+          "name": "Run",
+          "action": "M06_Stalker__Run",
+          "frames": [
+            1,
+            25
+          ],
+          "durationSeconds": 0.8,
+          "loop": true,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 1.969
+        },
+        {
+          "name": "TurnLeft45",
+          "action": "M06_Stalker__TurnLeft45",
+          "frames": [
+            1,
+            43
+          ],
+          "durationSeconds": 1.4,
+          "loop": false,
+          "rootYawDegrees": 45,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "TurnRight45",
+          "action": "M06_Stalker__TurnRight45",
+          "frames": [
+            1,
+            43
+          ],
+          "durationSeconds": 1.4,
+          "loop": false,
+          "rootYawDegrees": -45,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        },
+        {
+          "name": "Jump",
+          "action": "M06_Stalker__Jump",
+          "frames": [
+            1,
+            49
+          ],
+          "durationSeconds": 1.6,
+          "loop": false,
+          "rootYawDegrees": 0,
+          "rootTranslation": "In place; Jump contains vertical pelvis motion",
+          "suggestedSpeedMps": 0
+        }
+      ],
+      "id": "M06_Stalker",
+      "type": "quad",
+      "label": "저격 사족 잠복기",
+      "blend": "blend/M06_Stalker.blend",
+      "export": "exports/monsters/M06_Stalker.glb"
+    },
+    {
+      "weightedMeshCount": 4,
+      "allVertexWeightsNormalized": true,
+      "boneCount": 5,
+      "clips": [
+        {
+          "name": "HoverIdle",
+          "action": "M07_Wisp__HoverIdle",
+          "frames": [
+            1,
+            61
+          ],
+          "durationSeconds": 2.0,
+          "loop": true,
+          "rootYawDegrees": 0
+        },
+        {
+          "name": "HoverMove",
+          "action": "M07_Wisp__HoverMove",
+          "frames": [
+            1,
+            37
+          ],
+          "durationSeconds": 1.2,
+          "loop": true,
+          "rootYawDegrees": 0
+        },
+        {
+          "name": "TurnLeft45",
+          "action": "M07_Wisp__TurnLeft45",
+          "frames": [
+            1,
+            43
+          ],
+          "durationSeconds": 1.4,
+          "loop": false,
+          "rootYawDegrees": 45
+        },
+        {
+          "name": "TurnRight45",
+          "action": "M07_Wisp__TurnRight45",
+          "frames": [
+            1,
+            43
+          ],
+          "durationSeconds": 1.4,
+          "loop": false,
+          "rootYawDegrees": -45
+        }
+      ],
+      "id": "M07_Wisp",
+      "type": "hover",
+      "label": "부유 감시 드론",
+      "blend": "blend/M07_Wisp.blend",
+      "export": "exports/monsters/M07_Wisp.glb"
+    }
+  ],
+  "errors": []
+}

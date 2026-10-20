@@ -25,7 +25,8 @@ private:
 class BuildingActor : public GeometryActor
 {
 public:
-    BuildingActor(double width, double depth, double height, Color color, Color neon);
+    BuildingActor(double width, double depth, double height, Color color, Color neon, std::uint64_t style = 0,
+                  bool billboard = false);
     bool Overlaps(double x, double y, double radius) const;
 
     double Width() const
@@ -38,8 +39,11 @@ public:
         return depth;
     }
 
+protected:
+    void OnDraw(RenderContext& context) const override;
+
 private:
-    double width, depth;
+    double width, depth, height;
 };
 
 class CachedGroupActor : public Actor
@@ -63,7 +67,8 @@ enum class DecorationType
 {
     DeliveryDrone,
     PlazaLight,
-    ChunkBoundary
+    ChunkBoundary,
+    Rain
 };
 
 class DecorationActor : public Actor
@@ -81,5 +86,6 @@ private:
     float time = 0;
 };
 
-void AddTerrainGeometry(GeometryActor& actor, bool plaza);
+void AddTerrainGeometry(GeometryActor& actor, bool plaza, std::uint64_t style = 0);
 void AddStreetLightGeometry(GeometryActor& actor);
+void AddSkybridgeGeometry(GeometryActor& actor, double fromX, double toX, double y, Color neon);

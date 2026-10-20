@@ -2,6 +2,40 @@
 #include "WorldSociety.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
+
+namespace
+{
+    std::wstring ResidentName(size_t index)
+    {
+        static const wchar_t* names[] = {
+            L"Ethan Carter",   L"Oliver Bennett",  L"Charlotte Hayes",  L"William Brooks",
+            L"James Parker",   L"Amelia Reed",     L"Noah Harrison",    L"Henry Foster",
+            L"Emma Collins",   L"Jack Wilson",     L"Daniel Turner",    L"Sophie Clarke",
+            L"Lucas Morgan",   L"George Taylor",   L"Olivia Wright",    L"Benjamin Scott",
+            L"Samuel Evans",   L"Grace Walker",    L"Alexander Hughes", L"Thomas Mitchell",
+            L"Lily Anderson",  L"Charles Cooper",  L"Jacob Edwards",    L"Alice Ward",
+            L"Nathan Bailey",  L"Arthur Thompson", L"Isla Richardson",  L"Edward Morris",
+            L"Max Reynolds",   L"Lucy Shaw",       L"Michael Lewis",    L"Joseph Fletcher",
+            L"Emily Watson",   L"Oscar Hamilton",  L"Matthew Wood",     L"Chloe Palmer",
+            L"David Spencer",  L"Freddie Graham",  L"Hannah Russell",   L"Andrew Dixon",
+            L"Leo Hart",       L"Ruby Sinclair",   L"Ryan West",        L"Sebastian Ellis",
+            L"Eleanor Knight", L"Owen Marshall",   L"Isaac Dawson",     L"Abigail Stone"};
+        const size_t count = sizeof(names) / sizeof(names[0]);
+        if (index < count)
+        {
+            return names[index];
+        }
+        static const wchar_t* first[] = {L"Aiden",  L"Ella",   L"Caleb", L"Mia",    L"Dylan", L"Zoe",
+                                         L"Connor", L"Nora",   L"Aaron", L"Hazel",  L"Evan",  L"Ivy",
+                                         L"Finn",   L"Clara",  L"Hugo",  L"Rose",   L"Liam",  L"Violet",
+                                         L"Miles",  L"Stella", L"Theo",  L"Audrey", L"Wyatt", L"Claire"};
+        static const wchar_t* last[] = {L"Whitmore", L"Ashford", L"Prescott", L"Hawthorne",
+                                        L"Kingsley", L"Fairfax", L"Langley"};
+        const size_t extra = index - count;
+        return std::wstring(first[extra % 24]) + L" " + last[(extra / 24) % 7];
+    }
+} // namespace
 
 double WorldSociety::Distance(Position a, Position b)
 {
@@ -13,52 +47,113 @@ void WorldSociety::Reset(unsigned seed)
     random.seed(seed);
     people.clear();
     events.clear();
-    towns = {{L"새벽 정비촌", {32, 32}, 1500, 24, 8},
-             {L"유리 시장", {800, 32}, 1500, 12, 12},
-             {L"경계 연구촌", {32, 800}, 1500, 18, 10}};
+    houses.clear();
+    letters.clear();
+    towns = {{L"새벽 정비촌", {32, 32}, 6000, 100, 8},     {L"유리 시장", {2720, 32}, 6000, 100, 12},
+             {L"경계 연구촌", {32, 2720}, 6000, 100, 10},  {L"녹슨 항구", {-2656, 32}, 6000, 100, 11},
+             {L"바람 교역소", {32, -2656}, 6000, 100, 13}, {L"황혼 공방촌", {2720, 2720}, 6000, 100, 10},
+             {L"푸른 쉼터", {-2656, 2720}, 6000, 100, 14}};
     nextId = 1;
     selected = 0;
     accumulator = 0;
     economyTimer = 0;
     time = 0;
     trades = respawns = 0;
+    deliveredLetters = migrations = 0;
+    nextLetter = 1;
     pk = false;
     Person player;
     player.id = nextId++;
+    player.name = L"현장 요원";
     player.job = Job::Player;
     player.gold = 60;
     people.push_back(player);
-    for (int home = 0; home < 3; ++home)
+    for (int home = 0; home < static_cast<int>(towns.size()); ++home)
     {
-        for (int index = 0; index < 6; ++index)
+        towns[home].learning = .25f + static_cast<float>((home * 3) % 7) * .11f;
+        int lot = 0;
+        for (int cy = -2; cy < 2; ++cy)
+        {
+            for (int cx = -2; cx < 2; ++cx)
+            {
+                if (cx == 0 && cy == 0)
+                {
+                    continue;
+                }
+                for (int j = 0; j < 2; ++j)
+                {
+                    for (int i = 0; i < 2; ++i)
+                    {
+                        if (lot++ % 3 == 2)
+                        {
+                            continue;
+                        }
+                        House house;
+                        house.id = static_cast<int>(houses.size());
+                        house.town = home;
+                        const auto center = towns[home].position;
+                        house.position = {center.x - 32 + cx * 384 + 91 + i * 148,
+                                          center.y - 32 + cy * 384 + 91 + j * 148};
+                        house.entrance = {house.position.x + 45,
+                                          center.y - 32 + cy * 384 + (j == 0 ? 70 : 370)};
+                        houses.push_back(house);
+                    }
+                }
+            }
+        }
+        for (int index = 0; index < ResidentsPerTown; ++index)
         {
             Person person;
             person.id = nextId++;
+            person.name = ResidentName(static_cast<size_t>(home) * ResidentsPerTown + index);
             person.home = person.market = home;
-            person.job = index < 2 ? Job::Hunter
-                                   : (index < 4 ? Job::Merchant : (index == 4 ? Job::Raider : Job::Seeker));
-            person.position = towns[home].position;
-            person.position.x += (index % 3 - 1) * 13;
-            person.position.y += (index / 3) * 16;
+            person.job = index < 10   ? Job::Hunter
+                         : index < 18 ? Job::Merchant
+                         : index < 22 ? Job::Raider
+                         : index < 28 ? Job::Seeker
+                                      : Job::Courier;
+            person.house = home * HousesPerTown + index;
+            houses[person.house].owner = person.id;
+            person.position = houses[person.house].entrance;
+            if (index < 6 || person.job == Job::Courier)
+            {
+                person.position = towns[home].position;
+                person.position.x += (index % 3 - 1) * 13;
+                person.position.y += (index % 6 / 3) * 16;
+            }
+            person.previousPosition = person.position;
             person.gold = 50 + static_cast<int>(random() % 50);
             person.greed = person.job == Job::Merchant ? .9f : .45f;
             person.violence = person.job == Job::Raider ? .9f : .08f;
-            person.wisdom = person.job == Job::Seeker ? .95f : .2f;
+            person.wisdom = person.job == Job::Seeker ? .95f : person.job == Job::Courier ? .6f : .2f;
             person.cargo = person.job == Job::Merchant ? 3 : 0;
             person.actionTime = index * .4f;
+            person.destination = person.position;
+            person.postalRoute = index % 2;
+            person.migrationCooldown = 25 + static_cast<float>(random() % 30);
             people.push_back(person);
         }
-        for (int index = 0; index < 5; ++index)
+        for (int index = 0; index < MonstersPerTown; ++index)
         {
             Person machine;
             machine.id = nextId++;
+            machine.name = L"고장 드론 " + std::to_wstring(machine.id);
             machine.job = Job::Machine;
-            machine.home = home;
+            machine.home = machine.market = home;
             machine.position = HuntingGround(home);
             machine.position.x += index * 24;
+            machine.previousPosition = machine.position;
             machine.health = machine.maxHealth = 45;
             machine.gold = 0;
             people.push_back(machine);
+        }
+    }
+    RefreshNews();
+    for (auto& person : people)
+    {
+        if (person.job != Job::Machine)
+        {
+            person.news = towns[person.home].news;
         }
     }
     Log(L"새벽 정비촌 도착. E 판매 / T 치료 / Y 강화 / K PK 전환 / N 인물 관찰");
@@ -67,14 +162,15 @@ void WorldSociety::Reset(unsigned seed)
 WorldSociety::Position WorldSociety::HuntingGround(int home) const
 {
     const auto p = towns[home].position;
-    return {p.x + 240, p.y};
+    return {p.x + 1152, p.y};
 }
 
 int WorldSociety::TownAt(Position position) const
 {
     for (size_t i = 0; i < towns.size(); ++i)
     {
-        if (Distance(position, towns[i].position) <= 78)
+        if (std::abs(position.x - towns[i].position.x) <= TownHalfExtent &&
+            std::abs(position.y - towns[i].position.y) <= TownHalfExtent)
         {
             return static_cast<int>(i);
         }
@@ -91,6 +187,214 @@ void WorldSociety::Log(const std::wstring& text)
     }
 }
 
+const std::vector<WorldSociety::House>& WorldSociety::Houses() const
+{
+    return houses;
+}
+
+const std::vector<WorldSociety::Letter>& WorldSociety::Letters() const
+{
+    return letters;
+}
+
+int WorldSociety::DeliveredLetters() const
+{
+    return deliveredLetters;
+}
+
+int WorldSociety::Migrations() const
+{
+    return migrations;
+}
+
+int WorldSociety::Residents(int town) const
+{
+    return static_cast<int>(std::count_if(people.begin(), people.end(),
+                                          [town](const Person& person)
+                                          {
+                                              return person.home == town && person.job != Job::Machine &&
+                                                     person.job != Job::Player;
+                                          }));
+}
+
+int WorldSociety::DistrictAt(std::int64_t chunkX, std::int64_t chunkY) const
+{
+    for (size_t i = 0; i < towns.size(); ++i)
+    {
+        const auto x = static_cast<std::int64_t>(std::floor(towns[i].position.x / 384));
+        const auto y = static_cast<std::int64_t>(std::floor(towns[i].position.y / 384));
+        if (chunkX >= x - 2 && chunkX < x + 2 && chunkY >= y - 2 && chunkY < y + 2)
+        {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+WorldSociety::Position WorldSociety::HomePosition(const Person& person) const
+{
+    return person.house >= 0 ? houses[person.house].entrance : towns[person.home].position;
+}
+
+WorldSociety::News WorldSociety::Observe(int town) const
+{
+    News report;
+    report.town = town;
+    report.residents = Residents(town);
+    report.gold = towns[town].gold;
+    report.stock = towns[town].stock;
+    report.price = towns[town].price;
+    report.safety = towns[town].safety;
+    report.learning = towns[town].learning;
+    report.observedAt = time;
+    return report;
+}
+
+void WorldSociety::MergeNews(std::vector<News>& reports, const News& report)
+{
+    for (auto& known : reports)
+    {
+        if (known.town == report.town)
+        {
+            if (known.observedAt < report.observedAt)
+            {
+                known = report;
+            }
+            return;
+        }
+    }
+    reports.push_back(report);
+}
+
+void WorldSociety::RefreshNews()
+{
+    for (size_t i = 0; i < towns.size(); ++i)
+    {
+        // Only this town's own report changes; remote news needs a physical carrier.
+        MergeNews(towns[i].news, Observe(static_cast<int>(i)));
+    }
+}
+
+void WorldSociety::ShareNews(Person& person, int town)
+{
+    if (town < 0 || (person.job == Job::Courier && person.mailId != 0 && town != person.home))
+    {
+        return;
+    }
+    for (const auto& report : person.news)
+    {
+        MergeNews(towns[town].news, report);
+    }
+    for (const auto& report : towns[town].news)
+    {
+        MergeNews(person.news, report);
+    }
+}
+
+double WorldSociety::TownScore(const Person& person, const News& report) const
+{
+    const double prosperity = (std::min)(1.5, report.gold / (120.0 * (std::max)(1, report.residents)));
+    return person.greed * (.4 * report.price / 14 + .25 * prosperity) + person.wisdom * report.learning +
+           person.violence * (1 - report.safety + .2 * prosperity) +
+           (1 - person.violence) * report.safety * .4;
+}
+
+bool WorldSociety::TryMigration(Person& person)
+{
+    const int departing = static_cast<int>(std::count_if(people.begin(), people.end(),
+                                                         [&](const Person& resident)
+                                                         {
+                                                             return resident.home == person.home &&
+                                                                    resident.migrationTarget >= 0;
+                                                         }));
+    const int localCouriers = static_cast<int>(std::count_if(people.begin(), people.end(),
+                                                             [&](const Person& resident)
+                                                             {
+                                                                 return resident.home == person.home &&
+                                                                        resident.job == Job::Courier &&
+                                                                        resident.migrationTarget < 0;
+                                                             }));
+    if (person.migrationTarget >= 0 || person.migrationCooldown > 0 ||
+        (person.job == Job::Courier && localCouriers <= 1) || TownAt(person.position) != person.home ||
+        Residents(person.home) - departing <= 24)
+    {
+        return false;
+    }
+    double bestScore = TownScore(person, Observe(person.home)) + .12;
+    int destination = -1;
+    for (const auto& report : person.news)
+    {
+        if (report.town == person.home || time - report.observedAt > 180 || report.residents >= 36)
+        {
+            continue;
+        }
+        const double distance = Distance(towns[person.home].position, towns[report.town].position);
+        const double score = TownScore(person, report) - distance / TownSpacing * .025;
+        if (score > bestScore)
+        {
+            const int reserved =
+                static_cast<int>(std::count_if(houses.begin(), houses.end(),
+                                               [&](const House& house)
+                                               {
+                                                   return house.town == report.town && house.reservedBy != 0;
+                                               }));
+            if (Residents(report.town) + reserved < 36)
+            {
+                bestScore = score;
+                destination = report.town;
+            }
+        }
+    }
+    if (destination >= 0)
+    {
+        for (auto& house : houses)
+        {
+            if (house.town == destination && house.owner == 0 && house.reservedBy == 0)
+            {
+                house.reservedBy = person.id;
+                person.migrationTarget = destination;
+                person.reservedHouse = house.id;
+                person.activity = Activity::Migrate;
+                person.destination = house.entrance;
+                Log(person.name + L": 소식을 듣고 " + towns[destination].name + L" 이사 출발");
+                return true;
+            }
+        }
+    }
+    person.migrationCooldown = 15;
+    return false;
+}
+
+void WorldSociety::CancelMigration(Person& person)
+{
+    if (person.reservedHouse >= 0)
+    {
+        houses[person.reservedHouse].reservedBy = 0;
+    }
+    person.reservedHouse = person.migrationTarget = -1;
+    person.migrationCooldown = 60;
+}
+
+void WorldSociety::CompleteMigration(Person& person)
+{
+    auto& next = houses[person.reservedHouse];
+    houses[person.house].owner = 0;
+    next.owner = person.id;
+    next.reservedBy = 0;
+    person.house = next.id;
+    person.home = person.market = next.town;
+    person.reservedHouse = person.migrationTarget = -1;
+    person.migrationCooldown = 180;
+    person.homeTimer = 0;
+    person.activity = Activity::Home;
+    person.deadTime = 0;
+    ++migrations;
+    RefreshNews();
+    ShareNews(person, person.home);
+    Log(person.name + L": " + towns[person.home].name + L" 집 #" + std::to_wstring(person.house + 1) +
+        L" 입주 완료");
+}
+
 bool WorldSociety::Sell(Person& person, Town& town)
 {
     const int count = (std::min)(person.cargo, town.gold / town.price);
@@ -103,7 +407,7 @@ bool WorldSociety::Sell(Person& person, Town& town)
     person.gold += count * town.price;
     town.gold -= count * town.price;
     ++trades;
-    Log(JobName(person.job) + std::wstring(L" #") + std::to_wstring(person.id) + L" → " + town.name +
+    Log(person.name + L" (" + JobName(person.job) + L") #" + std::to_wstring(person.id) + L" → " + town.name +
         L": 부품 " + std::to_wstring(count) + L"개 판매");
     return true;
 }
@@ -124,6 +428,137 @@ bool WorldSociety::Buy(Person& person, Town& town)
     return true;
 }
 
+void WorldSociety::PostalStep(Person& person, float dt)
+{
+    person.migrationCooldown = (std::max)(0.0f, person.migrationCooldown - dt);
+    if (person.health < person.maxHealth * .45f ||
+        (person.activity == Activity::Rest && person.health < person.maxHealth * .9f))
+    {
+        person.activity = Activity::Rest;
+        person.destination = HomePosition(person);
+        Move(person, person.destination, dt);
+        if (Distance(person.position, person.destination) <= 8)
+        {
+            person.health = (std::min)(person.maxHealth, person.health + dt * 8);
+        }
+        return;
+    }
+    if (person.migrationTarget >= 0)
+    {
+        person.activity = Activity::Migrate;
+        person.destination = houses[person.reservedHouse].entrance;
+        Move(person, person.destination, dt);
+        if (Distance(person.position, person.destination) <= 8)
+        {
+            CompleteMigration(person);
+        }
+        return;
+    }
+    if (person.mailId != 0)
+    {
+        auto found = std::find_if(letters.begin(), letters.end(),
+                                  [&](const Letter& letter)
+                                  {
+                                      return letter.id == person.mailId;
+                                  });
+        if (found != letters.end())
+        {
+            person.activity = Activity::Deliver;
+            person.destination = towns[found->destination].position;
+            Position waypoint = person.destination;
+            const auto origin = towns[found->origin].position;
+            if (std::abs(origin.y - person.destination.y) < 1 && person.postalLeg < 2)
+            {
+                // The postal road bypasses the hunting strip on the next parallel street.
+                waypoint = {person.postalLeg == 0 ? origin.x : person.destination.x, origin.y + 384};
+            }
+            Move(person, waypoint, dt);
+            if (Distance(person.position, waypoint) <= 8 && Distance(waypoint, person.destination) > 1)
+            {
+                ++person.postalLeg;
+            }
+            if (Distance(person.position, person.destination) <= 8)
+            {
+                for (const auto& report : found->reports)
+                {
+                    MergeNews(towns[found->destination].news, report);
+                }
+                found->deliveredAt = time;
+                ++deliveredLetters;
+                person.mailId = 0;
+                ShareNews(person, found->destination);
+                person.activity = Activity::Home;
+                person.homeTimer = 0;
+                person.destination = HomePosition(person);
+                Log(person.name + L": 편지 배달 완료 → " + towns[found->destination].name);
+            }
+            return;
+        }
+        person.mailId = 0;
+    }
+    if (person.activity == Activity::Home)
+    {
+        person.destination = HomePosition(person);
+        Move(person, person.destination, dt);
+        if (Distance(person.position, person.destination) <= 8)
+        {
+            person.homeTimer += dt;
+            if (person.homeTimer >= 3)
+            {
+                person.homeTimer = 0;
+                person.activity = Activity::ReturnHome;
+            }
+        }
+        return;
+    }
+    person.activity = Activity::ReturnHome;
+    person.destination = towns[person.home].position;
+    Move(person, person.destination, dt);
+    if (Distance(person.position, person.destination) > 8)
+    {
+        return;
+    }
+    ShareNews(person, person.home);
+    if (TryMigration(person))
+    {
+        return;
+    }
+    std::vector<int> neighbors;
+    for (size_t i = 0; i < towns.size(); ++i)
+    {
+        const auto a = towns[person.home].position, b = towns[i].position;
+        if (std::abs(std::abs(a.x - b.x) + std::abs(a.y - b.y) - TownSpacing) < 1)
+        {
+            neighbors.push_back(static_cast<int>(i));
+        }
+    }
+    if (neighbors.empty())
+    {
+        return;
+    }
+    if (letters.size() >= 128)
+    {
+        letters.erase(std::remove_if(letters.begin(), letters.end(),
+                                     [](const Letter& letter)
+                                     {
+                                         return letter.deliveredAt >= 0;
+                                     }),
+                      letters.end());
+    }
+    Letter letter;
+    letter.id = nextLetter++;
+    letter.courier = person.id;
+    letter.origin = person.home;
+    letter.destination = neighbors[person.postalRoute++ % neighbors.size()];
+    letter.sentAt = time;
+    letter.reports = towns[person.home].news;
+    person.mailId = letter.id;
+    person.postalLeg = 0;
+    person.activity = Activity::Deliver;
+    person.destination = towns[letter.destination].position;
+    letters.push_back(std::move(letter));
+}
+
 void WorldSociety::Decide(Person& person)
 {
     if (person.job == Job::Machine)
@@ -135,7 +570,29 @@ void WorldSociety::Decide(Person& person)
     if (person.health < person.maxHealth * .45f)
     {
         person.activity = Activity::Rest;
-        person.destination = towns[person.home].position;
+        person.destination = HomePosition(person);
+        return;
+    }
+    if (person.migrationTarget >= 0)
+    {
+        person.activity = Activity::Migrate;
+        person.destination = houses[person.reservedHouse].entrance;
+        return;
+    }
+    if (person.activity == Activity::Home)
+    {
+        return;
+    }
+    if (TryMigration(person))
+    {
+        return;
+    }
+    if (person.homeTimer >= 65 + person.id % 30 &&
+        (person.job != Job::Merchant || person.activity != Activity::Trade || person.cargo == 0))
+    {
+        person.activity = Activity::Home;
+        person.destination = HomePosition(person);
+        person.deadTime = 0;
         return;
     }
     const float raidScore = person.violence * 1.4f;
@@ -154,7 +611,7 @@ void WorldSociety::Decide(Person& person)
     else if (reflectScore > .7f)
     {
         person.activity = Activity::Reflect;
-        person.destination = towns[person.home].position;
+        person.destination = HomePosition(person);
     }
     else if (person.job == Job::Merchant)
     {
@@ -175,18 +632,6 @@ void WorldSociety::Decide(Person& person)
         person.activity = Activity::Hunt;
         person.destination = HuntingGround(person.home);
     }
-    if (person.activity == Activity::Trade && person.cargo > 0 &&
-        towns[person.market].gold < towns[person.market].price)
-    {
-        for (size_t i = 0; i < towns.size(); ++i)
-        {
-            if (towns[i].gold > towns[person.market].gold)
-            {
-                person.market = static_cast<int>(i);
-            }
-        }
-        person.destination = towns[person.market].position;
-    }
 }
 
 void WorldSociety::Move(Person& person, Position target, float dt)
@@ -203,7 +648,10 @@ void WorldSociety::Move(Person& person, Position target, float dt)
     const double distance = Distance(person.position, waypoint);
     if (distance > .01)
     {
-        const double speed = person.job == Job::Machine ? 42 : (person.job == Job::Raider ? 73 : 60);
+        const double speed = person.job == Job::Machine   ? 42
+                             : person.job == Job::Courier ? 95
+                             : person.job == Job::Raider  ? 73
+                                                          : 60;
         const double step = (std::min)(distance, speed * dt);
         person.position.x += (waypoint.x - person.position.x) / distance * step;
         person.position.y += (waypoint.y - person.position.y) / distance * step;
@@ -230,8 +678,9 @@ void WorldSociety::Die(Person& victim, Person& killer)
     }
     if (victim.job != Job::Machine)
     {
-        Log(L"#" + std::to_wstring(killer.id) + L" → #" + std::to_wstring(victim.id) +
-            L" 사망·자산 약탈. 소속 마을에서 즉시 부활합니다.");
+        towns[victim.home].safety = (std::max)(.35f, towns[victim.home].safety - .04f);
+        Log(killer.name + L" #" + std::to_wstring(killer.id) + L" → " + victim.name + L" #" +
+            std::to_wstring(victim.id) + L" 사망·자산 약탈. 소속 마을에서 즉시 부활합니다.");
     }
     Revive(victim);
 }
@@ -259,22 +708,26 @@ void WorldSociety::Hit(Person& attacker, Person& target, float damage)
 
 void WorldSociety::Revive(Person& person)
 {
+    CancelMigration(person);
     person.alive = true;
     person.health = person.maxHealth;
-    person.position = towns[person.home].position;
+    person.position = HomePosition(person);
     if (person.job == Job::Machine)
     {
         person.position = HuntingGround(person.home);
-        person.position.x += static_cast<int>(random() % 5) * 24;
+        person.position.x += static_cast<int>(random() % MonstersPerTown) * 24;
     }
+    // Respawns teleport immediately instead of sliding from the death location.
+    person.previousPosition = person.position;
     person.market = person.home;
+    person.postalLeg = 0;
     person.cooldown = person.hostile = person.deadTime = person.shotTime = person.actionTime = 0;
     person.activity = Activity::Travel;
     ++respawns;
     person.cooldown = 1;
     if (person.job != Job::Machine)
     {
-        Log(L"#" + std::to_wstring(person.id) + L" 마을 부활 · 직업과 성장 유지");
+        Log(person.name + L" #" + std::to_wstring(person.id) + L" 마을 부활 · 이름과 직업, 성장 유지");
     }
 }
 
@@ -293,6 +746,11 @@ void WorldSociety::Step(float dt)
                 ++towns[resident.home].gold;
             }
         }
+        for (auto& town : towns)
+        {
+            town.safety = (std::min)(1.0f, town.safety + .005f);
+        }
+        RefreshNews();
     }
     for (auto& person : people)
     {
@@ -312,9 +770,20 @@ void WorldSociety::Step(float dt)
             }
             continue;
         }
+        if (person.job == Job::Courier)
+        {
+            PostalStep(person, dt);
+            continue;
+        }
+        person.homeTimer += dt;
+        person.migrationCooldown = (std::max)(0.0f, person.migrationCooldown - dt);
         person.actionTime -= dt;
         if (person.actionTime <= 0)
         {
+            if (person.job != Job::Machine)
+            {
+                ShareNews(person, TownAt(person.position));
+            }
             Decide(person);
             person.actionTime = 1;
         }
@@ -323,6 +792,12 @@ void WorldSociety::Step(float dt)
         for (auto& other : people)
         {
             if (!other.alive || other.id == person.id)
+            {
+                continue;
+            }
+            const double dx = person.position.x - other.position.x;
+            const double dy = person.position.y - other.position.y;
+            if (dx * dx + dy * dy >= nearest * nearest)
             {
                 continue;
             }
@@ -343,7 +818,7 @@ void WorldSociety::Step(float dt)
                 target = &other;
             }
         }
-        if (target && person.activity != Activity::Rest)
+        if (target && person.activity != Activity::Rest && person.activity != Activity::Migrate)
         {
             // NPC fights stay on streets; targets inside buildings cannot be shot through walls.
             const bool sameStreet = std::abs(person.position.y - target->position.y) < 24 ||
@@ -363,7 +838,7 @@ void WorldSociety::Step(float dt)
         if (person.job == Job::Machine)
         {
             auto patrol = HuntingGround(person.home);
-            patrol.x += static_cast<int>(person.id % 5) * 24;
+            patrol.x += static_cast<int>(person.id % MonstersPerTown) * 24;
             Move(person, patrol, dt);
             continue;
         }
@@ -388,12 +863,38 @@ void WorldSociety::Step(float dt)
             Sell(person, town);
             if (person.job == Job::Merchant)
             {
-                // Buy at the cheap depot, sell at a dearer market. Never buy solely to sell at a loss.
-                if (townIndex == 0)
+                if (town.price <= 10)
                 {
                     Buy(person, town);
                 }
-                person.market = townIndex == 0 ? 1 + static_cast<int>(person.id % 2) : 0;
+                std::vector<int> neighbors;
+                for (size_t i = 0; i < towns.size(); ++i)
+                {
+                    if (std::abs(Distance(town.position, towns[i].position) - TownSpacing) < 1)
+                    {
+                        neighbors.push_back(static_cast<int>(i));
+                    }
+                }
+                // Geographic exploration is allowed; remote prices are learned only on arrival.
+                person.market =
+                    neighbors.empty() ? townIndex : neighbors[person.postalRoute++ % neighbors.size()];
+                // Choose once at the market so a long trip is not redirected at every town border.
+                double bestPrice = 0;
+                if (person.cargo > 0)
+                {
+                    for (const auto& report : person.news)
+                    {
+                        const double score =
+                            report.price -
+                            Distance(town.position, towns[report.town].position) / TownSpacing * 1.5;
+                        if (time - report.observedAt <= 180 && report.price > town.price + 1 &&
+                            report.gold >= report.price && score > bestPrice)
+                        {
+                            bestPrice = score;
+                            person.market = report.town;
+                        }
+                    }
+                }
             }
             person.actionTime = 0;
             Decide(person);
@@ -411,6 +912,20 @@ void WorldSociety::Step(float dt)
                 person.wisdom = (std::min)(1.0f, person.wisdom + .002f);
             }
         }
+        else if (person.activity == Activity::Migrate && person.reservedHouse >= 0)
+        {
+            CompleteMigration(person);
+        }
+        else if (person.activity == Activity::Home)
+        {
+            person.deadTime += dt;
+            if (person.deadTime >= 4)
+            {
+                person.deadTime = person.homeTimer = 0;
+                person.activity = Activity::Travel;
+                person.actionTime = 0;
+            }
+        }
     }
 }
 
@@ -420,12 +935,30 @@ void WorldSociety::Update(float dt)
     {
         return;
     }
+
     accumulator += (std::min)(dt, .5f);
-    while (accumulator >= .1f)
+    while (accumulator >= StepSeconds)
     {
-        Step(.1f);
-        accumulator -= .1f;
+        // Capture everyone before combat can revive a person later in this step.
+        for (auto& person : people)
+        {
+            person.previousPosition = person.position;
+        }
+        Step(StepSeconds);
+        accumulator -= StepSeconds;
     }
+}
+
+WorldSociety::Position WorldSociety::RenderPosition(const Person& person) const
+{
+    if (person.job == Job::Player)
+    {
+        return person.position;
+    }
+
+    const double alpha = (std::max)(0.0f, (std::min)(1.0f, accumulator / StepSeconds));
+    return {person.previousPosition.x + (person.position.x - person.previousPosition.x) * alpha,
+            person.previousPosition.y + (person.position.y - person.previousPosition.y) * alpha};
 }
 
 bool WorldSociety::Fire(double range, float damage, const std::function<bool(Position, Position)>& clearShot)
@@ -607,12 +1140,13 @@ int WorldSociety::Respawns() const
 
 const wchar_t* WorldSociety::JobName(Job job)
 {
-    const wchar_t* names[] = {L"사냥꾼", L"상인", L"약탈자", L"구도자", L"고장 드론", L"현장 요원"};
+    const wchar_t* names[] = {L"사냥꾼", L"상인", L"약탈자", L"구도자", L"고장 드론", L"현장 요원", L"전령"};
     return names[static_cast<int>(job)];
 }
 
 const wchar_t* WorldSociety::ActivityName(Activity activity)
 {
-    const wchar_t* names[] = {L"이동", L"사냥", L"약탈", L"거래", L"귀환·회복", L"성찰", L"사망"};
+    const wchar_t* names[] = {L"이동", L"사냥",      L"약탈",      L"거래",        L"귀환·회복", L"성찰",
+                              L"사망", L"귀가·거주", L"편지 배달", L"우체국 귀환", L"이사"};
     return names[static_cast<int>(activity)];
 }

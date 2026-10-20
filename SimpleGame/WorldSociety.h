@@ -21,7 +21,8 @@ public:
         Raider,
         Seeker,
         Machine,
-        Player
+        Player,
+        Courier
     };
     enum class Activity
     {
@@ -31,20 +32,44 @@ public:
         Trade,
         Rest,
         Reflect,
-        Dead
+        Dead,
+        Home,
+        Deliver,
+        ReturnHome,
+        Migrate
+    };
+
+    static constexpr int ResidentsPerTown = 30;
+    static constexpr int HousesPerTown = 40;
+    static constexpr int MonstersPerTown = 10;
+    static constexpr double TownHalfExtent = 768;
+    static constexpr double TownSpacing = 2688;
+
+    struct News
+    {
+        int town = 0, residents = 0, gold = 0, stock = 0, price = 0;
+        float safety = 1, learning = 0;
+        double observedAt = 0;
     };
 
     struct Person
     {
         std::uint64_t id = 0;
+        std::wstring name;
         Job job = Job::Hunter;
         Activity activity = Activity::Travel;
         Position position, destination, shotEnd;
+        // Display history only; gameplay and monitoring use position.
+        Position previousPosition;
         int home = 0, market = 0, gold = 40, cargo = 0, insight = 0, kills = 0, weapon = 0;
         float health = 100, maxHealth = 100;
         float greed = .5f, violence = .1f, wisdom = .2f;
         float cooldown = 0, actionTime = 0, deadTime = 0, shotTime = 0, hostile = 0;
         bool alive = true;
+        int house = -1, migrationTarget = -1, reservedHouse = -1, postalRoute = 0, postalLeg = 0;
+        float migrationCooldown = 30, homeTimer = 0;
+        std::uint64_t mailId = 0;
+        std::vector<News> news;
     };
 
     struct Town
@@ -52,10 +77,28 @@ public:
         std::wstring name;
         Position position;
         int gold = 1500, stock = 20, price = 8;
+        float safety = 1, learning = .3f;
+        std::vector<News> news;
+    };
+
+    struct House
+    {
+        int id = 0, town = 0;
+        Position position, entrance;
+        std::uint64_t owner = 0, reservedBy = 0;
+    };
+
+    struct Letter
+    {
+        std::uint64_t id = 0, courier = 0;
+        int origin = 0, destination = 0;
+        double sentAt = 0, deliveredAt = -1;
+        std::vector<News> reports;
     };
 
     void Reset(unsigned seed);
     void Update(float dt);
+    Position RenderPosition(const Person& person) const;
     bool Fire(double range, float damage, const std::function<bool(Position, Position)>& clearShot);
     void Interact(char action);
     void TogglePK();
@@ -64,6 +107,14 @@ public:
     const Person* Selected() const;
     const std::vector<Person>& People() const;
     const std::vector<Town>& Towns() const;
+    const std::vector<House>& Houses() const;
+    const std::vector<Letter>& Letters() const;
+    int DeliveredLetters() const;
+    int Migrations() const;
+    int Residents(int town) const;
+    int DistrictAt(std::int64_t chunkX, std::int64_t chunkY) const;
+    Position HomePosition(const Person& person) const;
+    Position HuntingGround(int home) const;
     const std::deque<std::wstring>& Events() const;
     Person& Player();
     const Person& Player() const;
@@ -76,6 +127,7 @@ public:
     static double Distance(Position a, Position b);
 
 private:
+    static constexpr float StepSeconds = .1f;
     void Step(float dt);
     void Decide(Person& person);
     void Move(Person& person, Position target, float dt);
@@ -85,14 +137,26 @@ private:
     void Log(const std::wstring& text);
     bool Sell(Person& person, Town& town);
     bool Buy(Person& person, Town& town);
-    Position HuntingGround(int home) const;
+    void RefreshNews();
+    News Observe(int town) const;
+    void ShareNews(Person& person, int town);
+    static void MergeNews(std::vector<News>& reports, const News& report);
+    bool TryMigration(Person& person);
+    void CancelMigration(Person& person);
+    void CompleteMigration(Person& person);
+    void PostalStep(Person& person, float dt);
+    double TownScore(const Person& person, const News& report) const;
     std::vector<Person> people;
     std::vector<Town> towns;
+    std::vector<House> houses;
+    std::vector<Letter> letters;
     std::deque<std::wstring> events;
     std::mt19937 random;
     std::uint64_t nextId = 1, selected = 0;
+    std::uint64_t nextLetter = 1;
     float accumulator = 0, economyTimer = 0;
     double time = 0;
     int trades = 0, respawns = 0;
+    int deliveredLetters = 0, migrations = 0;
     bool pk = false;
 };

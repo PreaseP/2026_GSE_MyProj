@@ -13,6 +13,78 @@ namespace
     {
         actor.AddQuad({x, y, z}, {x + w, y, z}, {x + w, y + d, z}, {x, y + d, z}, color);
     }
+
+    Point FacePoint(bool side, double plane, double u, double z)
+    {
+        return side ? Point(plane, u, z) : Point(u, plane, z);
+    }
+
+    void FaceRect(GeometryActor& actor, bool side, double plane, double u, double z, double w, double h,
+                  Color color)
+    {
+        actor.AddQuad(FacePoint(side, plane, u, z), FacePoint(side, plane, u + w, z),
+                      FacePoint(side, plane, u + w, z + h), FacePoint(side, plane, u, z + h), color);
+    }
+
+    void Billboard(GeometryActor& actor, double plane, double u, double z, double w, double h, Color neon,
+                   std::uint64_t style)
+    {
+        // Procedural ad artwork stays in the static mesh; no per-sign texture or draw call.
+        FaceRect(actor, false, plane, u - 2, z - 2, w + 4, h + 4, Color(.025f, .04f, .06f));
+        for (int strip = 0; strip < 8; ++strip)
+        {
+            const float shade = .14f + strip * .025f;
+            FaceRect(actor, false, plane + .1, u, z + strip * h / 8, w, h / 8,
+                     Color(.04f, shade * .8f, shade).Glow(.35f));
+        }
+        FaceRect(actor, false, plane + .2, u, z, 1.5, h, neon.Glow(2.5f));
+        FaceRect(actor, false, plane + .2, u + w - 1.5, z, 1.5, h, neon.Glow(2.5f));
+        const Color portrait(.25f, .56f, .66f);
+        const double artHeight = h - 14, cx = u + w * .5, head = z + artHeight * .65;
+        actor.AddQuad({u + w * .15, plane + .3, z + artHeight * .15},
+                      {u + w * .85, plane + .3, z + artHeight * .15},
+                      {cx + w * .13, plane + .3, z + artHeight * .46},
+                      {cx - w * .13, plane + .3, z + artHeight * .46}, portrait.Glow(.7f));
+        FaceRect(actor, false, plane + .3, cx - w * .09, z + artHeight * .42, w * .18, artHeight * .13,
+                 portrait);
+        actor.AddQuad({cx - w * .17, plane + .3, head - artHeight * .09},
+                      {cx + w * .17, plane + .3, head - artHeight * .09},
+                      {cx + w * .21, plane + .3, head + artHeight * .09},
+                      {cx - w * .21, plane + .3, head + artHeight * .09}, portrait.Glow(.7f));
+        FaceRect(actor, false, plane + .4, cx - w * .21, head + artHeight * .08, w * .42, artHeight * .07,
+                 Color(.055f, .12f, .18f));
+        FaceRect(actor, false, plane + .4, cx - w * .18, head, w * .36, artHeight * .025, neon.Glow(2.2f));
+        // Small NOVA/ION headers, built from 5x7 pixels rather than HUD text.
+        static const unsigned char nova[][7] = {{17, 25, 25, 21, 19, 19, 17},
+                                                {14, 17, 17, 17, 17, 17, 14},
+                                                {17, 17, 17, 17, 17, 10, 4},
+                                                {14, 17, 17, 31, 17, 17, 17}};
+        static const unsigned char ion[][7] = {
+            {31, 4, 4, 4, 4, 4, 31}, {14, 17, 17, 17, 17, 17, 14}, {17, 25, 25, 21, 19, 19, 17}};
+        const bool shortName = (style & 1) != 0;
+        const int letters = shortName ? 3 : 4;
+        const double pixel = (std::min)(1.2, w / (letters * 6 + 3));
+        for (int letter = 0; letter < letters; ++letter)
+        {
+            for (int row = 0; row < 7; ++row)
+            {
+                const auto bits = shortName ? ion[letter][row] : nova[letter][row];
+                for (int column = 0; column < 5; ++column)
+                {
+                    if (bits & (1 << (4 - column)))
+                    {
+                        FaceRect(actor, false, plane + .4, u + 3 + (letter * 6 + column) * pixel,
+                                 z + h - 3 - (row + 1) * pixel, pixel * .8, pixel * .8,
+                                 Color(.72f, .91f, .96f).Glow(1.4f));
+                    }
+                }
+            }
+        }
+        for (int line = 0; line < 4; ++line)
+        {
+            FaceRect(actor, false, plane + .5, u + 3, z + 3 + line * 2.5, w * .55, .6, neon.Glow(.6f));
+        }
+    }
 } // namespace
 
 GeometryActor::GeometryActor(std::string name)
@@ -52,6 +124,18 @@ void GeometryActor::OnDraw(RenderContext& context) const
                                   item.color);
         }
     }
+}
+
+void BuildingActor::OnDraw(RenderContext& context) const
+{
+    const Point p = WorldPosition();
+    // Tag all facade, sign and roof primitives with the same whole-building bounds.
+    context.renderer.DrawOccluder({p.x - 4, p.y - 4, p.z},
+                                  {p.x + width + 4, p.y + depth + 6, p.z + height + 36},
+                                  [&]()
+                                  {
+                                      GeometryActor::OnDraw(context);
+                                  });
 }
 
 bool BuildingActor::Overlaps(double x, double y, double radius) const
@@ -126,13 +210,36 @@ void DecorationActor::OnDraw(RenderContext& context) const
     }
     else if (type == DecorationType::PlazaLight)
     {
-        r.DrawModel("plaza_light", p,
+        r.DrawModel("plaza_signal_cyber_v2", p,
                     [&]()
                     {
-                        r.Box(p.x, p.y, p.z, 17, 17, 5, Cyan.Glow(4));
+                        r.Box(p.x, p.y, p.z, 17, 1.5, 8, Cyan.Glow(2.2f));
+                        r.Box(p.x, p.y + 15.5, p.z, 17, 1.5, 8, Cyan.Glow(2.2f));
+                        r.Box(p.x, p.y, p.z, 1.5, 17, 8, Cyan.Glow(2.2f));
+                        r.Box(p.x + 15.5, p.y, p.z, 1.5, 17, 8, Cyan.Glow(2.2f));
+                        r.Box(p.x + 6, p.y + 6, p.z + 3, 5, 5, 5, Pink.Glow(2));
                     });
     }
-    else if (context.world.ShowChunkBorders())
+    else if (type == DecorationType::Rain)
+    {
+        // A single bounded weather layer for the whole view, never one emitter per chunk.
+        const double scale = context.world.Scale();
+        for (int drop = 0; drop < 128; ++drop)
+        {
+            const unsigned pattern = static_cast<unsigned>(drop + 1) * 2654435761u;
+            const double sx = (static_cast<double>(pattern % 997) / 997 - .5) * r.Width();
+            const double phase = std::fmod(
+                time * (.65 + drop % 5 * .07) + static_cast<double>((pattern >> 10) % 991) / 991, 1.0);
+            const double sy = (phase - .5) * (r.Height() + 80);
+            const double z = 36 + drop % 7 * 19;
+            const double x = context.world.CameraX() + sy / scale + sx / (2 * scale) + z;
+            const double y = context.world.CameraY() + sy / scale - sx / (2 * scale) + z;
+            const double length = 7 + drop % 4 * 3;
+            r.Quad({x, y, z}, {x + .5, y, z}, {x - 1.5, y - 1, z - length}, {x - 2, y - 1, z - length},
+                   Color(.14f, .23f, .29f));
+        }
+    }
+    else if (type == DecorationType::ChunkBoundary && context.world.ShowChunkBorders())
     {
         r.DrawModel("chunk_boundary", p,
                     [&]()
@@ -145,20 +252,55 @@ void DecorationActor::OnDraw(RenderContext& context) const
 
 void AddStreetLightGeometry(GeometryActor& actor)
 {
-    actor.AddBox(0, 0, 0, 3, 3, 44, Color(.24f, .30f, .39f));
-    actor.AddBox(-4, -4, 44, 11, 11, 3, Cyan.Glow(3));
+    actor.AddBox(0, 0, 0, 2.5, 2.5, 58, Color(.10f, .15f, .21f));
+    actor.AddBox(-1, -1, 12, 4.5, 4.5, 11, Color(.17f, .22f, .27f));
+    actor.AddBox(-8, 0, 58, 12, 3, 2, Color(.13f, .18f, .24f));
+    actor.AddBox(-8, 0, 57, 9, 3, 1, Color(.61f, .89f, .96f).Glow(2.5f));
+    actor.AddBox(.6, -.2, 28, 1, 1, 19, Cyan.Glow(1.1f));
+    Floor(actor, -14, -9, 25, 18, -.35, Color(.075f, .16f, .20f));
 }
 
-void AddTerrainGeometry(GeometryActor& actor, bool plaza)
+void AddSkybridgeGeometry(GeometryActor& actor, double fromX, double toX, double y, Color neon)
 {
-    Floor(actor, 0, 0, 384, 384, -2, Color(.065f, .085f, .13f));
-    Floor(actor, 66, 66, 310, 310, -1, Color(.115f, .145f, .20f));
-    Floor(actor, 62, 0, 2, 384, -.5, Cyan * .35f);
-    Floor(actor, 0, 62, 384, 2, -.5, Pink * .30f);
+    const double length = toX - fromX;
+    actor.AddBox(fromX, y, 58, length, 12, 3, Color(.10f, .17f, .22f));
+    actor.AddBox(fromX, y, 61, length, 1, 12, Color(.08f, .18f, .24f));
+    actor.AddBox(fromX, y + 11, 61, length, 1, 12, Color(.08f, .18f, .24f));
+    actor.AddBox(fromX, y + 11.1, 64, length, .7, 1, neon.Glow(1.8f));
+    actor.AddBox(fromX, y, 74, length, 12, 2, Color(.13f, .20f, .25f));
+    for (double x = fromX + 4; x < toX; x += 12)
+    {
+        actor.AddBox(x, y + 11.2, 61, 1, .5, 13, Color(.18f, .26f, .31f));
+    }
+    // Service conduits hang above the interior alley, away from the street grid.
+    actor.AddBox(fromX, y + 4, 48, length, 2, 2, Color(.22f, .23f, .25f));
+    actor.AddBox(fromX, y + 7, 45, length, 1.5, 1.5, Color(.12f, .21f, .24f));
+}
+
+void AddTerrainGeometry(GeometryActor& actor, bool plaza, std::uint64_t style)
+{
+    const Color accent = style % 2 ? Cyan : Pink;
+    Floor(actor, 0, 0, 384, 384, -2, Color(.035f, .055f, .075f));
+    Floor(actor, 66, 66, 310, 310, -1, Color(.075f, .095f, .12f));
+    Floor(actor, 62, 0, 2, 384, -.5, Cyan * .28f);
+    Floor(actor, 0, 62, 384, 2, -.5, Pink * .25f);
+    Floor(actor, 68, 68, 1, 308, -.5, Color(.16f, .19f, .22f));
+    Floor(actor, 68, 68, 308, 1, -.5, Color(.16f, .19f, .22f));
     for (int s = 0; s < 384; s += 48)
     {
-        Floor(actor, 30, s + 6, 2, 17, -.5, Color(.31f, .37f, .40f));
-        Floor(actor, s + 6, 30, 17, 2, -.5, Color(.31f, .37f, .40f));
+        Floor(actor, 30, s + 6, 2, 17, -.5, Color(.26f, .30f, .32f));
+        Floor(actor, s + 6, 30, 17, 2, -.5, Color(.26f, .30f, .32f));
+        // Broken neon streaks suggest reflected signs on wet asphalt, with no extra render pass.
+        const double shift = static_cast<double>((style >> (s / 48 * 7)) % 17);
+        Floor(actor, 7, s + 8 + shift, 17, 12, -.45, Color(.055f, .10f, .13f));
+        Floor(actor, s + 8 + shift, 7, 12, 17, -.45, Color(.07f, .075f, .12f));
+        for (int line = 0; line < 3; ++line)
+        {
+            Floor(actor, 10 + line * 3, s + 10 + shift, 1.2, 7 + line * 3, -.3,
+                  (Cyan * (.19f - line * .035f)).Glow(.12f));
+            Floor(actor, s + 10 + shift, 10 + line * 3, 7 + line * 3, 1.2, -.3,
+                  (Pink * (.19f - line * .035f)).Glow(.12f));
+        }
     }
     for (int s = 0; s < 6; ++s)
     {
@@ -167,56 +309,81 @@ void AddTerrainGeometry(GeometryActor& actor, bool plaza)
     }
     if (plaza)
     {
-        Floor(actor, 96, 96, 92, 92, 0, Color(.09f, .19f, .24f));
+        Floor(actor, 96, 96, 92, 92, 0, Color(.055f, .11f, .15f));
         for (int s = 0; s < 4; ++s)
         {
             Floor(actor, 99 + s * 27, 98, 1, 88, .5, Cyan * .4f);
         }
-        actor.AddBox(131, 131, 0, 25, 25, 7, Color(.19f, .26f, .35f));
-        actor.AddBox(137, 137, 7, 13, 13, 36, Cyan.Glow(2));
+        actor.AddBox(131, 131, 0, 25, 25, 7, Color(.11f, .16f, .21f));
+        actor.AddBox(138, 138, 7, 11, 11, 35, Color(.08f, .18f, .23f));
+        actor.AddBox(137, 137, 18, 13, 13, 2, accent.Glow(2));
+        actor.AddBox(137, 137, 36, 13, 13, 2, Cyan.Glow(2));
     }
 }
 
-BuildingActor::BuildingActor(double w, double d, double h, Color color, Color neon)
+BuildingActor::BuildingActor(double w, double d, double h, Color color, Color neon, std::uint64_t style,
+                             bool billboard)
     : GeometryActor("Building")
     , width(w)
     , depth(d)
+    , height(h)
 {
-    struct Shape
+    AddBox(-4, -4, 0, w + 8, d + 8, 5, Color(.12f, .15f, .18f));
+    AddBox(0, 0, 5, w, d, 30, color * .85f);
+    AddBox(6, 6, 35, w - 12, d - 12, h - 30, color);
+    AddBox(4, 4, 35, w - 8, d - 8, 2, Color(.16f, .20f, .24f));
+    // Most windows are dark; scattered cold windows and occasional warm rooms break the grid.
+    for (int floor = 0; 52 + floor * 22 < h; ++floor)
     {
-        double x, y, w, d, h;
-        Color color, neon;
-    };
-
-    const Shape b = {0, 0, w, d, h, color, neon};
-
-    AddBox(b.x - 4, b.y - 4, 0, b.w + 8, b.d + 8, 5, Color(.18f, .23f, .30f));
-    AddBox(b.x, b.y, 5, b.w, b.d, b.h, b.color);
-    // Slight offsets avoid coplanar window/facade depth fighting.
-    for (double z = 19; z < b.h; z += 19)
-    {
-        for (double x = 10; x < b.w - 10; x += 17)
+        const double z = 52 + floor * 22;
+        for (int side = 0; side < 2; ++side)
         {
-            AddQuad({b.x + x, b.y + b.d + .1, z}, {b.x + x + 7, b.y + b.d + .1, z},
-                    {b.x + x + 7, b.y + b.d + .1, z + 6}, {b.x + x, b.y + b.d + .1, z + 6},
-                    b.neon.Glow(1.8f));
-        }
-
-        for (double y = 10; y < b.d - 10; y += 19)
-        {
-            AddQuad({b.x + b.w + .1, b.y + y, z}, {b.x + b.w + .1, b.y + y + 8, z},
-                    {b.x + b.w + .1, b.y + y + 8, z + 5}, {b.x + b.w + .1, b.y + y, z + 5},
-                    Color(.47f, .56f, .70f));
+            const double length = side ? d : w, plane = (side ? w : d) - 6 + .15;
+            for (int column = 0; 12 + column * 18 < length - 15; ++column)
+            {
+                const unsigned pattern =
+                    static_cast<unsigned>(style >> 12) + floor * 37u + column * 19u + side * 53u;
+                const Color window = pattern % 7 < 2     ? Color(.35f, .65f, .77f).Glow(.85f)
+                                     : pattern % 11 == 0 ? Gold.Glow(.6f)
+                                                         : Color(.075f, .13f, .18f);
+                FaceRect(*this, side != 0, plane, 12 + column * 18, z, 9, 8, window);
+            }
         }
     }
 
-    AddBox(b.x - 1, b.y - 1, b.h + 5, b.w + 2, b.d + 2, 3, b.neon.Glow(3.0f));
-    AddBox(b.x + 13, b.y + 14, b.h + 8, 23, 26, 12, b.color * .8f);
-    AddBox(b.x + b.w - 16, b.y + 13, b.h + 8, 2, 2, 22, Color(.35f, .41f, .55f));
-    AddBox(b.x + b.w - 17, b.y + 12, b.h + 29, 4, 4, 3, Pink.Glow(2.0f));
-    // A luminous vertical storefront sign and a dark door.
-    AddQuad({b.x + 8, b.y + b.d + .2, 12}, {b.x + 26, b.y + b.d + .2, 12}, {b.x + 26, b.y + b.d + .2, 32},
-            {b.x + 8, b.y + b.d + .2, 32}, Color(.035f, .055f, .10f));
-    AddQuad({b.x + b.w - 17, b.y + b.d + .2, 27}, {b.x + b.w - 7, b.y + b.d + .2, 27},
-            {b.x + b.w - 7, b.y + b.d + .2, 49}, {b.x + b.w - 17, b.y + b.d + .2, 49}, b.neon.Glow(3.5f));
+    // Vertical facade ribs, utility pipes and a restrained luminous crown.
+    AddBox(w - 7, 8, 38, 1.5, 1.5, h - 34, neon.Glow(1.2f));
+    AddBox(8, d - 7, 38, 1.5, 1.5, h - 34, Color(.18f, .30f, .36f));
+    AddBox(w - 5.5, d * .6, 8, 1.5, 1.5, h - 8, Color(.24f, .27f, .30f));
+    AddBox(4, 4, h + 5, w - 8, d - 8, 3, Color(.13f, .20f, .25f));
+    AddBox(5, d - 5, h + 8, w - 10, 1, 1.5, neon.Glow(2.2f));
+    AddBox(w - 5, 5, h + 8, 1, d - 10, 1.5, Cyan.Glow(1.8f));
+    AddBox(14, 14, h + 8, w * .38, d * .4, 13, color * .8f);
+    AddBox(w - 24, 15, h + 8, 9, 19, 7, Color(.17f, .21f, .25f));
+    for (int vent = 0; vent < 4; ++vent)
+    {
+        AddBox(w - 23, 17 + vent * 4, h + 15, 7, 1, .7, Color(.28f, .34f, .38f));
+    }
+    AddBox(w - 17, d - 20, h + 8, 2, 2, 27, Color(.21f, .28f, .32f));
+    AddBox(w - 18, d - 21, h + 34, 4, 4, 2, Pink.Glow(2));
+
+    // Street-level shutters, shop canopy and a stacked vertical sign.
+    FaceRect(*this, false, d + .2, 8, 7, 18, 23, Color(.025f, .045f, .06f));
+    FaceRect(*this, false, d + .2, 33, 10, w - 42, 16, Color(.08f, .18f, .22f));
+    for (int shutter = 0; shutter < 4; ++shutter)
+    {
+        FaceRect(*this, false, d + .3, 33, 12 + shutter * 3, w - 42, .7, Color(.23f, .31f, .35f));
+    }
+    AddBox(-1, d - 2, 31, w + 2, 7, 2, Color(.09f, .14f, .18f));
+    AddBox(-1, d + 5, 31, w + 2, 1, 1, neon.Glow(2));
+    FaceRect(*this, true, w - 5.6, d - 27, 43, 14, 51, Color(.03f, .055f, .08f));
+    for (int glyph = 0; glyph < 5; ++glyph)
+    {
+        FaceRect(*this, true, w - 5.5, d - 24, 47 + glyph * 9, 8, 1.5, neon.Glow(2.2f));
+        FaceRect(*this, true, w - 5.5, d - 21, 47 + glyph * 9, 1.5, 5, neon.Glow(2.2f));
+    }
+    if (billboard)
+    {
+        Billboard(*this, d - 5.6, 12, 42, w * .57, (std::min)(100.0, h - 60), neon, style);
+    }
 }

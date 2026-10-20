@@ -1,0 +1,260 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "1.0.0",
+  "status": "Asset combination examples; runtime NPC storage is not implemented",
+  "namedCharacterAppearance": "Proposed designs, not additional story canon",
+  "npcs": [
+    {
+      "npcId": "se_a",
+      "displayName": "세아 / 정비사",
+      "partIndices": {
+        "Head": 1,
+        "Hair": 4,
+        "Torso": 4,
+        "ArmL": 0,
+        "ArmR": 0,
+        "HandL": 0,
+        "HandR": 0,
+        "LegL": 0,
+        "LegR": 0,
+        "FootL": 0,
+        "FootR": 0,
+        "Back": 1,
+        "Accessory": 1,
+        "Gear": 1
+      },
+      "paletteIndex": 0
+    },
+    {
+      "npcId": "adel_weiss",
+      "displayName": "아델 바이스 / 연구 책임자",
+      "partIndices": {
+        "Head": 1,
+        "Hair": 2,
+        "Torso": 5,
+        "ArmL": 3,
+        "ArmR": 3,
+        "HandL": 0,
+        "HandR": 0,
+        "LegL": 0,
+        "LegR": 0,
+        "FootL": 0,
+        "FootR": 0,
+        "Back": -1,
+        "Accessory": 2,
+        "Gear": -1
+      },
+      "paletteIndex": 0
+    },
+    {
+      "npcId": "npc_003",
+      "displayName": "에테르나 경비",
+      "partIndices": {
+        "Head": 0,
+        "Hair": 1,
+        "Torso": 2,
+        "ArmL": 1,
+        "ArmR": 1,
+        "HandL": 0,
+        "HandR": 0,
+        "LegL": 1,
+        "LegR": 1,
+        "FootL": 1,
+        "FootR": 1,
+        "Back": 3,
+        "Accessory": 3,
+        "Gear": -1
+      },
+      "paletteIndex": 0
+    },
+    {
+      "npcId": "npc_004",
+      "displayName": "외곽 정찰 궁수",
+      "partIndices": {
+        "Head": 1,
+        "Hair": 3,
+        "Torso": 3,
+        "ArmL": 2,
+        "ArmR": 2,
+        "HandL": 0,
+        "HandR": 0,
+        "LegL": 2,
+        "LegR": 2,
+        "FootL": 0,
+        "FootR": 0,
+        "Back": 2,
+        "Accessory": -1,
+        "Gear": 2
+      },
+      "paletteIndex": 0
+    },
+    {
+      "npcId": "npc_005",
+      "displayName": "자원 회수원",
+      "partIndices": {
+        "Head": 0,
+        "Hair": 1,
+        "Torso": 0,
+        "ArmL": 0,
+        "ArmR": 0,
+        "HandL": 0,
+        "HandR": 0,
+        "LegL": 0,
+        "LegR": 0,
+        "FootL": 0,
+        "FootR": 0,
+        "Back": 1,
+        "Accessory": 3,
+        "Gear": 1
+      },
+      "paletteIndex": 0
+    },
+    {
+      "npcId": "npc_006",
+      "displayName": "신경 연구원",
+      "partIndices": {
+        "Head": 0,
+        "Hair": -1,
+        "Torso": 5,
+        "ArmL": 3,
+        "ArmR": 3,
+        "HandL": 0,
+        "HandR": 0,
+        "LegL": 0,
+        "LegR": 0,
+        "FootL": 0,
+        "FootR": 0,
+        "Back": -1,
+        "Accessory": 2,
+        "Gear": -1
+      },
+      "paletteIndex": 0
+    },
+    {
+      "npcId": "npc_007",
+      "displayName": "도시 시민 A",
+      "partIndices": {
+        "Head": 1,
+        "Hair": 2,
+        "Torso": 1,
+        "ArmL": 0,
+        "ArmR": 0,
+        "HandL": 0,
+        "HandR": 0,
+        "LegL": 0,
+        "LegR": 0,
+        "FootL": 0,
+        "FootR": 0,
+        "Back": -1,
+        "Accessory": -1,
+        "Gear": -1
+      },
+      "paletteIndex": 0
+    },
+    {
+      "npcId": "npc_008",
+      "displayName": "도시 시민 B",
+      "partIndices": {
+        "Head": 0,
+        "Hair": 4,
+        "Torso": 0,
+        "ArmL": 0,
+        "ArmR": 0,
+        "HandL": 0,
+        "HandR": 0,
+        "LegL": 2,
+        "LegR": 2,
+        "FootL": 0,
+        "FootR": 0,
+        "Back": -1,
+        "Accessory": 2,
+        "Gear": -1
+      },
+      "paletteIndex": 0
+    },
+    {
+      "npcId": "npc_009",
+      "displayName": "외곽 방호 요원",
+      "partIndices": {
+        "Head": 1,
+        "Hair": 1,
+        "Torso": 2,
+        "ArmL": 1,
+        "ArmR": 1,
+        "HandL": 0,
+        "HandR": 0,
+        "LegL": 1,
+        "LegR": 1,
+        "FootL": 1,
+        "FootR": 1,
+        "Back": 1,
+        "Accessory": 3,
+        "Gear": -1
+      },
+      "paletteIndex": 0
+    },
+    {
+      "npcId": "npc_010",
+      "displayName": "성장지대 조사원",
+      "partIndices": {
+        "Head": 0,
+        "Hair": 3,
+        "Torso": 3,
+        "ArmL": 2,
+        "ArmR": 2,
+        "HandL": 0,
+        "HandR": 0,
+        "LegL": 2,
+        "LegR": 2,
+        "FootL": 0,
+        "FootR": 0,
+        "Back": 3,
+        "Accessory": 2,
+        "Gear": -1
+      },
+      "paletteIndex": 0
+    },
+    {
+      "npcId": "npc_011",
+      "displayName": "정비 견습",
+      "partIndices": {
+        "Head": 1,
+        "Hair": 2,
+        "Torso": 4,
+        "ArmL": 0,
+        "ArmR": 0,
+        "HandL": 0,
+        "HandR": 0,
+        "LegL": 0,
+        "LegR": 0,
+        "FootL": 0,
+        "FootR": 0,
+        "Back": -1,
+        "Accessory": 1,
+        "Gear": 1
+      },
+      "paletteIndex": 0
+    },
+    {
+      "npcId": "npc_012",
+      "displayName": "순찰 궁수",
+      "partIndices": {
+        "Head": 0,
+        "Hair": 4,
+        "Torso": 3,
+        "ArmL": 1,
+        "ArmR": 1,
+        "HandL": 0,
+        "HandR": 0,
+        "LegL": 1,
+        "LegR": 1,
+        "FootL": 1,
+        "FootR": 1,
+        "Back": 2,
+        "Accessory": 3,
+        "Gear": 2
+      },
+      "paletteIndex": 0
+    }
+  ]
+}

@@ -57,6 +57,8 @@ public:
 
     void Resize(int width, int height);
     void Begin(double cameraX, double cameraY, float zoom);
+    void SetVisibilityFocus(Point position);
+    void DrawOccluder(Point minimum, Point maximum, const std::function<void()>& draw);
     void Quad(Point a, Point b, Point c, Point d, Color color);
     void Box(double x, double y, double z, double w, double d, double h, Color color);
     using MeshKey = std::tuple<std::uint64_t, std::int64_t, std::int64_t, std::uint64_t>;
@@ -144,6 +146,7 @@ private:
     struct Instance
     {
         float origin[3], b[3], c[3], d[3], color[4];
+        float occluderMinimum[3], occluderMaximum[3];
     };
 
     struct CachedMesh
@@ -172,6 +175,7 @@ private:
     GLuint program = 0, vao = 0, vbo = 0;
     GLuint boxVao = 0, boxVbo = 0, dynamicBuffers[2] = {};
     GLint projectionLocation = -1, offsetLocation = -1, boxLocation = -1;
+    GLint revealFocusLocation = -1, revealEnabledLocation = -1;
     std::vector<Instance> instances[2];
     std::vector<Instance> capturedInstances[2];
     std::map<MeshKey, CachedMesh> meshCache;
@@ -185,6 +189,8 @@ private:
     std::wstring cacheDirectory;
     bool capturing = false;
     Point captureOrigin;
+    Point occluderMinimum, occluderMaximum, visibilityFocus;
+    bool taggingOccluder = false, visibilityFocusEnabled = false;
     std::uint64_t frame = 0;
     std::uint64_t drawCalls = 0;
     GLuint blurProgram = 0, postProgram = 0, screenVao = 0, depthBuffer = 0;

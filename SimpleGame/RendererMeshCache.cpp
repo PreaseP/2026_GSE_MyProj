@@ -10,7 +10,7 @@
 namespace
 {
     // Bump when the binary layout or any persisted model recipe changes.
-    const std::uint32_t CacheVersion = 1;
+    const std::uint32_t CacheVersion = 2;
     const std::uint32_t MaxInstances = 65536;
 
     bool ValidName(const std::string& name)
@@ -48,7 +48,7 @@ namespace
 bool Renderer::LoadModel(const std::string& asset, CachedMesh& mesh)
 {
     CpuScopeTimer timer(metrics.diskReadMs);
-    static_assert(sizeof(Instance) == 64, "Update cache schema when changing instance layout");
+    static_assert(sizeof(Instance) == 88, "Update cache schema when changing instance layout");
     if (cacheDirectory.empty() || !ValidName(asset))
     {
         ++metrics.diskErrors;
@@ -118,7 +118,8 @@ bool Renderer::LoadModel(const std::string& asset, CachedMesh& mesh)
                 return true;
             };
             if (!valid(instance.origin, 3) || !valid(instance.b, 3) || !valid(instance.c, 3) ||
-                !valid(instance.d, 3) || !valid(instance.color, 4))
+                !valid(instance.d, 3) || !valid(instance.color, 4) || !valid(instance.occluderMinimum, 3) ||
+                !valid(instance.occluderMaximum, 3))
             {
                 return invalid();
             }

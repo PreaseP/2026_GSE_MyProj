@@ -59,15 +59,25 @@ std::int64_t PrototypeWorld::ChunkY() const
 PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
 {
     const auto seed = Hash(key.first, key.second) ^ worldSeed;
-    const bool plaza = (key.first == 0 && key.second == 0) || seed % 7 == 0;
+    const int district = society.DistrictAt(key.first, key.second);
+    const bool townHub =
+        std::any_of(society.Towns().begin(), society.Towns().end(),
+                    [&](const WorldSociety::Town& town)
+                    {
+                        const auto x = static_cast<std::int64_t>(std::floor(town.position.x / ChunkSize));
+                        const auto y = static_cast<std::int64_t>(std::floor(town.position.y / ChunkSize));
+                        return key == Key{x, y};
+                    });
+    const bool plaza = townHub || (district < 0 && seed % 7 == 0);
     auto& root = scene.Spawn<Actor>(terrainRoot, "Chunk");
     root.SetLocalPosition(
         {static_cast<double>(key.first) * ChunkSize, static_cast<double>(key.second) * ChunkSize, 0});
     auto& cached =
         scene.Spawn<CachedGroupActor>(root.Id(), Renderer::MeshKey{worldSeed, key.first, key.second, 0});
     auto& ground = scene.Spawn<GeometryActor>(cached.Id(), "Terrain");
-    AddTerrainGeometry(ground, plaza);
+    AddTerrainGeometry(ground, plaza, seed);
     const Color cyan(.10f, .88f, .95f), pink(.95f, .16f, .53f);
+    Point bridgeEnds[2];
     for (int j = 0; j < 2; ++j)
     {
         for (int i = 0; i < 2; ++i)
@@ -77,21 +87,58 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
                 continue;
             }
             const auto buildingSeed = seed ^ Hash(i + 13, j + 27);
-            const double w = 76 + buildingSeed % 28, d = 72 + (buildingSeed >> 8) % 32,
-                         h = 45 + (buildingSeed >> 16) % 85;
-            const float tone = static_cast<float>((buildingSeed >> 24) % 8) * .012f;
-            auto& building =
-                scene.Spawn<BuildingActor>(cached.Id(), w, d, h, Color(.14f + tone, .19f + tone, .29f + tone),
-                                           buildingSeed % 2 ? cyan : pink);
+            Point lot{91 + i * 148 + static_cast<double>((buildingSeed >> 32) % 14),
+                      91 + j * 148 + static_cast<double>((buildingSeed >> 40) % 14), 0};
+            if (district >= 0)
+            {
+                lot = {91.0 + i * 148, 91.0 + j * 148, 0};
+            }
+            const WorldSociety::House* residence = nullptr;
+            for (const auto& house : society.Houses())
+            {
+                if (house.town == district &&
+                    std::abs(house.position.x - (key.first * ChunkSize + lot.x)) < .1 &&
+                    std::abs(house.position.y - (key.second * ChunkSize + lot.y)) < .1)
+                {
+                    residence = &house;
+                    break;
+                }
+            }
+            const double w = residence ? 90 : 76 + static_cast<int>(buildingSeed % 28);
+            const double d = residence ? 84 : 72 + static_cast<int>((buildingSeed >> 8) % 32);
+            const bool tower = district < 0 && !plaza && i == 0 && j == 0;
+            const double h =
+                residence ? 88 + residence->id % 4 * 7
+                : tower   ? 210 + static_cast<int>((buildingSeed >> 16) % 70)
+                          : 96 + static_cast<int>((buildingSeed >> 16) % (district >= 0 || plaza ? 65 : 90));
+            const float tone = static_cast<float>((buildingSeed >> 24) % 8) * .006f;
+            // One large ad per chunk; town lots stay lower around the player/NPC hub.
+            const bool billboard = !residence && j == 0 && i == (plaza ? 1 : 0);
+            auto& building = scene.Spawn<BuildingActor>(
+                cached.Id(), w, d, h, Color(.065f + tone, .10f + tone, .14f + tone),
+                buildingSeed % 2 ? cyan : pink, buildingSeed, billboard);
             // Separate lots preserve the original 24-unit minimum foundation gap.
-            building.SetLocalPosition({91 + i * 148 + static_cast<double>((buildingSeed >> 32) % 14),
-                                       91 + j * 148 + static_cast<double>((buildingSeed >> 40) % 14), 0});
+            building.SetLocalPosition(lot);
+            if (residence)
+            {
+                const Point gate{residence->entrance.x - key.first * ChunkSize,
+                                 residence->entrance.y - key.second * ChunkSize, 0};
+                ground.AddBox(gate.x - 7, gate.y - 1, 0, 14, 2, 2, cyan.Glow(.7f));
+            }
+            if (j == 1)
+            {
+                bridgeEnds[i] = {lot.x + (i == 0 ? w - 14 : 14), lot.y + 28, 0};
+            }
         }
     }
-    for (int s = 0; s < 2; ++s)
+    auto& bridge = scene.Spawn<GeometryActor>(cached.Id(), "Skybridge");
+    AddSkybridgeGeometry(bridge, bridgeEnds[0].x, bridgeEnds[1].x,
+                         (std::max)(bridgeEnds[0].y, bridgeEnds[1].y), seed % 2 ? cyan : pink);
+    const Point lampPositions[] = {{57, 105, 0}, {265, 57, 0}, {57, 289, 0}, {373, 265, 0}};
+    for (const auto position : lampPositions)
     {
         auto& lamp = scene.Spawn<GeometryActor>(cached.Id(), "StreetLight");
-        lamp.SetLocalPosition({73.0 + s * 204, 73, 0});
+        lamp.SetLocalPosition(position);
         AddStreetLightGeometry(lamp);
     }
     scene.Spawn<DecorationActor>(root.Id(), DecorationType::DeliveryDrone,
@@ -108,7 +155,7 @@ void PrototypeWorld::Stream(int width, int height)
 {
     // Inverse isometric projection bounds, plus tall-building and camera margins.
     const int radius =
-        static_cast<int>(std::ceil((width * .25 / zoom + height * .5 / zoom + 230) / ChunkSize)) + 1;
+        static_cast<int>(std::ceil((width * .25 / zoom + height * .5 / zoom + 360) / ChunkSize)) + 1;
     const auto cx = ChunkX(), cy = ChunkY();
 
     for (auto it = chunks.begin(); it != chunks.end();)
@@ -299,6 +346,7 @@ void PrototypeWorld::Reset()
     worldSeed = static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
     society.Reset(static_cast<unsigned>(worldSeed ^ (worldSeed >> 32)));
     terrainRoot = scene.Spawn<Actor>(0, "TerrainRoot").Id();
+    scene.Spawn<DecorationActor>(terrainRoot, DecorationType::Rain);
     combatRoot = scene.Spawn<Actor>(0, "CombatRoot").Id();
     playerId = scene.Spawn<PlayerActor>(0).Id();
     scene.Spawn<AutoWeaponActor>(playerId, playerId);
@@ -325,6 +373,10 @@ void PrototypeWorld::ToggleRange()
 
 void PrototypeWorld::Draw(Renderer& renderer) const
 {
+    if (const auto player = Player())
+    {
+        renderer.SetVisibilityFocus(player->WorldPosition());
+    }
     RenderContext context{renderer, *this};
     scene.Draw(context, RenderLayer::World);
     DrawSociety(renderer, *this);

@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "units": "meter",
+  "axes": "GLB: +Y up, +Z forward",
+  "purpose": "Suggested future rig/attachment guides only; all current mesh object origins remain ground center",
+  "anchors": {
+    "Root": [
+      0,
+      0,
+      0
+    ],
+    "Pelvis": [
+      0,
+      0.68,
+      0
+    ],
+    "Spine": [
+      0,
+      0.94,
+      0
+    ],
+    "Neck": [
+      0,
+      1.2,
+      0
+    ],
+    "Head": [
+      0,
+      1.5,
+      0
+    ],
+    "ShoulderL": [
+      0.28,
+      1.1,
+      0
+    ],
+    "ShoulderR": [
+      -0.28,
+      1.1,
+      0
+    ],
+    "WristL": [
+      0.42,
+      0.76,
+      0
+    ],
+    "WristR": [
+      -0.42,
+      0.76,
+      0
+    ],
+    "HipL": [
+      0.12,
+      0.64,
+      0
+    ],
+    "HipR": [
+      -0.12,
+      0.64,
+      0
+    ],
+    "KneeL": [
+      0.12,
+      0.4,
+      0
+    ],
+    "KneeR": [
+      -0.12,
+      0.4,
+      0
+    ],
+    "AnkleL": [
+      0.12,
+      0.18,
+      0
+    ],
+    "AnkleR": [
+      -0.12,
+      0.18,
+      0
+    ],
+    "BackMount": [
+      0,
+      0.92,
+      -0.155
+    ],
+    "BowGripL": [
+      0.435,
+      0.7,
+      0
+    ]
+  }
+}

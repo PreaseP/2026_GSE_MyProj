@@ -1,0 +1,414 @@
+{
+  "version": "2.0.0",
+  "originalPartCatalogVersion": "1.0.0",
+  "blendFiles": 8,
+  "glbFiles": 48,
+  "animationClips": 46,
+  "files": [
+    {
+      "file": "blend/M01_Warden.blend",
+      "bytes": 401395,
+      "sha256": "96b2adca671eef70a61188fd878d6909f379a281d7050afb151bdef6bd053a42"
+    },
+    {
+      "file": "blend/M02_Breaker.blend",
+      "bytes": 406554,
+      "sha256": "a9086c75187b8a0ef78be150ebb82b4881268bdaaf287b7e7b15879dfdcc1b5c"
+    },
+    {
+      "file": "blend/M03_Slicer.blend",
+      "bytes": 404201,
+      "sha256": "9b99564e3771a524594c21866ac3a9c891f79d1b656058fcbb174ff96b9d3526"
+    },
+    {
+      "file": "blend/M04_Hound.blend",
+      "bytes": 466024,
+      "sha256": "ef724d814782bd9ef5eea4a7df832b7b271523cb37d2ec39407bc5c990099cbb"
+    },
+    {
+      "file": "blend/M05_Hauler.blend",
+      "bytes": 466642,
+      "sha256": "8877ea84995a5c929c30224d6ef241fd9db6d478a0d20c0041f6e0f0d2b9e11c"
+    },
+    {
+      "file": "blend/M06_Stalker.blend",
+      "bytes": 470680,
+      "sha256": "f0be84f579727e9e179b0d1294d4e4c3961b8541236d4c1b8aff827a5451237d"
+    },
+    {
+      "file": "blend/M07_Wisp.blend",
+      "bytes": 131680,
+      "sha256": "f45f5d0fc32824e9d3f4bec68a6fa132f391d33a9a77dde2be6b8b04ed639759"
+    },
+    {
+      "file": "blend/NPC_Modular_Rig.blend",
+      "bytes": 613870,
+      "sha256": "4466891f700c868b5b788452cc8630bfe3683995c6e410635638e02c73a0c0cc"
+    },
+    {
+      "file": "exports/monsters/M01_Warden.glb",
+      "bytes": 298312,
+      "sha256": "d2ebf3b886f9bcf6f9dda10d2e4cf94a18afa4ba93a63e4461da9cfbbb2416d2"
+    },
+    {
+      "file": "exports/monsters/M02_Breaker.glb",
+      "bytes": 309664,
+      "sha256": "954bb496b9fe87d1ea93b546cf7f620cf3808de6ea6612abc0fec064f59a64b1"
+    },
+    {
+      "file": "exports/monsters/M03_Slicer.glb",
+      "bytes": 287044,
+      "sha256": "d88117b0891c01ad70d3eac0c52715c522baf4233fd95b8a53960f8915ec4356"
+    },
+    {
+      "file": "exports/monsters/M04_Hound.glb",
+      "bytes": 322388,
+      "sha256": "22779064d596f62d78a89a554871e88ce849f3bbede6ebfbdf52123f8d85c7f7"
+    },
+    {
+      "file": "exports/monsters/M05_Hauler.glb",
+      "bytes": 327744,
+      "sha256": "8aa107e9e2b7840d9013dc0abc1f011094f3b3b6b31c5ddf0e597827798b0a2a"
+    },
+    {
+      "file": "exports/monsters/M06_Stalker.glb",
+      "bytes": 332520,
+      "sha256": "e7579a0d3e421809694b51c64c50812dee8244cea0c86f66f4a293562f067d52"
+    },
+    {
+      "file": "exports/monsters/M07_Wisp.glb",
+      "bytes": 91400,
+      "sha256": "c933e86e28d63293f8a1995d5049f0decf41798691482c9e8f754cadc7ec7173"
+    },
+    {
+      "file": "exports/npc/NPC_CommonRig_Animations.glb",
+      "bytes": 320416,
+      "sha256": "01ca9420f52e18a3f017bb9bd106d876312517b59b7fdf690d017b21781e023f"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Accessory_01_Goggles.glb",
+      "bytes": 25352,
+      "sha256": "074a835d948e1a26fbc6cb60977e1c86d2d1b2babe38345514225a828fb4cc91"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Accessory_02_NeuralTemple.glb",
+      "bytes": 14504,
+      "sha256": "b413171bb0aa3ab40e5690114d1a3c450ba02e564cbe3ce1369df97789b512ad"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Accessory_03_Respirator.glb",
+      "bytes": 16384,
+      "sha256": "44e20e4ee532a4d93837dfd8e93e4e1deb950e3742f297ca1d1c3b0708df230d"
+    },
+    {
+      "file": "exports/npc_parts/NPC_ArmL_00_Cloth.glb",
+      "bytes": 13168,
+      "sha256": "79c3e4279a8eb3237bcaad02f586035e211b1e2c7b22a9970c4cae8ee3ec42bf"
+    },
+    {
+      "file": "exports/npc_parts/NPC_ArmL_01_Armor.glb",
+      "bytes": 15484,
+      "sha256": "d9ecfaa3b91799e183e4cea5d0a6b2ce7d27d1d72db8f3fe40cff306873f2317"
+    },
+    {
+      "file": "exports/npc_parts/NPC_ArmL_02_Ranger.glb",
+      "bytes": 13172,
+      "sha256": "ac404154ee25a623d27bf4e2ab3510cbd8c01a56e1da4e3a81178549edeb9c49"
+    },
+    {
+      "file": "exports/npc_parts/NPC_ArmL_03_Lab.glb",
+      "bytes": 13164,
+      "sha256": "b21f67f007a860a85cca4e23dcb2167b61f07caaec35fcfbaad9bcce96025e8c"
+    },
+    {
+      "file": "exports/npc_parts/NPC_ArmR_00_Cloth.glb",
+      "bytes": 13172,
+      "sha256": "0fa7bdd2f65501a7d21c47c952b2f5767d87a49ef600040878950a60254e7d4d"
+    },
+    {
+      "file": "exports/npc_parts/NPC_ArmR_01_Armor.glb",
+      "bytes": 15488,
+      "sha256": "43b8b383d58db463b4f2697b3e6a2b59f950de8f6b980d86a2e479afe7427d5d"
+    },
+    {
+      "file": "exports/npc_parts/NPC_ArmR_02_Ranger.glb",
+      "bytes": 13176,
+      "sha256": "fb6ef1785f8c85bcc4c95d3cd64b3506bf6dbd64020672b4ac14bdc056f93cd2"
+    },
+    {
+      "file": "exports/npc_parts/NPC_ArmR_03_Lab.glb",
+      "bytes": 13168,
+      "sha256": "bd64a0f84d46c065ee1fd1a7fd94232df2af5b0356518b5e3f0296e1986e47b3"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Back_01_SalvagePack.glb",
+      "bytes": 23784,
+      "sha256": "846e4a9f3e930709e1ab3c4b9f78c2eb304c3f1d0b00c3447c46af52ce51dcbf"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Back_02_Quiver.glb",
+      "bytes": 29264,
+      "sha256": "eb30348804f14423ee5255cb5ae33e645ab5e5c723f4243ace8877e97833781c"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Back_03_DroneDock.glb",
+      "bytes": 24160,
+      "sha256": "6f828359e83efe553a1dc7f80f043e6c37cf66f7ce66e48f4a6a9bc9c78ebf91"
+    },
+    {
+      "file": "exports/npc_parts/NPC_FootL_00_WorkBoot.glb",
+      "bytes": 18552,
+      "sha256": "11764abb979d84cfacd22584657c08baac05f7ebec09c10ba5bb43cfd829229d"
+    },
+    {
+      "file": "exports/npc_parts/NPC_FootL_01_ArmoredBoot.glb",
+      "bytes": 18576,
+      "sha256": "4e2c21ca529d098fa0d9de35b544a1b8012af23d98418d0b9df938ac4c111756"
+    },
+    {
+      "file": "exports/npc_parts/NPC_FootR_00_WorkBoot.glb",
+      "bytes": 18556,
+      "sha256": "5e02dd4beb9a6ea7d53a6e0d48a68f6b0f0a2734cbb9f8764073239fa86f925f"
+    },
+    {
+      "file": "exports/npc_parts/NPC_FootR_01_ArmoredBoot.glb",
+      "bytes": 18580,
+      "sha256": "a39e335a5e4ad01ae6d8feb92ddbd934767e38c543045eb8687654c962ac570f"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Gear_01_UtilityTool.glb",
+      "bytes": 14512,
+      "sha256": "19dbe763dd1d0e87c79a0297763bf4be34a2d0a4c9a0460ed12f705b895c4d88"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Gear_02_TechBow.glb",
+      "bytes": 21392,
+      "sha256": "3b2593175581c9b4ae32e8944db47795c44c22a50bbf53e3a3bda31fc9eb2d5d"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Hair_01_ShortSweep.glb",
+      "bytes": 11712,
+      "sha256": "0c76728bdf3323780160c6e961498c06377a26d4acc02734ec7647cf49a53cfa"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Hair_02_Bob.glb",
+      "bytes": 23296,
+      "sha256": "9f2dd7805f6843078656c5b7f6023c8091ecb39c612c930b3c7b268001e665fb"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Hair_03_Long.glb",
+      "bytes": 23296,
+      "sha256": "bc8233be1d2593abc64d9a075b4b135c089dc96eb64442e88b0c82cbc5ce111d"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Hair_04_Ponytail.glb",
+      "bytes": 21136,
+      "sha256": "e9d2aed1cd58ff4f3d3b3f61f9b772564ea943c13e0981dfb925f79d9cd9543a"
+    },
+    {
+      "file": "exports/npc_parts/NPC_HandL_00_Shared.glb",
+      "bytes": 9772,
+      "sha256": "46823880448d6b87b907e4a425c4dfe4d8e14a5abcc53bdc68663b6d394f030e"
+    },
+    {
+      "file": "exports/npc_parts/NPC_HandR_00_Shared.glb",
+      "bytes": 9772,
+      "sha256": "7e4a15e44b24aa52251a2538483e842817ca7a2ef27b358a0ba47bfdd8dac5ac"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Head_00_Masculine.glb",
+      "bytes": 45604,
+      "sha256": "bbf3b52c833ea0b47a1271e96840218406a93b02322598c2e85ca6558b714394"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Head_01_Feminine.glb",
+      "bytes": 45620,
+      "sha256": "a1eb7cbd4221476215df56fc4a0e6172e97880dbf9341b7eade65a0883a1035e"
+    },
+    {
+      "file": "exports/npc_parts/NPC_LegL_00_Cargo.glb",
+      "bytes": 18172,
+      "sha256": "d05c5082604683b130f0d0dcf52ff801584c4e2f5a2d7b0b7ef8183822819837"
+    },
+    {
+      "file": "exports/npc_parts/NPC_LegL_01_Armor.glb",
+      "bytes": 19052,
+      "sha256": "1cc44f03a572ce166fb7322db8c6702ad31351962e03ccbe9bcb9ef3346aee93"
+    },
+    {
+      "file": "exports/npc_parts/NPC_LegL_02_Ranger.glb",
+      "bytes": 16604,
+      "sha256": "3a532f8b8f8ca8dc5d5340b33102fd89612a487513f72de38b726c1cb230e5dc"
+    },
+    {
+      "file": "exports/npc_parts/NPC_LegR_00_Cargo.glb",
+      "bytes": 18176,
+      "sha256": "93bb5831a9e68f2e43175b9b4550484bb00fd7720cfcff43af77d56dc9afa291"
+    },
+    {
+      "file": "exports/npc_parts/NPC_LegR_01_Armor.glb",
+      "bytes": 19056,
+      "sha256": "4e9531cd140bd198fd1b58190a43604b58c4385473ac80db10f41cba3eaa301a"
+    },
+    {
+      "file": "exports/npc_parts/NPC_LegR_02_Ranger.glb",
+      "bytes": 16608,
+      "sha256": "4bd907042a9850c537654d4d37c9902d615355929408291d43d3666d5501ad6a"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Torso_00_Casual_M.glb",
+      "bytes": 32532,
+      "sha256": "a7a91bf24e038d5159e57c0c9b5df4576113d2e7f07bb436c7e502a8322a0e6c"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Torso_01_Casual_F.glb",
+      "bytes": 32548,
+      "sha256": "71c590d11a0cfecae6df8d1f2a11516f12b50ed359e6e9869f359cd0ae556a2f"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Torso_02_SecurityArmor.glb",
+      "bytes": 39188,
+      "sha256": "000466159b6a39945cddf2024c92beffb9d557ce836dea930ab14097b9181148"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Torso_03_Ranger.glb",
+      "bytes": 34936,
+      "sha256": "ec460fc4974b76665c8485e7df6273636a9e52b46b284e2b45010c6f08c2ac56"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Torso_04_Mechanic.glb",
+      "bytes": 44448,
+      "sha256": "ed8f53e3d3b43a62620fc638352cd9f7dba00bee2b778ee59403d3b09c10376b"
+    },
+    {
+      "file": "exports/npc_parts/NPC_Torso_05_Researcher.glb",
+      "bytes": 37192,
+      "sha256": "e38cb4604fd7f96ea4089343a67a2cfa2438376a403050f94388210d53770133"
+    },
+    {
+      "file": "metadata/export_validation.json",
+      "bytes": 24030,
+      "sha256": "3800574c500009ab0f3c600179fd5bca58c3da28c9856d3fc9c040c5cbe0961a"
+    },
+    {
+      "file": "metadata/motion_validation.json",
+      "bytes": 12316,
+      "sha256": "b98ceb22179d643fe99fa630d2a3801b9efc65fe225f1e6d396ce0d0da3bb7d0"
+    },
+    {
+      "file": "metadata/npc_presets.json",
+      "bytes": 5467,
+      "sha256": "36c9ad34056007904141ff15d5bea1d922a0b8907992d1edd4f41ee35f0093e2"
+    },
+    {
+      "file": "metadata/part_catalog.json",
+      "bytes": 4537,
+      "sha256": "1c1a58ece74c246d5cc54ead3d17a79b0decd43cd182f299033f2d4a1f57b86a"
+    },
+    {
+      "file": "metadata/work_report.json",
+      "bytes": 19356,
+      "sha256": "6e4a1e929f35123378b26a484e2523b99b8739318a1866a02e6a58c84f68af52"
+    },
+    {
+      "file": "previews/M01_Warden.png",
+      "bytes": 516386,
+      "sha256": "578f3448f896b599ab1e293fe9e821a9c7f65f05a62c870f63a3aa7e3890d695"
+    },
+    {
+      "file": "previews/M01_Warden_Run.gif",
+      "bytes": 2543565,
+      "sha256": "5765ac83a366d9422a86ddb31bb2555482b178954bd4689b1127c0599cd42139"
+    },
+    {
+      "file": "previews/M02_Breaker.png",
+      "bytes": 522792,
+      "sha256": "c05001caf7361def08b48fa3032ec3debc7a2b7f76ded14394001e7b2987b7e1"
+    },
+    {
+      "file": "previews/M03_Slicer.png",
+      "bytes": 518321,
+      "sha256": "41f52db696e7eb221c696d83c9635e1061eb87364906bf1fd6a3019356aafb34"
+    },
+    {
+      "file": "previews/M04_Hound.png",
+      "bytes": 515640,
+      "sha256": "7e86de5feaf688953181f50071cf2aee1dcef4318d665154ad02f88b9290e572"
+    },
+    {
+      "file": "previews/M04_Hound_Jump.gif",
+      "bytes": 5344197,
+      "sha256": "6a29d603608b1ce7ede117fdcdea50131b88dfcdacbaddd8f4bca2b23615efc6"
+    },
+    {
+      "file": "previews/M04_Hound_Run.gif",
+      "bytes": 2626819,
+      "sha256": "b4aa9428b69fd938b97c60f75dd4155a9cd4f9fa959f9a0b2cf1393d904e5061"
+    },
+    {
+      "file": "previews/M04_Hound_TurnLeft45.gif",
+      "bytes": 4721837,
+      "sha256": "951a704ee1f55849beb98639225cbfdbd942403093e48ba0b00cf30f1b814aeb"
+    },
+    {
+      "file": "previews/M04_Hound_Walk.gif",
+      "bytes": 3987360,
+      "sha256": "d4b14f5edee80d7bb3945aacfccb78531ecbcd5cf81098f0cefc95621bc6d04a"
+    },
+    {
+      "file": "previews/M05_Hauler.png",
+      "bytes": 530281,
+      "sha256": "e277816fac9885bf1d232c8f2d0afcde7b295a95a0fd27fcbdd87f09222e56dc"
+    },
+    {
+      "file": "previews/M06_Stalker.png",
+      "bytes": 516187,
+      "sha256": "2b117142a8f5a51db49f155b92022ef80d781d9f75fb28e42fe2c26af78d800d"
+    },
+    {
+      "file": "previews/M07_Wisp.png",
+      "bytes": 490095,
+      "sha256": "f7bbe244be0e3969ecc43dc7fdfa73c75b5c3eb8340a260447d95a2db5bdc3d7"
+    },
+    {
+      "file": "previews/Monster_Lineup.png",
+      "bytes": 568469,
+      "sha256": "29323295195e00f2bde67931c949ff8921393b11af14174489c6e2ed5a74001a"
+    },
+    {
+      "file": "previews/Motion_ContactSheet.png",
+      "bytes": 716530,
+      "sha256": "5da5f762a79b499bcd20fb216b7eef2f7f901e17f1bc4dd1b6e504fda9695938"
+    },
+    {
+      "file": "previews/NPC_CommonRig_Jump.gif",
+      "bytes": 4641969,
+      "sha256": "90d98cf4ee2bee17d76bdf76051f0e0be8bf6e8ab93794440b647e353ae19ab2"
+    },
+    {
+      "file": "previews/NPC_CommonRig_Run.gif",
+      "bytes": 2262066,
+      "sha256": "d66c278053bd15b3ebdc3b7f03cfee550f77f85238ddf2d7afea179a62f382ad"
+    },
+    {
+      "file": "previews/NPC_CommonRig_TurnLeft45.gif",
+      "bytes": 4204458,
+      "sha256": "44aa0abfd83d089c6b03b9da9697a638b25ba27ef349c459cdd6dbf07b534463"
+    },
+    {
+      "file": "previews/NPC_CommonRig_Walk.gif",
+      "bytes": 3373123,
+      "sha256": "36f1bdb0c3fecd9f7bb87eb3ff4fa51ddba2203f6205020c457467eb48af6461"
+    },
+    {
+      "file": "previews/NPC_SeA.png",
+      "bytes": 465939,
+      "sha256": "f1f4f9921a5d11107fcbdb0e9cf29bab135dee9f0f25fbb78a424e678b42d822"
+    },
+    {
+      "file": "README.md",
+      "bytes": 8635,
+      "sha256": "ab35835333ad06bce09e3fc7a3fab0acb01ac006ab8b05d49e5f3f458afceaa6"
+    }
+  ]
+}
