@@ -2,6 +2,7 @@
 #include "WorldInteraction.h"
 #include "InteractionGeometry.h"
 #include "PrototypeWorld.h"
+#include "PlayerActor.h"
 #include "KoreanText.h"
 #include <algorithm>
 #include <vector>
@@ -10,7 +11,7 @@ namespace
 {
     using ScreenPoint = InteractionGeometry::Point;
     const Color Yellow(1, .86f, .2f), TextColor(.88f, .92f, .95f), Muted(.5f, .61f, .67f),
-        Cyan(.15f, .87f, .95f);
+        Cyan(.15f, .87f, .95f), TargetColor(1, .32f, .22f);
 
     void Rect(double x, double y, double width, double height, Color color, float alpha = 1)
     {
@@ -78,7 +79,8 @@ namespace
         return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
     }
 
-    void Outline(const PrototypeWorld& world, const WorldSociety::Person& person, int width, int height)
+    void Outline(const PrototypeWorld& world, const WorldSociety::Person& person, int width, int height,
+                 Color color = Yellow)
     {
         const auto p = world.Society().RenderPosition(person);
         std::vector<ScreenPoint> points;
@@ -116,7 +118,7 @@ namespace
             }
             hull.push_back(points[i]);
         }
-        glColor3f(Yellow.r, Yellow.g, Yellow.b);
+        glColor3f(color.r, color.g, color.b);
         glLineWidth(2);
         glBegin(GL_LINE_LOOP);
         for (const auto point : hull)
@@ -148,13 +150,54 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
     glMatrixMode(GL_MODELVIEW);
     glPushMatrix();
     glLoadIdentity();
+    if (const auto locked = world.Society().LockedTarget())
+    {
+        if (!trading)
+        {
+            Outline(world, *locked, width, height, TargetColor);
+            const auto p = world.Society().RenderPosition(*locked);
+            const auto top = InteractionGeometry::Project(p.x, p.y, 64, world.CameraX(), world.CameraY(),
+                                                          world.Scale(), width, height);
+            if (top.x >= 0 && top.x < width && top.y >= 20 && top.y < height)
+            {
+                font.Draw(static_cast<int>(top.x) - 30, static_cast<int>(top.y), height, L"LOCK ON",
+                          TargetColor);
+            }
+            const int panelWidth = (std::max)(1, (std::min)(380, width - 32));
+            const int left = width - panelWidth - 16, topY = (std::max)(16, height - 264);
+            Rect(left, topY, panelWidth, 106, Color(.018f, .03f, .045f), .94f);
+            Border(left, topY, panelWidth, 106, TargetColor);
+            font.Draw(left + 12, topY + 23, height,
+                      Fit(font, L"드론 표적 · " + locked->name, panelWidth - 24), TargetColor);
+            const auto player = world.Player();
+            const auto origin = world.Society().Player().position;
+            const auto distance = WorldSociety::Distance(origin, locked->position);
+            const bool inRange = player && distance <= player->Stats().Range();
+            const bool clear =
+                inRange && world.CanTravel(origin.x, origin.y, locked->position.x, locked->position.y, 2);
+            const std::wstring state = !inRange
+                                           ? L"사거리 밖 · 직접 이동 필요"
+                                           : (clear ? L"표적 우선 공격" : L"장애물에 막힘 · 사선 확보 필요");
+            font.Draw(left + 12, topY + 48, height,
+                      Fit(font,
+                          L"HP " + std::to_wstring(static_cast<int>(locked->health)) + L"/" +
+                              std::to_wstring(static_cast<int>(locked->maxHealth)) + L" · 거리 " +
+                              std::to_wstring(static_cast<int>(distance)),
+                          panelWidth - 24),
+                      TextColor);
+            font.Draw(left + 12, topY + 72, height, Fit(font, state, panelWidth - 24), clear ? Cyan : Yellow);
+            font.Draw(left + 12, topY + 95, height, L"X: 락온 해제 · 자동 공격 재개", Muted);
+        }
+    }
     if (const auto person = world.Society().FindPerson(hovered))
     {
         Outline(world, *person, width, height);
         const auto p = world.Society().RenderPosition(*person);
         const auto top = InteractionGeometry::Project(p.x, p.y, 52, world.CameraX(), world.CameraY(),
                                                       world.Scale(), width, height);
-        const std::wstring label = person->name + L" · 우클릭 거래";
+        const std::wstring label = person->name +
+                                   (world.Society().CanAttack(person->id) ? L" · 좌클릭 락온" : L"") +
+                                   (person->job == WorldSociety::Job::Merchant ? L" · 우클릭 거래" : L"");
         const int labelWidth = font.MeasureWidth(label);
         const int x =
             (std::max)(8, (std::min)(static_cast<int>(top.x) - labelWidth / 2, width - labelWidth - 8));

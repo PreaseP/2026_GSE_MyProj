@@ -45,6 +45,7 @@ double WorldSociety::Distance(Position a, Position b)
 
 void WorldSociety::Reset(unsigned seed)
 {
+    ClearLock();
     random.seed(seed);
     people.clear();
     events.clear();
@@ -710,6 +711,10 @@ void WorldSociety::Hit(Person& attacker, Person& target, float damage)
 
 void WorldSociety::Revive(Person& person)
 {
+    if (person.id == lockedTarget || person.job == Job::Player)
+    {
+        ClearLock();
+    }
     ++person.incarnation;
     CancelMigration(person);
     person.alive = true;
@@ -954,6 +959,10 @@ void WorldSociety::Update(float dt)
             person.previousPosition = person.position;
         }
         Step(StepSeconds);
+        if (!LockedTarget())
+        {
+            ClearLock();
+        }
         accumulator -= StepSeconds;
     }
 }
@@ -970,6 +979,42 @@ WorldSociety::Position WorldSociety::RenderPosition(const Person& person) const
             person.previousPosition.y + (person.position.y - person.previousPosition.y) * alpha};
 }
 
+bool WorldSociety::IsHostile(const Person& person) const
+{
+    return person.job == Job::Machine || person.hostile > 0 ||
+           (person.job == Job::Raider && TownAt(person.position) < 0);
+}
+
+bool WorldSociety::CanAttack(std::uint64_t id) const
+{
+    const auto person = FindPerson(id);
+    return Player().alive && person && person->alive && person->health > 0 && person->job != Job::Player &&
+           (pk || IsHostile(*person));
+}
+
+bool WorldSociety::LockTarget(std::uint64_t id)
+{
+    if (!CanAttack(id))
+    {
+        return false;
+    }
+    const auto person = FindPerson(id);
+    lockedTarget = person->id;
+    lockedIncarnation = person->incarnation;
+    return true;
+}
+
+void WorldSociety::ClearLock()
+{
+    lockedTarget = lockedIncarnation = 0;
+}
+
+const WorldSociety::Person* WorldSociety::LockedTarget() const
+{
+    const auto person = FindPerson(lockedTarget);
+    return person && person->incarnation == lockedIncarnation && CanAttack(person->id) ? person : nullptr;
+}
+
 bool WorldSociety::Fire(double range, float damage, const std::function<bool(Position, Position)>& clearShot)
 {
     auto& player = Player();
@@ -977,6 +1022,19 @@ bool WorldSociety::Fire(double range, float damage, const std::function<bool(Pos
     {
         return false;
     }
+    if (const auto locked = LockedTarget())
+    {
+        if (Distance(player.position, locked->position) > range ||
+            !clearShot(player.position, locked->position))
+        {
+            return false;
+        }
+        // Resolve only the current incarnation; death revives in-place and clears the lock.
+        auto& target = people[static_cast<size_t>(locked - people.data())];
+        Hit(player, target, damage);
+        return true;
+    }
+    ClearLock();
     Person* target = nullptr;
     double nearest = range;
     for (auto& person : people)
@@ -985,8 +1043,7 @@ bool WorldSociety::Fire(double range, float damage, const std::function<bool(Pos
         {
             continue;
         }
-        const bool hostile = person.job == Job::Machine || person.hostile > 0 ||
-                             (person.job == Job::Raider && TownAt(person.position) < 0);
+        const bool hostile = IsHostile(person);
         if (!hostile && !(pk && person.id == selected))
         {
             continue;
@@ -1009,6 +1066,10 @@ bool WorldSociety::Fire(double range, float damage, const std::function<bool(Pos
 void WorldSociety::TogglePK()
 {
     pk = !pk;
+    if (!LockedTarget())
+    {
+        ClearLock();
+    }
     Log(pk ? L"PK 켜짐: N으로 선택한 인물도 드론이 공격합니다. 마을에서도 보복합니다."
            : L"PK 꺼짐: 고장 드론·야외 약탈자·보복 중인 인물만 공격합니다.");
 }

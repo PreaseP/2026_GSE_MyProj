@@ -69,6 +69,11 @@ void AutoWeaponActor::OnUpdate(float dt, ActorContext& context)
         context.world.Society().Player().cooldown = cooldown;
         return;
     }
+    if (context.world.Society().LockedTarget())
+    {
+        // A valid manual target waits for range/line of sight; never fire at a different enemy.
+        return;
+    }
     const Point origin = WorldPosition();
     const EnemyActor* target = nullptr;
     double nearest = stats.Range();

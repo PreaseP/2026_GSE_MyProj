@@ -68,6 +68,15 @@ int main()
     }
     captured.society.TogglePK();
     captured.society.SelectNext();
+    for (const auto& person : captured.society.People())
+    {
+        if (person.job == WorldSociety::Job::Machine)
+        {
+            assert(captured.society.LockTarget(person.id));
+            break;
+        }
+    }
+    assert(captured.society.LockedTarget());
     captured.stats.health = captured.society.Player().health;
     captured.stats.weapon = captured.society.Player().weapon;
     captured.seed = 0xFEDCBA9876543210ull; // Preserve all uint64 bits, not JSON/double-rounded values.
@@ -91,6 +100,7 @@ int main()
     assert(loaded.seed == expected.seed);
     assert(loaded.society.Player().gold == gold);
     assert(loaded.society.PK() == expected.society.PK());
+    assert(!loaded.society.LockedTarget()); // Combat selection is transient, even on a copied snapshot.
     assert(loaded.society.People().size() == 281 && loaded.society.Houses().size() == 280);
     assert(loaded.town == expected.town && loaded.savedAt == expected.savedAt);
     assert(loaded.attackCooldown == expected.attackCooldown);

@@ -26,6 +26,7 @@ SaveGame::Snapshot SaveGame::Capture(const PrototypeWorld& world)
     Snapshot snapshot;
     snapshot.society = world.society;
     snapshot.society.HoldTrader(0);
+    snapshot.society.ClearLock();
     snapshot.stats = world.Player()->Stats();
     snapshot.seed = world.worldSeed;
     snapshot.zoom = world.zoom;
@@ -69,6 +70,7 @@ void SaveGame::Restore(const Snapshot& snapshot, PrototypeWorld& world, int widt
     Require(world.chunks.empty());
     world.society = snapshot.society;
     world.society.HoldTrader(0);
+    world.society.ClearLock();
     world.interaction.Reset();
     world.worldSeed = snapshot.seed;
     world.zoom = snapshot.zoom;

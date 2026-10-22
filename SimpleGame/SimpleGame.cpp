@@ -389,9 +389,13 @@ namespace
             return;
         }
 
+        const bool wasTrading = world->Interaction().Trading();
         if (world->Interaction().Key(key, *world))
         {
-            ClearInput();
+            if (wasTrading)
+            {
+                ClearInput();
+            }
             return;
         }
         if (key == 'w' || key == 'W' || key == 'a' || key == 'A' || key == 's' || key == 'S' || key == 'd' ||

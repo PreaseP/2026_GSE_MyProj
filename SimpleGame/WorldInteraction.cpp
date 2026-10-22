@@ -68,7 +68,7 @@ std::uint64_t WorldInteraction::Pick(const PrototypeWorld& world, int width, int
             hit = &person;
         }
     }
-    if (!hit || hit->job != WorldSociety::Job::Merchant)
+    if (!hit || (hit->job != WorldSociety::Job::Merchant && !world.Society().CanAttack(hit->id)))
     {
         return 0;
     }
@@ -155,9 +155,18 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
         }
     }
     contextOpen = false;
-    if (right && hovered)
+    const auto person = world.Society().FindPerson(hovered);
+    if (!right && person && world.Society().CanAttack(person->id))
     {
-        const auto person = world.Society().FindPerson(hovered);
+        CancelMovement();
+        if (world.Society().LockTarget(person->id))
+        {
+            Notice(person->name + L" · 드론 공격 대상 지정 (X 해제)");
+        }
+        return;
+    }
+    if (right && person && person->job == WorldSociety::Job::Merchant)
+    {
         menuTarget = hovered;
         menuIncarnation = person->incarnation;
         menuX = x;
@@ -266,6 +275,12 @@ bool WorldInteraction::Key(unsigned char key, PrototypeWorld& world)
 {
     if (!trading)
     {
+        if (key == 'x' || key == 'X')
+        {
+            world.Society().ClearLock();
+            Notice(L"드론 락온 해제 · 자동 공격 재개");
+            return true;
+        }
         return false;
     }
     if (key == 27)

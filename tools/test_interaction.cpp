@@ -156,6 +156,105 @@ namespace
         }
         assert(WorldSociety::Distance(merchant.position, p) > 0);
     }
+
+    void CheckLockOn()
+    {
+        WorldSociety society;
+        society.Reset(456);
+        WorldSociety::Person *far = nullptr, *near = nullptr, *npc = nullptr;
+        for (const auto& entry : society.People())
+        {
+            auto& person = const_cast<WorldSociety::Person&>(entry);
+            if (person.job == WorldSociety::Job::Machine && !far)
+            {
+                far = &person;
+            }
+            else if (person.job == WorldSociety::Job::Machine && !near)
+            {
+                near = &person;
+            }
+            else if (person.job == WorldSociety::Job::Merchant && !npc)
+            {
+                npc = &person;
+            }
+            person.alive = person.job == WorldSociety::Job::Player;
+        }
+        assert(far && near && npc);
+        far->alive = near->alive = npc->alive = true;
+        auto& player = society.Player();
+        player.position = {32, 32};
+        far->position = {112, 32};
+        near->position = {62, 32};
+        npc->position = {40, 32};
+        const auto clear = [](Position, Position)
+        {
+            return true;
+        };
+        const auto blocked = [](Position, Position)
+        {
+            return false;
+        };
+        assert(!society.LockTarget(0) && !society.LockTarget(player.id));
+        assert(!society.CanAttack(npc->id) && !society.LockTarget(npc->id));
+        assert(society.CanAttack(far->id) && society.LockTarget(far->id));
+        assert(society.LockTarget(near->id) && society.LockedTarget()->id == near->id);
+        assert(society.LockTarget(far->id) && society.LockedTarget()->id == far->id);
+        const float farHealth = far->health, nearHealth = near->health;
+        society.SelectNext();
+        assert(society.LockedTarget()->id == far->id); // Observation does not replace combat selection.
+        assert(society.Fire(100, 1, clear));
+        assert(far->health == farHealth - 1 && near->health == nearHealth);
+        assert(!society.Fire(100, 1, clear)); // Cooldown still applies to a manual target.
+        player.cooldown = 0;
+        far->position = {192, 32};
+        assert(!society.Fire(100, 1, clear)); // Never fall back to the nearer enemy while locked.
+        assert(near->health == nearHealth && player.cooldown == 0 && society.LockedTarget());
+        far->position = {132, 32};
+        assert(!society.Fire(100, 1, blocked));
+        assert(near->health == nearHealth && society.LockedTarget());
+        assert(society.Fire(100, 1, clear)); // The range boundary is inclusive.
+        player.cooldown = 0;
+        ++far->incarnation;
+        assert(!society.LockedTarget());
+        assert(society.LockTarget(far->id));
+        const auto incarnation = far->incarnation;
+        assert(society.Fire(100, far->maxHealth + 1, clear));
+        assert(far->alive && far->incarnation == incarnation + 1 && !society.LockedTarget());
+        player.cooldown = 0;
+        assert(society.Fire(100, 1, clear));
+        assert(near->health == nearHealth - 1); // Normal automatic targeting resumes after death.
+        society.TogglePK();
+        assert(society.LockTarget(npc->id));
+        assert(!society.LockTarget(player.id) && society.LockedTarget()->id == npc->id);
+        society.TogglePK();
+        assert(!society.LockedTarget() && !society.CanAttack(npc->id));
+        npc->hostile = 20;
+        assert(society.LockTarget(npc->id));
+        society.TogglePK();
+        society.TogglePK();
+        assert(society.LockedTarget()); // Retaliating NPCs remain valid with PK off.
+        npc->hostile = .01f;
+        society.Update(.1f);
+        assert(!society.LockedTarget()); // Hostility expiration releases the target.
+        npc->job = WorldSociety::Job::Raider;
+        npc->hostile = 0;
+        npc->position = {30000, 30000};
+        assert(society.LockTarget(npc->id));
+        npc->position = society.Towns()[0].position;
+        assert(!society.LockedTarget()); // A peaceful raider inside town cannot be attacked with PK off.
+        assert(society.LockTarget(near->id));
+        near->alive = false;
+        assert(!society.LockedTarget());
+        near->alive = true;
+        assert(society.LockTarget(near->id));
+        society.ClearLock();
+        assert(!society.LockedTarget());
+        assert(society.LockTarget(near->id));
+        player.alive = false;
+        assert(!society.LockedTarget());
+        society.Reset(456);
+        assert(!society.LockedTarget());
+    }
 } // namespace
 
 int main()
@@ -163,5 +262,6 @@ int main()
     CheckProjection();
     CheckPath();
     CheckTrade();
-    std::cout << "Projection, path obstruction, trade validation and merchant hold checks passed\n";
+    CheckLockOn();
+    std::cout << "Projection, path, trade, merchant hold and combat lock-on checks passed\n";
 }

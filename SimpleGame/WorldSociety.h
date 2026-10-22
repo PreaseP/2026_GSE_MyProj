@@ -101,6 +101,10 @@ public:
     void Update(float dt);
     Position RenderPosition(const Person& person) const;
     bool Fire(double range, float damage, const std::function<bool(Position, Position)>& clearShot);
+    bool CanAttack(std::uint64_t id) const;
+    bool LockTarget(std::uint64_t id);
+    void ClearLock();
+    const Person* LockedTarget() const;
     void Interact(char action);
 
     struct TradeQuote
@@ -149,6 +153,7 @@ private:
     void Hit(Person& attacker, Person& target, float damage);
     void Die(Person& victim, Person& killer);
     void Revive(Person& person);
+    bool IsHostile(const Person& person) const;
     void Log(const std::wstring& text);
     bool Sell(Person& person, Town& town);
     bool Buy(Person& person, Town& town);
@@ -175,4 +180,5 @@ private:
     int deliveredLetters = 0, migrations = 0;
     bool pk = false;
     std::uint64_t tradingTarget = 0; // Temporary UI hold, deliberately excluded from save files.
+    std::uint64_t lockedTarget = 0, lockedIncarnation = 0; // Transient combat selection, never saved.
 };
