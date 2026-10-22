@@ -107,6 +107,13 @@ void GeometryActor::AddQuad(Point a, Point b, Point c, Point d, Color color)
 void GeometryActor::OnDraw(RenderContext& context) const
 {
     const Point p = WorldPosition();
+    if (!modelRole.empty() &&
+        context.renderer.FitAsset(context.renderer.AssetRole(modelRole, modelVariant),
+                                  {p.x + modelOffset.x, p.y + modelOffset.y, p.z + modelOffset.z}, modelSize,
+                                  modelReverse))
+    {
+        return;
+    }
     const auto translate = [&](Point v)
     {
         return Point(v.x + p.x, v.y + p.y, v.z + p.z);
@@ -124,6 +131,16 @@ void GeometryActor::OnDraw(RenderContext& context) const
                                   item.color);
         }
     }
+}
+
+void GeometryActor::UseAsset(std::string role, Point size, Point offset, size_t variant, bool reverse)
+{
+    modelRole = std::move(role);
+    modelSize = size;
+    modelOffset = offset;
+    modelVariant = variant;
+    modelReverse = reverse;
+    MarkChanged();
 }
 
 void BuildingActor::OnDraw(RenderContext& context) const

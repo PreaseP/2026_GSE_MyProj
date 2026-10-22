@@ -93,7 +93,7 @@
       <PrecompiledHeader>Use</PrecompiledHeader>
       <WarningLevel>Level3</WarningLevel>
       <Optimization>Disabled</Optimization>
-      <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <SDLCheck>true</SDLCheck>
     </ClCompile>
     <Link>
@@ -108,7 +108,7 @@
       <PrecompiledHeader>Use</PrecompiledHeader>
       <WarningLevel>Level3</WarningLevel>
       <Optimization>Disabled</Optimization>
-      <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_DEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <SDLCheck>true</SDLCheck>
     </ClCompile>
     <Link>
@@ -125,7 +125,7 @@
       <Optimization>MaxSpeed</Optimization>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <SDLCheck>true</SDLCheck>
     </ClCompile>
     <Link>
@@ -144,7 +144,7 @@
       <Optimization>MaxSpeed</Optimization>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
-      <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>NDEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <SDLCheck>true</SDLCheck>
     </ClCompile>
     <Link>
@@ -197,6 +197,15 @@
       <PrototypeShader Include="$(ProjectDir)Shaders\*.vs;$(ProjectDir)Shaders\*.fs" />
     </ItemGroup>
     <Copy SourceFiles="@(PrototypeShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyModelingExports" AfterTargets="Build">
+    <ItemGroup>
+      <ModelingExport Include="$(ProjectDir)..\Modeling\**\*.glb;$(ProjectDir)..\Modeling\**\*.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ModelingExport)" DestinationFiles="@(ModelingExport->'$(OutDir)Modeling\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <MakeDir Directories="$(OutDir)Licenses" />
+    <Copy SourceFiles="$(ProjectDir)Dependencies\cgltf\LICENSE;$(ProjectDir)Dependencies\nlohmann\LICENSE.MIT"
+          DestinationFiles="$(OutDir)Licenses\cgltf-LICENSE.txt;$(OutDir)Licenses\nlohmann-json-LICENSE.txt" SkipUnchangedFiles="true" />
   </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
@@ -252,5 +261,15 @@
     <ClInclude Include="MonitoringPublisher.h" />
     <ClCompile Include="MonitoringSnapshot.cpp" />
     <ClCompile Include="MonitoringPublisher.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="GltfAsset.h" />
+    <ClCompile Include="GltfAsset.cpp" />
+    <ClInclude Include="ModelLibrary.h" />
+    <ClCompile Include="ModelLibrary.cpp" />
+    <ClInclude Include="GltfRenderer.h" />
+    <ClCompile Include="GltfRenderer.cpp" />
+    <None Include="Shaders\Gltf.vs" />
+    <None Include="Shaders\Gltf.fs" />
   </ItemGroup>
 </Project>

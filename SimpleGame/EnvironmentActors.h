@@ -7,6 +7,7 @@ public:
     explicit GeometryActor(std::string name = "Geometry");
     void AddBox(double x, double y, double z, double w, double d, double h, Color color);
     void AddQuad(Point a, Point b, Point c, Point d, Color color);
+    void UseAsset(std::string role, Point size, Point offset = {}, size_t variant = 0, bool reverse = false);
 
 protected:
     void OnDraw(RenderContext& context) const override;
@@ -20,6 +21,10 @@ private:
     };
 
     std::vector<Primitive> geometry;
+    std::string modelRole;
+    Point modelSize, modelOffset;
+    size_t modelVariant = 0;
+    bool modelReverse = false;
 };
 
 class BuildingActor : public GeometryActor

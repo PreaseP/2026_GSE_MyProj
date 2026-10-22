@@ -199,4 +199,14 @@
     <ClCompile Include="MonitoringSnapshot.cpp"><Filter>소스 파일</Filter></ClCompile>
     <ClCompile Include="MonitoringPublisher.cpp"><Filter>소스 파일</Filter></ClCompile>
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="GltfAsset.h" />
+    <ClCompile Include="GltfAsset.cpp" />
+    <ClInclude Include="ModelLibrary.h" />
+    <ClCompile Include="ModelLibrary.cpp" />
+    <ClInclude Include="GltfRenderer.h" />
+    <ClCompile Include="GltfRenderer.cpp" />
+    <None Include="Shaders\Gltf.vs" />
+    <None Include="Shaders\Gltf.fs" />
+  </ItemGroup>
 </Project>

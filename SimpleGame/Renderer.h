@@ -6,6 +6,7 @@
 #include <tuple>
 #include <functional>
 #include <cstdint>
+#include <memory>
 #include "Dependencies/glew.h"
 
 struct Point
@@ -43,6 +44,8 @@ struct Color
     }
 };
 
+class GltfRenderer;
+
 class Renderer
 {
 public:
@@ -65,6 +68,12 @@ public:
     void DrawCachedMesh(const MeshKey& key, Point origin, const std::function<void()>& build);
     // Immutable model in local space; the callback runs only on a cold/invalid cache.
     void DrawModel(const std::string& asset, Point origin, const std::function<void()>& build);
+    bool DrawAsset(const std::string& asset, Point origin, Point scale, float yaw = 0);
+    bool FitAsset(const std::string& asset, Point minimum, Point size, bool reverse = false);
+    std::string AssetRole(const std::string& role, size_t variant = 0) const;
+    void SetAssetWorld(std::uint64_t seed);
+    bool DrawCharacter(std::uint64_t id, int job, Point position, double time, std::uint64_t incarnation,
+                       const std::string& action = "");
 
     const RenderMetrics& Metrics() const
     {
@@ -149,9 +158,17 @@ private:
         float occluderMinimum[3], occluderMaximum[3];
     };
 
+    struct AssetPlacement
+    {
+        std::string asset;
+        Point origin, scale, minimum, maximum;
+        float yaw = 0;
+    };
+
     struct CachedMesh
     {
         std::vector<Instance> data[2];
+        std::vector<AssetPlacement> assets;
         std::uint64_t lastFrame = 0;
     };
 
@@ -169,6 +186,7 @@ private:
     void CreatePrimitiveMeshes();
     void DrawInstances(int type, GLuint buffer, GLsizei count, Point offset);
     void AppendInstance(int type, Point origin, Point b, Point c, Point d, Color color);
+    void SubmitAssets(const CachedMesh& mesh, Point origin);
     void CreateTargets();
     void DeleteTargets();
     GLuint Blur(int firstTarget, GLuint source, int passes);
@@ -178,6 +196,8 @@ private:
     GLint revealFocusLocation = -1, revealEnabledLocation = -1;
     std::vector<Instance> instances[2];
     std::vector<Instance> capturedInstances[2];
+    std::vector<AssetPlacement> capturedAssets;
+    std::unique_ptr<GltfRenderer> gltf;
     std::map<MeshKey, CachedMesh> meshCache;
     std::vector<BatchEntry> cachedDraws, previousBatch;
     std::map<std::string, CachedMesh> models;

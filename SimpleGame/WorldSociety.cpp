@@ -708,6 +708,7 @@ void WorldSociety::Hit(Person& attacker, Person& target, float damage)
 
 void WorldSociety::Revive(Person& person)
 {
+    ++person.incarnation;
     CancelMigration(person);
     person.alive = true;
     person.health = person.maxHealth;

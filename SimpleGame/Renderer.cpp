@@ -3,6 +3,7 @@
 #include "ShaderProgram.h"
 #include "RuntimeFiles.h"
 #include "CpuScopeTimer.h"
+#include "GltfRenderer.h"
 #include <iostream>
 #include <cstddef>
 #include <algorithm>
@@ -19,6 +20,7 @@ Renderer::Renderer(int w, int h)
     }
 
     CreatePrimitiveMeshes();
+    gltf.reset(new GltfRenderer());
     linearLocation = glGetUniformLocation(program, "u_LinearOutput");
     blurProgram = ShaderPrograms::Load("Fullscreen.vs", "Blur.fs");
     postProgram = ShaderPrograms::Load("Fullscreen.vs", "PostProcess.fs");
@@ -43,6 +45,7 @@ Renderer::Renderer(int w, int h)
 
 Renderer::~Renderer()
 {
+    gltf.reset();
     glDeleteBuffers(2, staticBuffers);
 
     glDeleteBuffers(2, dynamicBuffers);
@@ -239,6 +242,10 @@ void Renderer::Begin(double x, double y, float scale)
     instances[0].clear();
     instances[1].clear();
     cachedDraws.clear();
+    if (gltf)
+    {
+        gltf->Begin();
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, PostProcessingActive() ? framebuffers[0] : 0);
     glViewport(0, 0, width, height);
     glDisable(GL_FRAMEBUFFER_SRGB);
@@ -373,10 +380,12 @@ void Renderer::Capture(CachedMesh& mesh, Point origin, const std::function<void(
     CpuScopeTimer timer(metrics.geometryBuildMs);
     capturedInstances[0].clear();
     capturedInstances[1].clear();
+    capturedAssets.clear();
     capturing = true;
     captureOrigin = origin;
     build();
     capturing = false;
+    mesh.assets = std::move(capturedAssets);
     for (int type = 0; type < 2; ++type)
     {
         mesh.data[type] = std::move(capturedInstances[type]);
@@ -400,6 +409,7 @@ void Renderer::DrawCachedMesh(const MeshKey& key, Point origin, const std::funct
     }
     found->second.lastFrame = frame;
     cachedDraws.push_back({key, origin});
+    SubmitAssets(found->second, origin);
 }
 
 void Renderer::DrawModel(const std::string& asset, Point origin, const std::function<void()>& build)
@@ -420,7 +430,10 @@ void Renderer::DrawModel(const std::string& asset, Point origin, const std::func
             Capture(mesh, origin, build);
             ++metrics.modelBuilds;
             metrics.events.push_back({asset, "build"});
-            SaveModel(asset, mesh);
+            if (mesh.assets.empty())
+            {
+                SaveModel(asset, mesh);
+            }
         }
         found = models.emplace(asset, std::move(mesh)).first;
     }
@@ -429,6 +442,7 @@ void Renderer::DrawModel(const std::string& asset, Point origin, const std::func
         ++metrics.modelHits;
     }
     const Point offset(origin.x - cameraX, origin.y - cameraY, origin.z);
+    SubmitAssets(found->second, origin);
     for (int type = 0; type < 2; ++type)
     {
         for (auto instance : found->second.data[type])
@@ -448,6 +462,99 @@ void Renderer::DrawModel(const std::string& asset, Point origin, const std::func
             }
             instances[type].push_back(instance);
         }
+    }
+}
+
+void Renderer::SetAssetWorld(std::uint64_t seed)
+{
+    if (gltf)
+    {
+        gltf->World(seed);
+    }
+}
+
+std::string Renderer::AssetRole(const std::string& role, size_t variant) const
+{
+    return gltf ? gltf->Library().Role(role, variant) : std::string();
+}
+
+bool Renderer::DrawCharacter(std::uint64_t id, int job, Point position, double time,
+                             std::uint64_t incarnation, const std::string& action)
+{
+    return gltf && gltf->Character(id, job,
+                                   {{static_cast<float>(position.x), static_cast<float>(position.y),
+                                     static_cast<float>(position.z), 1}},
+                                   time, incarnation, action);
+}
+
+bool Renderer::DrawAsset(const std::string& asset, Point origin, Point scale, float yaw)
+{
+    if (!gltf || !gltf->HasStatic(asset))
+    {
+        return false;
+    }
+    AssetPlacement placement{asset,
+                             origin,
+                             scale,
+                             taggingOccluder ? occluderMinimum : Point(),
+                             taggingOccluder ? occluderMaximum : Point(),
+                             yaw};
+    if (capturing)
+    {
+        for (auto p : {&placement.origin, &placement.minimum, &placement.maximum})
+        {
+            p->x -= captureOrigin.x;
+            p->y -= captureOrigin.y;
+            p->z -= captureOrigin.z;
+        }
+        capturedAssets.push_back(std::move(placement));
+        return true;
+    }
+    return gltf->Static(asset,
+                        Gltf::Placement(static_cast<float>(origin.x), static_cast<float>(origin.y),
+                                        static_cast<float>(origin.z), yaw, static_cast<float>(scale.x),
+                                        static_cast<float>(scale.y), static_cast<float>(scale.z)),
+                        {{static_cast<float>(placement.minimum.x), static_cast<float>(placement.minimum.y),
+                          static_cast<float>(placement.minimum.z), 0}},
+                        {{static_cast<float>(placement.maximum.x), static_cast<float>(placement.maximum.y),
+                          static_cast<float>(placement.maximum.z), 0}});
+}
+
+bool Renderer::FitAsset(const std::string& asset, Point minimum, Point size, bool reverse)
+{
+    if (!gltf || !gltf->HasStatic(asset))
+    {
+        return false;
+    }
+    const auto model = gltf->Library().Get(asset);
+    const Point lower(reverse ? -model->maximum[0] : model->minimum[0],
+                      reverse ? model->minimum[2] : -model->maximum[2], model->minimum[1]);
+    const Point extent(model->maximum[0] - model->minimum[0], model->maximum[2] - model->minimum[2],
+                       model->maximum[1] - model->minimum[1]);
+    if (extent.x <= .0001 || extent.y <= .0001 || extent.z <= .0001)
+    {
+        return false;
+    }
+    const Point scale(size.x / extent.x, size.y / extent.y, size.z / extent.z);
+    return DrawAsset(
+        asset, {minimum.x - lower.x * scale.x, minimum.y - lower.y * scale.y, minimum.z - lower.z * scale.z},
+        scale, reverse ? 3.14159265359f : 0);
+}
+
+void Renderer::SubmitAssets(const CachedMesh& mesh, Point origin)
+{
+    for (const auto& p : mesh.assets)
+    {
+        const Point at(p.origin.x + origin.x, p.origin.y + origin.y, p.origin.z + origin.z);
+        const Point lower(p.minimum.x + origin.x, p.minimum.y + origin.y, p.minimum.z + origin.z);
+        const Point upper(p.maximum.x + origin.x, p.maximum.y + origin.y, p.maximum.z + origin.z);
+        gltf->Static(
+            p.asset,
+            Gltf::Placement(static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z),
+                            p.yaw, static_cast<float>(p.scale.x), static_cast<float>(p.scale.y),
+                            static_cast<float>(p.scale.z)),
+            {{static_cast<float>(lower.x), static_cast<float>(lower.y), static_cast<float>(lower.z), 0}},
+            {{static_cast<float>(upper.x), static_cast<float>(upper.y), static_cast<float>(upper.z), 0}});
     }
 }
 
@@ -599,6 +706,15 @@ void Renderer::Flush()
             DrawInstances(type, dynamicBuffers[type], static_cast<GLsizei>(instances[type].size()), {});
             metrics.dynamicDraws += drawCalls - before;
         }
+    }
+
+    if (gltf)
+    {
+        gltf->Flush(static_cast<float>(cameraX), static_cast<float>(cameraY), zoom * 2 / width,
+                    zoom * 2 / height, PostProcessingActive(), visibilityFocusEnabled,
+                    {{static_cast<float>(visibilityFocus.x), static_cast<float>(visibilityFocus.y),
+                      static_cast<float>(visibilityFocus.z), 1}},
+                    drawCalls, metrics);
     }
 
     // CPU chunk cache follows streaming; the aggregate GPU buffers are reused.

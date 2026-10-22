@@ -55,6 +55,7 @@ public:
     struct Person
     {
         std::uint64_t id = 0;
+        std::uint64_t incarnation = 0; // Render animation reset token; identity remains unchanged.
         std::wstring name;
         Job job = Job::Hunter;
         Activity activity = Activity::Travel;

@@ -119,6 +119,9 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
                 buildingSeed % 2 ? cyan : pink, buildingSeed, billboard);
             // Separate lots preserve the original 24-unit minimum foundation gap.
             building.SetLocalPosition(lot);
+            building.UseAsset(residence ? "housing" : "buildings", {w, d, h}, {},
+                              static_cast<size_t>(buildingSeed),
+                              residence && residence->entrance.y > residence->position.y + d);
             if (residence)
             {
                 const Point gate{residence->entrance.x - key.first * ChunkSize,
@@ -140,6 +143,7 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
         auto& lamp = scene.Spawn<GeometryActor>(cached.Id(), "StreetLight");
         lamp.SetLocalPosition(position);
         AddStreetLightGeometry(lamp);
+        lamp.UseAsset("streetlights", {10, 10, 70}, {-5, -5, 0});
     }
     scene.Spawn<DecorationActor>(root.Id(), DecorationType::DeliveryDrone,
                                  static_cast<double>(Hash(key.first, key.second) % 384));
@@ -305,6 +309,7 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
     {
         return;
     }
+    visualTime += dt;
     if (auto player = Player())
     {
         player->SetInput(horizontal, vertical, running);
@@ -343,6 +348,7 @@ void PrototypeWorld::Reset()
     scene.Clear();
     navigation.Reset();
     cameraX = cameraY = 32;
+    visualTime = 0;
     worldSeed = static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
     society.Reset(static_cast<unsigned>(worldSeed ^ (worldSeed >> 32)));
     terrainRoot = scene.Spawn<Actor>(0, "TerrainRoot").Id();
@@ -373,6 +379,7 @@ void PrototypeWorld::ToggleRange()
 
 void PrototypeWorld::Draw(Renderer& renderer) const
 {
+    renderer.SetAssetWorld(worldSeed);
     if (const auto player = Player())
     {
         renderer.SetVisibilityFocus(player->WorldPosition());

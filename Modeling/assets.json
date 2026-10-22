@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "units_per_meter": 20,
+  "motion_report": "Blender_Rigged_v2/metadata/work_report.json",
+  "assets": {
+    "ENV_Building_AbandonedFactory": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Building_AbandonedFactory.glb",
+    "ENV_Building_EternaLab": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Building_EternaLab.glb",
+    "ENV_Building_Habitat": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Building_Habitat.glb",
+    "ENV_Building_OutskirtsWorkshop": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Building_OutskirtsWorkshop.glb",
+    "ENV_Bush": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Bush.glb",
+    "ENV_Grass_Clump": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Grass_Clump.glb",
+    "ENV_Grass_Dry": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Grass_Dry.glb",
+    "ENV_Ground_City": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Ground_City.glb",
+    "ENV_Ground_Growth": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Ground_Growth.glb",
+    "ENV_Ground_Outskirts": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Ground_Outskirts.glb",
+    "ENV_Growth_UnknownMonolith": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Growth_UnknownMonolith.glb",
+    "ENV_Module_NeonSign": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Module_NeonSign.glb",
+    "ENV_Module_RoofHVAC": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Module_RoofHVAC.glb",
+    "ENV_Module_Skybridge": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Module_Skybridge.glb",
+    "ENV_Prop_Crate": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Prop_Crate.glb",
+    "ENV_Prop_Pipe": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Prop_Pipe.glb",
+    "ENV_Prop_Streetlight": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Prop_Streetlight.glb",
+    "ENV_Prop_Terminal": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Prop_Terminal.glb",
+    "ENV_Reed_Clump": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Reed_Clump.glb",
+    "ENV_Rock_Boulder": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Rock_Boulder.glb",
+    "ENV_Rock_Layered": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Rock_Layered.glb",
+    "ENV_Rock_Small": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Rock_Small.glb",
+    "ENV_Tree_Broadleaf": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Tree_Broadleaf.glb",
+    "ENV_Tree_Conifer": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Tree_Conifer.glb",
+    "ENV_Tree_Dead": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Tree_Dead.glb",
+    "M01_Warden": "Blender_Rigged_v2/exports/monsters/M01_Warden.glb",
+    "M02_Breaker": "Blender_Rigged_v2/exports/monsters/M02_Breaker.glb",
+    "M03_Slicer": "Blender_Rigged_v2/exports/monsters/M03_Slicer.glb",
+    "M04_Hound": "Blender_Rigged_v2/exports/monsters/M04_Hound.glb",
+    "M05_Hauler": "Blender_Rigged_v2/exports/monsters/M05_Hauler.glb",
+    "M06_Stalker": "Blender_Rigged_v2/exports/monsters/M06_Stalker.glb",
+    "M07_Wisp": "Blender_Rigged_v2/exports/monsters/M07_Wisp.glb",
+    "NPC_CommonRig": "Blender_Rigged_v2/exports/npc/NPC_CommonRig_Animations.glb"
+  },
+  "roles": {
+    "housing": [
+      "ENV_Building_Habitat"
+    ],
+    "buildings": [
+      "ENV_Building_EternaLab",
+      "ENV_Building_AbandonedFactory",
+      "ENV_Building_OutskirtsWorkshop"
+    ],
+    "streetlights": [
+      "ENV_Prop_Streetlight"
+    ],
+    "terminals": [
+      "ENV_Prop_Terminal"
+    ],
+    "monsters": [
+      "M01_Warden",
+      "M02_Breaker",
+      "M03_Slicer",
+      "M04_Hound",
+      "M05_Hauler",
+      "M06_Stalker",
+      "M07_Wisp"
+    ]
+  },
+  "npc": {
+    "rig": "NPC_CommonRig",
+    "catalog": "Blender_Rigged_v2/metadata/part_catalog.json",
+    "presets": "Blender_Rigged_v2/metadata/npc_presets.json",
+    "parts_directory": "Blender_Rigged_v2/exports/npc_parts",
+    "job_presets": {
+      "0": [
+        "npc_004",
+        "npc_010",
+        "npc_012"
+      ],
+      "1": [
+        "npc_005",
+        "npc_007",
+        "npc_008",
+        "npc_011"
+      ],
+      "2": [
+        "npc_003",
+        "npc_009"
+      ],
+      "3": [
+        "adel_weiss",
+        "npc_006",
+        "npc_010"
+      ],
+      "5": [
+        "npc_003"
+      ],
+      "6": [
+        "npc_005",
+        "npc_011"
+      ]
+    }
+  }
+}

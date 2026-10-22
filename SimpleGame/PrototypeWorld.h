@@ -111,6 +111,11 @@ public:
         return zoom;
     }
 
+    double VisualTime() const
+    {
+        return visualTime;
+    }
+
     std::int64_t ChunkX() const;
     std::int64_t ChunkY() const;
 
@@ -176,4 +181,5 @@ private:
     float zoom = 1.15f;
     bool showChunks = false;
     std::uint64_t worldSeed = 0;
+    double visualTime = 0;
 };

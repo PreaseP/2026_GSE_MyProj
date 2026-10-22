@@ -153,6 +153,11 @@ void PlayerActor::OnDraw(RenderContext& context) const
 {
     auto& r = context.renderer;
     const Point p = WorldPosition();
+    if (r.DrawCharacter(context.world.Society().Player().id, static_cast<int>(WorldSociety::Job::Player), p,
+                        context.world.VisualTime(), context.world.Society().Player().incarnation))
+    {
+        return;
+    }
     r.DrawModel("player", p,
                 [&]()
                 {

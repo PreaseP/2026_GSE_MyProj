@@ -97,26 +97,36 @@ void DrawSociety(Renderer& renderer, const PrototypeWorld& world)
         if (person.job != WorldSociety::Job::Player)
         {
             const Color color = JobColor(person.job);
-            renderer.DrawModel("society_person_v1_" + std::to_string(static_cast<int>(person.job)), p,
-                               [&]()
-                               {
-                                   if (person.job == WorldSociety::Job::Machine)
+            if (!renderer.DrawCharacter(person.id, static_cast<int>(person.job), p, world.VisualTime(),
+                                        person.incarnation))
+            {
+                renderer.DrawModel(
+                    "society_person_v2_" + std::to_string(static_cast<int>(person.job)), p,
+                    [&]()
+                    {
+                        if (person.job == WorldSociety::Job::Machine)
+                        {
+                            renderer.Box(p.x - 12, p.y - 7, 18, 24, 14, 7, color);
+                            renderer.Box(p.x - 4, p.y + 7, 20, 8, 2, 3, Color(1, .1f, .1f).Glow(2));
+                        }
+                        else
+                        {
+                            renderer.Box(p.x - 6, p.y - 5, 0, 5, 10, 10, Color(.12f, .15f, .22f));
+                            renderer.Box(p.x + 1, p.y - 5, 0, 5, 10, 10, Color(.12f, .15f, .22f));
+                            renderer.Box(p.x - 7, p.y - 6, 10, 14, 12, 16, color);
+                            renderer.Box(p.x - 4, p.y - 4, 26, 8, 8, 8, Color(.85f, .7f, .6f));
+                        }
+                    });
+            }
+            // Model appearance does not change the story's companion-drone combat system.
+            if (person.job != WorldSociety::Job::Machine)
+            {
+                renderer.DrawModel("society_companion_v1_" + std::to_string(static_cast<int>(person.job)), p,
+                                   [&]()
                                    {
-                                       renderer.Box(p.x - 12, p.y - 7, 18, 24, 14, 7, color);
-                                       renderer.Box(p.x - 4, p.y + 7, 20, 8, 2, 3,
-                                                    Color(1, .1f, .1f).Glow(2));
-                                   }
-                                   else
-                                   {
-                                       renderer.Box(p.x - 6, p.y - 5, 0, 5, 10, 10, Color(.12f, .15f, .22f));
-                                       renderer.Box(p.x + 1, p.y - 5, 0, 5, 10, 10, Color(.12f, .15f, .22f));
-                                       renderer.Box(p.x - 7, p.y - 6, 10, 14, 12, 16, color);
-                                       renderer.Box(p.x - 4, p.y - 4, 26, 8, 8, 8, Color(.85f, .7f, .6f));
-                                       // Every human fights through a companion drone, as specified by the
-                                       // story.
                                        renderer.Box(p.x - 22, p.y - 8, 32, 10, 8, 4, color.Glow(1));
-                                   }
-                               });
+                                   });
+            }
             const double hp = 24 * person.health / person.maxHealth;
             renderer.Box(p.x - 12, p.y, 42, 24, 2, 2, Color(.15f, .1f, .15f));
             renderer.Box(p.x - 12, p.y, 44, hp, 2, 2, color);

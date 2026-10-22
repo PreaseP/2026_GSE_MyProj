@@ -23,3 +23,14 @@
 **/MeshCache/
 **/PerformanceLogs/
 __pycache__/
+
+# Deployed GLB exports and dependency license copies (sources stay under Modeling/).
+/Debug/Modeling/
+/Release/Modeling/
+/Debug/Licenses/
+/Release/Licenses/
+/x64/Debug/Modeling/
+/x64/Release/Modeling/
+/x64/Debug/Licenses/
+/x64/Release/Licenses/
+/x64/GltfTests/
