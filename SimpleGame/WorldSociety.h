@@ -102,6 +102,19 @@ public:
     Position RenderPosition(const Person& person) const;
     bool Fire(double range, float damage, const std::function<bool(Position, Position)>& clearShot);
     void Interact(char action);
+
+    struct TradeQuote
+    {
+        bool available = false;
+        int town = -1, price = 0;
+        std::wstring reason;
+    };
+
+    const Person* FindPerson(std::uint64_t id) const;
+    TradeQuote InspectTrade(std::uint64_t merchant, bool buyParts) const;
+    bool Trade(std::uint64_t merchant, bool buyParts);
+    void HoldTrader(std::uint64_t merchant);
+    static constexpr double TradeRange = 72;
     void TogglePK();
     void SelectNext();
     int TownAt(Position position) const;
@@ -128,6 +141,7 @@ public:
     static double Distance(Position a, Position b);
 
 private:
+    friend class SaveGame;
     static constexpr float StepSeconds = .1f;
     void Step(float dt);
     void Decide(Person& person);
@@ -160,4 +174,5 @@ private:
     int trades = 0, respawns = 0;
     int deliveredLetters = 0, migrations = 0;
     bool pk = false;
+    std::uint64_t tradingTarget = 0; // Temporary UI hold, deliberately excluded from save files.
 };

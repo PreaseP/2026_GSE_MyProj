@@ -1,0 +1,278 @@
+#include "stdafx.h"
+#include "WorldInteraction.h"
+#include "InteractionGeometry.h"
+#include "PrototypeWorld.h"
+#include "KoreanText.h"
+#include <algorithm>
+#include <vector>
+
+namespace
+{
+    using ScreenPoint = InteractionGeometry::Point;
+    const Color Yellow(1, .86f, .2f), TextColor(.88f, .92f, .95f), Muted(.5f, .61f, .67f),
+        Cyan(.15f, .87f, .95f);
+
+    void Rect(double x, double y, double width, double height, Color color, float alpha = 1)
+    {
+        glColor4f(color.r, color.g, color.b, alpha);
+        glBegin(GL_QUADS);
+        glVertex2d(x, y);
+        glVertex2d(x + width, y);
+        glVertex2d(x + width, y + height);
+        glVertex2d(x, y + height);
+        glEnd();
+    }
+
+    void Border(double x, double y, double width, double height, Color color)
+    {
+        glColor3f(color.r, color.g, color.b);
+        glBegin(GL_LINE_LOOP);
+        glVertex2d(x, y);
+        glVertex2d(x + width, y);
+        glVertex2d(x + width, y + height);
+        glVertex2d(x, y + height);
+        glEnd();
+    }
+
+    std::wstring Fit(KoreanText& font, std::wstring text, int width)
+    {
+        if (width <= 0)
+        {
+            return {};
+        }
+        if (font.MeasureWidth(text) <= width)
+        {
+            return text;
+        }
+        while (!text.empty() && font.MeasureWidth(text + L"…") > width)
+        {
+            text.pop_back();
+        }
+        return text.empty() ? L"" : text + L"…";
+    }
+
+    void Icon(double x, double y, bool credits, double size = 26)
+    {
+        const Color color = credits ? Yellow : Cyan;
+        Rect(x - size * .5, y - size * .5, size, size, color * .25f);
+        Border(x - size * .5, y - size * .5, size, size, color);
+        if (credits)
+        {
+            Rect(x - size * .22, y - size * .30, size * .44, size * .10, color);
+            Rect(x - size * .22, y - size * .20, size * .10, size * .40, color);
+            Rect(x - size * .22, y + size * .20, size * .44, size * .10, color);
+        }
+        else
+        {
+            Border(x - size * .2, y - size * .2, size * .4, size * .4, color);
+            for (int side : {-1, 1})
+            {
+                Rect(x + side * size * .37 - 2, y - 3, 4, 6, color);
+                Rect(x - 3, y + side * size * .37 - 2, 6, 4, color);
+            }
+        }
+    }
+
+    double Cross(ScreenPoint a, ScreenPoint b, ScreenPoint c)
+    {
+        return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    }
+
+    void Outline(const PrototypeWorld& world, const WorldSociety::Person& person, int width, int height)
+    {
+        const auto p = world.Society().RenderPosition(person);
+        std::vector<ScreenPoint> points;
+        for (double z : {0.0, 40.0})
+        {
+            for (double y : {-8.0, 8.0})
+            {
+                for (double x : {-10.0, 10.0})
+                {
+                    points.push_back(InteractionGeometry::Project(
+                        p.x + x, p.y + y, z, world.CameraX(), world.CameraY(), world.Scale(), width, height));
+                }
+            }
+        }
+        std::sort(points.begin(), points.end(),
+                  [](ScreenPoint a, ScreenPoint b)
+                  {
+                      return a.x == b.x ? a.y < b.y : a.x < b.x;
+                  });
+        std::vector<ScreenPoint> hull;
+        for (const auto point : points)
+        {
+            while (hull.size() >= 2 && Cross(hull[hull.size() - 2], hull.back(), point) <= 0)
+            {
+                hull.pop_back();
+            }
+            hull.push_back(point);
+        }
+        const size_t lower = hull.size();
+        for (int i = static_cast<int>(points.size()) - 2; i >= 0; --i)
+        {
+            while (hull.size() > lower && Cross(hull[hull.size() - 2], hull.back(), points[i]) <= 0)
+            {
+                hull.pop_back();
+            }
+            hull.push_back(points[i]);
+        }
+        glColor3f(Yellow.r, Yellow.g, Yellow.b);
+        glLineWidth(2);
+        glBegin(GL_LINE_LOOP);
+        for (const auto point : hull)
+        {
+            glVertex2d(point.x, point.y);
+        }
+        glEnd();
+        glLineWidth(1);
+    }
+} // namespace
+
+void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const PrototypeWorld& world) const
+{
+    const int width = renderer.Width(), height = renderer.Height();
+    glUseProgram(0);
+    glBindVertexArray(0);
+    glActiveTexture(GL_TEXTURE0);
+    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT | GL_LINE_BIT);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_TEXTURE_2D);
+    glDisable(GL_LIGHTING);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glMatrixMode(GL_PROJECTION);
+    glPushMatrix();
+    glLoadIdentity();
+    glOrtho(0, width, height, 0, -1, 1);
+    glMatrixMode(GL_MODELVIEW);
+    glPushMatrix();
+    glLoadIdentity();
+    if (const auto person = world.Society().FindPerson(hovered))
+    {
+        Outline(world, *person, width, height);
+        const auto p = world.Society().RenderPosition(*person);
+        const auto top = InteractionGeometry::Project(p.x, p.y, 52, world.CameraX(), world.CameraY(),
+                                                      world.Scale(), width, height);
+        const std::wstring label = person->name + L" · 우클릭 거래";
+        const int labelWidth = font.MeasureWidth(label);
+        const int x =
+            (std::max)(8, (std::min)(static_cast<int>(top.x) - labelWidth / 2, width - labelWidth - 8));
+        font.Draw(x, (std::max)(20, static_cast<int>(top.y)), height, label, Yellow);
+    }
+    if ((noticeTime > 0 || approaching) && !trading)
+    {
+        const auto value = Fit(font, approaching ? L"상인에게 이동 중 · WASD/방향키 입력으로 취소" : notice,
+                               (std::max)(1, (std::min)(520, width - 48)));
+        const int x = (std::max)(24, width - font.MeasureWidth(value) - 24);
+        Rect(x - 8, height - 123, font.MeasureWidth(value) + 16, 28, Color(.01f, .03f, .05f), .9f);
+        font.Draw(x, height - 103, height, value, Yellow);
+    }
+    if (contextOpen)
+    {
+        const auto panel = ContextPanel(menuX, menuY, width, height);
+        const auto person = world.Society().FindPerson(menuTarget);
+        if (person)
+        {
+            Rect(panel.x, panel.y, panel.width, panel.height, Color(.018f, .04f, .06f), .98f);
+            Border(panel.x, panel.y, panel.width, panel.height, Muted);
+            const auto name = Fit(font, person->name + L" · 상인", panel.width - 24);
+            font.Draw(panel.x + 12, panel.y + 27, height, name, TextColor);
+            Rect(panel.x + 8, panel.y + 42, panel.width - 16, panel.height - 50, Color(.05f, .13f, .16f));
+            font.Draw(panel.x + 20, panel.y + 72, height, L"거래", Cyan);
+        }
+    }
+    if (trading)
+    {
+        const auto person = Target(world.Society());
+        if (person)
+        {
+            const InteractionGeometry::Canvas layout(width, height);
+            const auto& TradePanel = InteractionGeometry::TradePanel;
+            const auto& Close = InteractionGeometry::Close;
+            const auto& Exchange = InteractionGeometry::Exchange;
+            Rect(0, 0, width, height, Color(.005f, .012f, .02f), .75f);
+            glTranslatef(static_cast<float>(layout.left), static_cast<float>(layout.top), 0);
+            glScalef(static_cast<float>(layout.scale), static_cast<float>(layout.scale), 1);
+            const auto Label =
+                [&](double x, double y, const std::wstring& value, Color color, double available = 0)
+            {
+                font.Draw(static_cast<int>(layout.left + x * layout.scale),
+                          static_cast<int>(layout.top + y * layout.scale), height,
+                          available > 0 ? Fit(font, value, static_cast<int>(available * layout.scale))
+                                        : value,
+                          color);
+            };
+            Rect(TradePanel.x, TradePanel.y, TradePanel.width, TradePanel.height, Color(.035f, .065f, .082f));
+            Border(TradePanel.x, TradePanel.y, TradePanel.width, TradePanel.height, Muted);
+            Label(170, 136, L"거래  |  " + person->name, TextColor, 820);
+            Rect(Close.x, Close.y, Close.width, Close.height, Color(.12f, .065f, .075f));
+            Label(1062, 134, L"닫기", TextColor, 48);
+            Label(170, 174, L"거래 목록", Muted);
+            const auto selected = world.Society().InspectTrade(target, offer == 0);
+            const auto& player = world.Society().Player();
+            for (int row = 0; row < 2; ++row)
+            {
+                const auto bounds = InteractionGeometry::Offer(row);
+                const auto quote = world.Society().InspectTrade(target, row == 0);
+                Rect(bounds.x, bounds.y, bounds.width, bounds.height,
+                     row == offer ? Color(.08f, .18f, .21f) : Color(.025f, .045f, .06f));
+                Border(bounds.x, bounds.y, bounds.width, bounds.height, row == offer ? Yellow : Muted * .5f);
+                Icon(bounds.x + 28, bounds.y + 32, row == 1, 22);
+                Label(bounds.x + 55, bounds.y + 33, row == 0 ? L"부품 구매" : L"부품 판매",
+                      quote.available ? TextColor : Muted, 220);
+                Label(bounds.x + 18, bounds.y + 69,
+                      row == 0 ? std::to_wstring(quote.price) + L" Cr → 부품 1개"
+                               : L"부품 1개 → " + std::to_wstring(quote.price) + L" Cr",
+                      quote.available ? Cyan : Muted, 264);
+            }
+            Label(550, 200, L"지불", Muted);
+            Label(850, 200, L"획득", Muted);
+            for (int side = 0; side < 2; ++side)
+            {
+                const double x = side == 0 ? 550 : 850;
+                const bool credits = (offer == 0) == (side == 0);
+                Rect(x, 220, 170, 124, Color(.018f, .035f, .045f));
+                Border(x, 220, 170, 124, Muted);
+                Icon(x + 85, 264, credits);
+                Label(x + 22, 317, credits ? std::to_wstring(selected.price) + L" Cr" : L"부품 × 1",
+                      TextColor, 135);
+            }
+            Label(766, 289, L"→", selected.available ? Yellow : Muted);
+            Rect(Exchange.x, Exchange.y, Exchange.width, Exchange.height,
+                 selected.available ? Color(.065f, .32f, .27f) : Color(.1f, .13f, .14f));
+            Label(756, 421, L"거래", selected.available ? TextColor : Muted);
+            Label(550, 370, selected.reason, selected.available ? Cyan : Yellow, 480);
+            Label(550, 478, L"보유 자원", Muted);
+            for (int slot = 0; slot < 2; ++slot)
+            {
+                const double x = 550 + slot * 244.0;
+                Rect(x, 495, 224, 82, Color(.02f, .04f, .052f));
+                Border(x, 495, 224, 82, Muted * .6f);
+                Icon(x + 28, 536, slot == 0, 24);
+                Label(x + 55, 541,
+                      slot == 0 ? std::to_wstring(player.gold) + L" Cr"
+                                : L"부품 × " + std::to_wstring(player.cargo),
+                      TextColor, 157);
+            }
+            if (selected.town >= 0)
+            {
+                const auto& town = world.Society().Towns()[selected.town];
+                Label(170, 604,
+                      town.name + L" · 부품 " + std::to_wstring(town.stock) + L"개 · 시장 자금 " +
+                          std::to_wstring(town.gold) + L" Cr",
+                      Muted, 900);
+            }
+            if (noticeTime > 0)
+            {
+                Label(170, 642, notice, Yellow, 900);
+            }
+            Label(170, 681, L"거래 선택: ↑ ↓ / Tab    실행: Enter / 거래 버튼    닫기: Esc", Muted, 900);
+        }
+    }
+    glPopMatrix();
+    glMatrixMode(GL_PROJECTION);
+    glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);
+    glPopAttrib();
+}

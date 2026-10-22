@@ -1,0 +1,648 @@
+#include "stdafx.h"
+#include "SaveGame.h"
+#include "RuntimeFiles.h"
+#include <Windows.h>
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <set>
+#include <sstream>
+#include <stdexcept>
+#include <type_traits>
+#include <utility>
+#pragma warning(push, 0)
+#include "Dependencies/nlohmann/json.hpp"
+#pragma warning(pop)
+
+namespace
+{
+    using Json = nlohmann::json;
+    using Society = WorldSociety;
+    constexpr DWORD MaxSaveBytes = 16 * 1024 * 1024;
+
+    void Require(bool condition)
+    {
+        if (!condition)
+        {
+            throw std::runtime_error("Invalid or incompatible save data");
+        }
+    }
+
+    std::wstring Wide(const Json& value)
+    {
+        const auto bytes = value.get<std::string>();
+        Require(bytes.size() <= 4096);
+        if (bytes.empty())
+        {
+            return {};
+        }
+        const int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(),
+                                              static_cast<int>(bytes.size()), nullptr, 0);
+        Require(count > 0);
+        std::wstring text(count, 0);
+        Require(MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(),
+                                    static_cast<int>(bytes.size()), &text[0], count) == count);
+        return text;
+    }
+
+    template <typename T> void Scalar(const Json& value, T& target)
+    {
+        if (std::is_same<T, bool>::value)
+        {
+            Require(value.is_boolean());
+        }
+        else
+        {
+            Require(std::is_integral<T>::value ? value.is_number_integer() : value.is_number());
+            const long double number = value.get<long double>();
+            Require(std::isfinite(number) && number >= (std::numeric_limits<T>::lowest)() &&
+                    number <= (std::numeric_limits<T>::max)());
+        }
+        target = value.get<T>();
+    }
+
+    template <typename T, typename Visit> void PersonFields(T& p, Visit visit)
+    {
+#define FIELD(name) visit(#name, p.name)
+        FIELD(id);
+        FIELD(incarnation);
+        FIELD(home);
+        FIELD(market);
+        FIELD(gold);
+        FIELD(cargo);
+        FIELD(insight);
+        FIELD(kills);
+        FIELD(weapon);
+        FIELD(health);
+        FIELD(maxHealth);
+        FIELD(greed);
+        FIELD(violence);
+        FIELD(wisdom);
+        FIELD(cooldown);
+        FIELD(actionTime);
+        FIELD(deadTime);
+        FIELD(shotTime);
+        FIELD(hostile);
+        FIELD(alive);
+        FIELD(house);
+        FIELD(migrationTarget);
+        FIELD(reservedHouse);
+        FIELD(postalRoute);
+        FIELD(postalLeg);
+        FIELD(migrationCooldown);
+        FIELD(homeTimer);
+        FIELD(mailId);
+#undef FIELD
+    }
+
+    Json Position(const Society::Position& p)
+    {
+        return Json::array({p.x, p.y});
+    }
+
+    Society::Position ReadPosition(const Json& j)
+    {
+        Require(j.is_array() && j.size() == 2);
+        Society::Position p;
+        Scalar(j[0], p.x);
+        Scalar(j[1], p.y);
+        Require(std::abs(p.x) < 1e9 && std::abs(p.y) < 1e9);
+        return p;
+    }
+
+    Json News(const std::vector<Society::News>& reports)
+    {
+        Json rows = Json::array();
+        for (const auto& n : reports)
+        {
+            rows.push_back({{"town", n.town},
+                            {"residents", n.residents},
+                            {"gold", n.gold},
+                            {"stock", n.stock},
+                            {"price", n.price},
+                            {"safety", n.safety},
+                            {"learning", n.learning},
+                            {"observedAt", n.observedAt}});
+        }
+        return rows;
+    }
+
+    std::vector<Society::News> ReadNews(const Json& rows)
+    {
+        Require(rows.is_array() && rows.size() <= 7);
+        std::vector<Society::News> reports;
+        std::set<int> seen;
+        for (const auto& j : rows)
+        {
+            Society::News n;
+#define FIELD(name) Scalar(j.at(#name), n.name)
+            FIELD(town);
+            FIELD(residents);
+            FIELD(gold);
+            FIELD(stock);
+            FIELD(price);
+            FIELD(safety);
+            FIELD(learning);
+            FIELD(observedAt);
+#undef FIELD
+            Require(n.town >= 0 && n.town < 7 && seen.insert(n.town).second && n.residents >= 0 &&
+                    n.gold >= 0 && n.stock >= 0 && n.price > 0 && n.observedAt >= 0 && n.safety >= 0 &&
+                    n.safety <= 1 && n.learning >= 0);
+            reports.push_back(n);
+        }
+        return reports;
+    }
+
+    std::string ReadFile(const std::wstring& path)
+    {
+        const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
+                                        nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file == INVALID_HANDLE_VALUE)
+        {
+            throw std::runtime_error("Cannot open save file");
+        }
+        LARGE_INTEGER size = {};
+        if (!GetFileSizeEx(file, &size) || size.QuadPart <= 0 || size.QuadPart > MaxSaveBytes)
+        {
+            CloseHandle(file);
+            throw std::runtime_error("Invalid save file size");
+        }
+        std::string bytes(static_cast<size_t>(size.QuadPart), 0);
+        DWORD read = 0;
+        const bool ok =
+            ::ReadFile(file, &bytes[0], static_cast<DWORD>(bytes.size()), &read, nullptr) != FALSE;
+        CloseHandle(file);
+        Require(ok && read == bytes.size());
+        return bytes;
+    }
+
+    void CommitFile(const std::wstring& path, const std::string& bytes)
+    {
+        Require(!bytes.empty() && bytes.size() <= MaxSaveBytes);
+        const std::wstring temporary = path + L".tmp";
+        const HANDLE file = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                                        FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file == INVALID_HANDLE_VALUE)
+        {
+            throw std::runtime_error("Cannot create temporary save file");
+        }
+        DWORD written = 0;
+        const bool ok = WriteFile(file, bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr) &&
+                        written == bytes.size() && FlushFileBuffers(file);
+        CloseHandle(file);
+        if (!ok ||
+            !MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        {
+            DeleteFileW(temporary.c_str());
+            throw std::runtime_error("Cannot commit save file");
+        }
+    }
+} // namespace
+
+SaveGame::~SaveGame()
+{
+    Wait();
+}
+
+void SaveGame::Initialize()
+{
+    directory = RuntimeFiles::Directory(L"Saves");
+    for (int i = 0; i < SlotCount; ++i)
+    {
+        slots[i] = {};
+        slots[i].exists =
+            !directory.empty() && GetFileAttributesW(Path(i).c_str()) != INVALID_FILE_ATTRIBUTES;
+        if (slots[i].exists)
+        {
+            Snapshot snapshot;
+            std::wstring error;
+            if (Load(i, snapshot, error))
+            {
+                slots[i] = {true, true, snapshot.town, snapshot.savedAt, snapshot.timestamp};
+            }
+        }
+    }
+}
+
+const std::array<SaveGame::Slot, SaveGame::SlotCount>& SaveGame::Slots() const
+{
+    return slots;
+}
+
+int SaveGame::LatestSlot() const
+{
+    int newest = -1;
+    for (int i = 0; i < SlotCount; ++i)
+    {
+        if (slots[i].valid && (newest < 0 || slots[i].timestamp > slots[newest].timestamp))
+        {
+            newest = i;
+        }
+    }
+    return newest;
+}
+
+std::wstring SaveGame::Path(int slot) const
+{
+    Require(slot >= 0 && slot < SlotCount && !directory.empty());
+    return directory + L"slot" + std::to_wstring(slot + 1) + L".json";
+}
+
+std::string SaveGame::Encode(const Snapshot& snapshot)
+{
+    const auto& s = snapshot.society;
+    Json people = Json::array(), towns = Json::array(), houses = Json::array(), letters = Json::array();
+    for (const auto& p : s.people)
+    {
+        Json j;
+        PersonFields(p,
+                     [&](const char* key, const auto& value)
+                     {
+                         j[key] = value;
+                     });
+        j["name"] = RuntimeFiles::Utf8(p.name);
+        j["job"] = static_cast<int>(p.job);
+        j["activity"] = static_cast<int>(p.activity);
+        j["position"] = Position(p.position);
+        j["previousPosition"] = Position(p.previousPosition);
+        j["destination"] = Position(p.destination);
+        j["shotEnd"] = Position(p.shotEnd);
+        j["news"] = News(p.news);
+        people.push_back(std::move(j));
+    }
+    for (const auto& t : s.towns)
+    {
+        towns.push_back({{"name", RuntimeFiles::Utf8(t.name)},
+                         {"position", Position(t.position)},
+                         {"gold", t.gold},
+                         {"stock", t.stock},
+                         {"price", t.price},
+                         {"safety", t.safety},
+                         {"learning", t.learning},
+                         {"news", News(t.news)}});
+    }
+    for (const auto& h : s.houses)
+    {
+        houses.push_back({{"id", h.id},
+                          {"town", h.town},
+                          {"position", Position(h.position)},
+                          {"entrance", Position(h.entrance)},
+                          {"owner", h.owner},
+                          {"reservedBy", h.reservedBy}});
+    }
+    for (const auto& l : s.letters)
+    {
+        letters.push_back({{"id", l.id},
+                           {"courier", l.courier},
+                           {"origin", l.origin},
+                           {"destination", l.destination},
+                           {"sentAt", l.sentAt},
+                           {"deliveredAt", l.deliveredAt},
+                           {"reports", News(l.reports)}});
+    }
+    Json events = Json::array();
+    for (const auto& text : s.events)
+    {
+        events.push_back(RuntimeFiles::Utf8(text));
+    }
+    std::ostringstream random;
+    random << s.random;
+    const auto& p = snapshot.stats;
+    Json data = {{"format", "BaseProjectSE.Save"},
+                 {"version", 1},
+                 {"town", RuntimeFiles::Utf8(snapshot.town)},
+                 {"savedAt", RuntimeFiles::Utf8(snapshot.savedAt)},
+                 {"timestamp", snapshot.timestamp},
+                 {"seed", snapshot.seed},
+                 {"zoom", snapshot.zoom},
+                 {"visualTime", snapshot.visualTime},
+                 {"attackCooldown", snapshot.attackCooldown},
+                 {"player",
+                  {{"level", p.level},
+                   {"experience", p.experience},
+                   {"weapon", p.weapon},
+                   {"health", p.health},
+                   {"invulnerability", p.invulnerability},
+                   {"magnetTimer", p.magnetTimer}}},
+                 {"society",
+                  {{"people", people},
+                   {"towns", towns},
+                   {"houses", houses},
+                   {"letters", letters},
+                   {"events", events},
+                   {"random", random.str()},
+                   {"nextId", s.nextId},
+                   {"selected", s.selected},
+                   {"nextLetter", s.nextLetter},
+                   {"accumulator", s.accumulator},
+                   {"economyTimer", s.economyTimer},
+                   {"time", s.time},
+                   {"trades", s.trades},
+                   {"respawns", s.respawns},
+                   {"deliveredLetters", s.deliveredLetters},
+                   {"migrations", s.migrations},
+                   {"pk", s.pk}}}};
+    return data.dump();
+}
+
+SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
+{
+    // Limit both input bytes and nesting before constructing the full JSON tree.
+    Json j = Json::parse(bytes,
+                         [](int depth, Json::parse_event_t, Json&)
+                         {
+                             Require(depth < 32);
+                             return true;
+                         });
+    Require(j.at("format") == "BaseProjectSE.Save" && j.at("version") == 1);
+    Snapshot snapshot;
+    snapshot.town = Wide(j.at("town"));
+    snapshot.savedAt = Wide(j.at("savedAt"));
+#define FIELD(name) Scalar(j.at(#name), snapshot.name)
+    FIELD(timestamp);
+    FIELD(seed);
+    FIELD(zoom);
+    FIELD(visualTime);
+    FIELD(attackCooldown);
+#undef FIELD
+    Require(snapshot.timestamp > 0 && snapshot.zoom >= .65f && snapshot.zoom <= 1.8f &&
+            snapshot.visualTime >= 0 && snapshot.attackCooldown >= 0 && !snapshot.town.empty() &&
+            snapshot.town.size() <= 80 && snapshot.savedAt.size() == 16);
+    const auto& player = j.at("player");
+    auto& stats = snapshot.stats;
+#define FIELD(name) Scalar(player.at(#name), stats.name)
+    FIELD(level);
+    FIELD(experience);
+    FIELD(weapon);
+    FIELD(health);
+    FIELD(invulnerability);
+    FIELD(magnetTimer);
+#undef FIELD
+    Require(stats.level >= 1 && stats.level <= 20 && stats.experience >= 0 && stats.weapon >= 0 &&
+            stats.weapon <= 8 && stats.health >= 0 && stats.health <= stats.MaxHealth() &&
+            stats.invulnerability >= 0 && stats.magnetTimer >= 0);
+    auto& s = snapshot.society;
+    const auto& state = j.at("society");
+    Require(state.at("people").is_array() && state.at("people").size() == 281 &&
+            state.at("towns").is_array() && state.at("towns").size() == 7 && state.at("houses").is_array() &&
+            state.at("houses").size() == 280 && state.at("letters").is_array() &&
+            state.at("letters").size() <= 512 && state.at("events").is_array() &&
+            state.at("events").size() <= 4);
+    std::set<std::uint64_t> ids;
+    int players = 0, monsters = 0;
+    for (const auto& row : state.at("people"))
+    {
+        Society::Person p;
+        PersonFields(p,
+                     [&](const char* key, auto& value)
+                     {
+                         Scalar(row.at(key), value);
+                     });
+        int job = 0, activity = 0;
+        Scalar(row.at("job"), job);
+        Scalar(row.at("activity"), activity);
+        Require(job >= 0 && job <= 6 && activity >= 0 && activity <= 10);
+        p.job = static_cast<Society::Job>(job);
+        p.activity = static_cast<Society::Activity>(activity);
+        p.name = Wide(row.at("name"));
+        p.position = ReadPosition(row.at("position"));
+        p.previousPosition = ReadPosition(row.at("previousPosition"));
+        p.destination = ReadPosition(row.at("destination"));
+        p.shotEnd = ReadPosition(row.at("shotEnd"));
+        p.news = ReadNews(row.at("news"));
+        Require(p.id > 0 && ids.insert(p.id).second && !p.name.empty() && p.name.size() <= 80 &&
+                p.home >= 0 && p.home < 7 && p.market >= 0 && p.market < 7 && p.gold >= 0 && p.cargo >= 0 &&
+                p.insight >= 0 && p.kills >= 0 && p.weapon >= 0 && p.weapon <= 8 && p.maxHealth > 0 &&
+                p.health >= 0 && p.health <= p.maxHealth && p.greed >= 0 && p.greed <= 1 && p.violence >= 0 &&
+                p.violence <= 1 && p.wisdom >= 0 && p.wisdom <= 1 && p.house >= -1 && p.house < 280 &&
+                p.reservedHouse >= -1 && p.reservedHouse < 280 && p.migrationTarget >= -1 &&
+                p.migrationTarget < 7 && p.postalRoute >= 0 && p.postalLeg >= 0 && p.postalLeg <= 2);
+        players += p.job == Society::Job::Player;
+        monsters += p.job == Society::Job::Machine;
+        s.people.push_back(std::move(p));
+    }
+    Require(players == 1 && monsters == 70 && s.people.front().job == Society::Job::Player);
+    // Town geometry is part of this schema. Reject changes that would invalidate house/chunk mapping.
+    Society baseline;
+    baseline.Reset(0);
+    for (const auto& row : state.at("towns"))
+    {
+        Society::Town t;
+        t.name = Wide(row.at("name"));
+        t.position = ReadPosition(row.at("position"));
+#define FIELD(name) Scalar(row.at(#name), t.name)
+        FIELD(gold);
+        FIELD(stock);
+        FIELD(price);
+        FIELD(safety);
+        FIELD(learning);
+#undef FIELD
+        t.news = ReadNews(row.at("news"));
+        const auto& expected = baseline.towns[s.towns.size()];
+        Require(t.position.x == expected.position.x && t.position.y == expected.position.y &&
+                t.name == expected.name && t.gold >= 0 && t.stock >= 0 && t.price > 0 && t.safety >= 0 &&
+                t.safety <= 1 && t.learning >= 0);
+        s.towns.push_back(std::move(t));
+    }
+    for (const auto& row : state.at("houses"))
+    {
+        Society::House h;
+#define FIELD(name) Scalar(row.at(#name), h.name)
+        FIELD(id);
+        FIELD(town);
+        FIELD(owner);
+        FIELD(reservedBy);
+#undef FIELD
+        h.position = ReadPosition(row.at("position"));
+        h.entrance = ReadPosition(row.at("entrance"));
+        const auto& expected = baseline.houses[s.houses.size()];
+        Require(h.id == expected.id && h.town == expected.town && h.position.x == expected.position.x &&
+                h.position.y == expected.position.y && h.entrance.x == expected.entrance.x &&
+                h.entrance.y == expected.entrance.y && (h.owner == 0 || ids.count(h.owner)) &&
+                (h.reservedBy == 0 || ids.count(h.reservedBy)));
+        s.houses.push_back(h);
+    }
+    std::set<std::uint64_t> letterIds;
+    for (const auto& row : state.at("letters"))
+    {
+        Society::Letter l;
+#define FIELD(name) Scalar(row.at(#name), l.name)
+        FIELD(id);
+        FIELD(courier);
+        FIELD(origin);
+        FIELD(destination);
+        FIELD(sentAt);
+        FIELD(deliveredAt);
+#undef FIELD
+        l.reports = ReadNews(row.at("reports"));
+        Require(l.id > 0 && letterIds.insert(l.id).second && ids.count(l.courier) && l.origin >= 0 &&
+                l.origin < 7 && l.destination >= 0 && l.destination < 7 && l.sentAt >= 0 &&
+                l.deliveredAt >= -1);
+        s.letters.push_back(std::move(l));
+    }
+    for (const auto& row : state.at("events"))
+    {
+        s.events.push_back(Wide(row));
+    }
+#define FIELD(name) Scalar(state.at(#name), s.name)
+    FIELD(nextId);
+    FIELD(selected);
+    FIELD(nextLetter);
+    FIELD(accumulator);
+    FIELD(economyTimer);
+    FIELD(time);
+    FIELD(trades);
+    FIELD(respawns);
+    FIELD(deliveredLetters);
+    FIELD(migrations);
+    FIELD(pk);
+#undef FIELD
+    Require(s.nextId > *ids.rbegin() && s.nextLetter > 0 &&
+            (letterIds.empty() || s.nextLetter > *letterIds.rbegin()) &&
+            (s.selected == 0 || ids.count(s.selected)) && s.accumulator >= 0 && s.accumulator < .1001f &&
+            s.economyTimer >= 0 && s.economyTimer < 10.01f && s.time >= 0 && s.trades >= 0 &&
+            s.respawns >= 0 && s.deliveredLetters >= 0 && s.migrations >= 0);
+    for (const auto& p : s.people)
+    {
+        Require(p.mailId == 0 || letterIds.count(p.mailId));
+        Require((p.migrationTarget < 0) == (p.reservedHouse < 0));
+        if (p.activity == Society::Activity::Migrate)
+        {
+            Require(p.migrationTarget >= 0 && p.job != Society::Job::Player &&
+                    p.job != Society::Job::Machine);
+        }
+        if (p.job != Society::Job::Player && p.job != Society::Job::Machine)
+        {
+            Require(p.house >= 0 && s.houses[p.house].owner == p.id && s.houses[p.house].town == p.home);
+        }
+        if (p.reservedHouse >= 0)
+        {
+            Require(s.houses[p.reservedHouse].reservedBy == p.id &&
+                    s.houses[p.reservedHouse].town == p.migrationTarget);
+        }
+    }
+    for (const auto& h : s.houses)
+    {
+        if (h.owner != 0)
+        {
+            const auto owner = std::find_if(s.people.begin(), s.people.end(),
+                                            [&](const Society::Person& p)
+                                            {
+                                                return p.id == h.owner;
+                                            });
+            Require(owner != s.people.end() && owner->house == h.id);
+        }
+        if (h.reservedBy != 0)
+        {
+            const auto resident = std::find_if(s.people.begin(), s.people.end(),
+                                               [&](const Society::Person& p)
+                                               {
+                                                   return p.id == h.reservedBy;
+                                               });
+            Require(h.owner == 0 && resident != s.people.end() && resident->reservedHouse == h.id);
+        }
+    }
+    Require(std::abs(s.Player().health - stats.health) < .01f && s.Player().weapon == stats.weapon);
+    const auto random = state.at("random").get<std::string>();
+    Require(random.size() < 20000);
+    std::istringstream input(random);
+    input >> s.random;
+    Require(!input.fail());
+    return snapshot;
+}
+
+bool SaveGame::Load(int slot, Snapshot& snapshot, std::wstring& error) const
+{
+    try
+    {
+        snapshot = Decode(ReadFile(Path(slot)));
+        return true;
+    }
+    catch (const std::exception&)
+    {
+        error = L"불러오기 실패. 파일·버전을 확인해 주세요.";
+        return false;
+    }
+}
+
+bool SaveGame::Request(int slot, Snapshot snapshot)
+{
+    if (Busy() || slot < 0 || slot >= SlotCount || directory.empty())
+    {
+        return false;
+    }
+    Wait();
+    busy = true;
+    try
+    {
+        worker = std::thread(&SaveGame::Write, this, slot, std::move(snapshot));
+    }
+    catch (const std::exception&)
+    {
+        busy = false;
+        return false;
+    }
+    return true;
+}
+
+void SaveGame::Write(int slot, Snapshot snapshot)
+{
+    Result result;
+    result.slot = slot;
+    try
+    {
+        const auto bytes = Encode(snapshot);
+        // Validate our own format before replacing an existing save.
+        Decode(bytes);
+        CommitFile(Path(slot), bytes);
+        result.success = true;
+        result.info = {true, true, snapshot.town, snapshot.savedAt, snapshot.timestamp};
+        result.message = L"슬롯 " + std::to_wstring(slot + 1) + L" 저장 완료";
+    }
+    catch (const std::exception&)
+    {
+        result.message = L"저장 실패. 권한·여유 공간을 확인해 주세요.";
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        completed = std::move(result);
+        ready = true;
+    }
+    busy = false;
+}
+
+bool SaveGame::Poll(Result& result)
+{
+    if (Busy())
+    {
+        return false;
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        if (!ready)
+        {
+            return false;
+        }
+        result = std::move(completed);
+        ready = false;
+    }
+    Wait();
+    if (result.success)
+    {
+        slots[result.slot] = result.info;
+    }
+    return true;
+}
+
+bool SaveGame::Busy() const
+{
+    return busy.load();
+}
+
+void SaveGame::Wait()
+{
+    if (worker.joinable())
+    {
+        worker.join();
+    }
+}

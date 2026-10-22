@@ -22,6 +22,7 @@
 # Runtime model caches and profiling sessions.
 **/MeshCache/
 **/PerformanceLogs/
+**/Saves/
 __pycache__/
 
 # Deployed GLB exports and dependency license copies (sources stay under Modeling/).
@@ -34,3 +35,5 @@ __pycache__/
 /x64/Debug/Licenses/
 /x64/Release/Licenses/
 /x64/GltfTests/
+/x64/SaveTests/
+/x64/InteractionTests/

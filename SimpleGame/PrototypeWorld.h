@@ -4,6 +4,7 @@
 #include "NavigationField.h"
 #include "GameEvents.h"
 #include "WorldSociety.h"
+#include "WorldInteraction.h"
 #include <map>
 #include <utility>
 class PlayerActor;
@@ -24,6 +25,16 @@ public:
     WorldSociety& Society()
     {
         return society;
+    }
+
+    WorldInteraction& Interaction()
+    {
+        return interaction;
+    }
+
+    const WorldInteraction& Interaction() const
+    {
+        return interaction;
     }
 
     const WorldSociety& Society() const
@@ -140,6 +151,7 @@ public:
     }
 
 private:
+    friend class SaveGame;
     using Key = std::pair<std::int64_t, std::int64_t>;
 
     struct Chunk
@@ -157,6 +169,7 @@ private:
     NavigationField navigation;
     LevelOne levelOne;
     WorldSociety society;
+    WorldInteraction interaction;
     std::map<Key, Chunk> chunks;
 
     struct Obstacle

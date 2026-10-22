@@ -1,10 +1,10 @@
 #include "stdafx.h"
 #include "KoreanText.h"
 
-KoreanText::KoreanText()
+KoreanText::KoreanText(int pixelHeight)
 {
     font =
-        CreateFontW(-16, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, HANGEUL_CHARSET, OUT_TT_PRECIS,
+        CreateFontW(-pixelHeight, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, HANGEUL_CHARSET, OUT_TT_PRECIS,
                     CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Malgun Gothic");
 }
 
@@ -65,6 +65,24 @@ GLuint KoreanText::Glyph(wchar_t character)
 
     glyphs.emplace(character, list);
     return list;
+}
+
+int KoreanText::MeasureWidth(const std::wstring& text) const
+{
+    HDC dc = wglGetCurrentDC();
+    if (!dc || !font)
+    {
+        return 0;
+    }
+    HGDIOBJ previous = SelectObject(dc, font);
+    if (!previous || previous == HGDI_ERROR)
+    {
+        return 0;
+    }
+    SIZE size = {};
+    const bool ok = GetTextExtentPoint32W(dc, text.data(), static_cast<int>(text.size()), &size) != FALSE;
+    SelectObject(dc, previous);
+    return ok ? size.cx : 0;
 }
 
 void KoreanText::Draw(int x, int baseline, int screenHeight, const std::wstring& text, Color color)

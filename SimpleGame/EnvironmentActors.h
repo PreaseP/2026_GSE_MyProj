@@ -44,6 +44,11 @@ public:
         return depth;
     }
 
+    double Height() const
+    {
+        return height;
+    }
+
 protected:
     void OnDraw(RenderContext& context) const override;
 

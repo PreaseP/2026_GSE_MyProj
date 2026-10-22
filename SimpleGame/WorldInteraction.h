@@ -1,0 +1,48 @@
+#pragma once
+#include "InteractionPath.h"
+#include <string>
+
+class PrototypeWorld;
+class Renderer;
+class KoreanText;
+
+class WorldInteraction
+{
+public:
+    void Reset();
+    void Pointer(int x, int y, const PrototypeWorld& world, int width, int height);
+    void Leave();
+    void Click(bool right, int x, int y, PrototypeWorld& world, int width, int height);
+    bool Key(unsigned char key, PrototypeWorld& world);
+    void SelectOffer(int direction);
+    void CancelMovement();
+    void Suspend(WorldSociety& society);
+    bool Steer(float dt, PrototypeWorld& world, float& horizontal, float& vertical);
+    void RefreshHover(const PrototypeWorld& world, int width, int height);
+    void Draw(Renderer& renderer, KoreanText& text, const PrototypeWorld& world) const;
+    bool Trading() const;
+
+private:
+    struct Panel
+    {
+        int x, y, width, height;
+    };
+
+    static Panel ContextPanel(int x, int y, int width, int height);
+    static bool Contains(const Panel& panel, int x, int y);
+    std::uint64_t Pick(const PrototypeWorld& world, int width, int height) const;
+    const WorldSociety::Person* Target(const WorldSociety& society) const;
+    bool Reachable(const PrototypeWorld& world, const WorldSociety::Person& person) const;
+    void StartTrade(PrototypeWorld& world);
+    void CloseTrade(WorldSociety& society);
+    void Exchange(PrototypeWorld& world);
+    void Notice(std::wstring text);
+    InteractionPath route;
+    size_t waypoint = 0;
+    std::uint64_t hovered = 0, menuTarget = 0, target = 0, incarnation = 0;
+    std::uint64_t menuIncarnation = 0;
+    int pointerX = 0, pointerY = 0, menuX = 0, menuY = 0, offer = 0;
+    bool inside = false, contextOpen = false, approaching = false, trading = false;
+    float replan = 0, approachTime = 0, noticeTime = 0;
+    std::wstring notice;
+};

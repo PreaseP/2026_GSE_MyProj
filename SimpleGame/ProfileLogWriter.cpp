@@ -11,6 +11,8 @@ ProfileLogWriter::~ProfileLogWriter()
 
 void ProfileLogWriter::Start(std::wstring prefix, std::string header)
 {
+    // A session can restart after returning to the main menu or retrying initialization.
+    stopping = false;
     worker = std::thread(&ProfileLogWriter::Run, this, std::move(prefix), std::move(header));
 }
 

@@ -166,6 +166,11 @@
     <ClInclude Include="PrototypeWorld.h" />
     <ClInclude Include="LevelOne.h" />
     <ClInclude Include="KoreanText.h" />
+    <ClInclude Include="StartMenu.h" />
+    <ClInclude Include="SaveGame.h" />
+    <ClInclude Include="WorldInteraction.h" />
+    <ClInclude Include="InteractionPath.h" />
+    <ClInclude Include="InteractionGeometry.h" />
     <ClInclude Include="stdafx.h" />
     <ClInclude Include="targetver.h" />
   </ItemGroup>
@@ -175,6 +180,12 @@
     <ClCompile Include="PrototypeWorld.cpp" />
     <ClCompile Include="LevelOne.cpp" />
     <ClCompile Include="KoreanText.cpp" />
+    <ClCompile Include="StartMenu.cpp" />
+    <ClCompile Include="SaveGame.cpp" />
+    <ClCompile Include="SaveGameWorld.cpp" />
+    <ClCompile Include="WorldInteraction.cpp" />
+    <ClCompile Include="WorldInteractionView.cpp" />
+    <ClCompile Include="InteractionPath.cpp" />
     <ClCompile Include="SimpleGame.cpp" />
     <ClCompile Include="stdafx.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>

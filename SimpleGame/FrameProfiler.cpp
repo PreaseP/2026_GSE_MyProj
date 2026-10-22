@@ -13,6 +13,8 @@
 
 void FrameProfiler::Initialize(const Renderer& renderer)
 {
+    sessionStart = Clock::now();
+    frameId = 0;
     const auto directory = RuntimeFiles::Directory(L"PerformanceLogs");
     if (directory.empty())
     {
@@ -26,7 +28,7 @@ void FrameProfiler::Initialize(const Renderer& renderer)
     std::wostringstream name;
     name << std::setfill(L'0') << time.wYear << std::setw(2) << time.wMonth << std::setw(2) << time.wDay
          << L"_" << std::setw(2) << time.wHour << std::setw(2) << time.wMinute << std::setw(2) << time.wSecond
-         << L"_" << GetCurrentProcessId();
+         << L"_" << std::setw(3) << time.wMilliseconds << L"_" << GetCurrentProcessId();
     prefix = directory + name.str();
     const std::string header =
         "frame,epoch,session_s,frame_ms,update_ms,collect_ms,flush_ms,post_ms,hud_ms,swap_ms,draw_total,draw_"

@@ -9,7 +9,7 @@
 class KoreanText
 {
 public:
-    KoreanText();
+    explicit KoreanText(int pixelHeight = 16);
     ~KoreanText();
     KoreanText(const KoreanText&) = delete;
     KoreanText& operator=(const KoreanText&) = delete;
@@ -30,6 +30,7 @@ public:
     }
 
     void Draw(int x, int baseline, int screenHeight, const std::wstring& text, Color color);
+    int MeasureWidth(const std::wstring& text) const;
 
 private:
     GLuint Glyph(wchar_t character);

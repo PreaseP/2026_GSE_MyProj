@@ -310,12 +310,14 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
         return;
     }
     visualTime += dt;
+    const bool automatic = interaction.Steer(dt, *this, horizontal, vertical);
     if (auto player = Player())
     {
-        player->SetInput(horizontal, vertical, running);
+        player->SetInput(horizontal, vertical, running && !automatic);
     }
     ActorContext context{*this, scene};
     const int previousKills = society.Player().kills;
+    const auto previousIncarnation = society.Player().incarnation;
     scene.Update(dt, context);
     if (auto player = Player())
     {
@@ -332,14 +334,20 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
         player->SetWorldPosition({position.x, position.y, 0});
     }
     events.clear();
+    if (society.Player().incarnation != previousIncarnation)
+    {
+        interaction.Suspend(society);
+    }
     scene.Commit();
     const double follow = 1 - std::exp(-9 * dt);
     cameraX += (PlayerX() - cameraX) * follow;
     cameraY += (PlayerY() - cameraY) * follow;
+    interaction.RefreshHover(*this, width, height);
 }
 
 void PrototypeWorld::Reset()
 {
+    interaction.Reset();
     chunks.clear();
     colliders.clear();
     obstacles.clear();

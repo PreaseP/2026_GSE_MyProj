@@ -6,6 +6,7 @@ class PlayerActor : public Actor
 {
 public:
     PlayerActor();
+    static constexpr double WalkSpeed = 125;
     void SetInput(float horizontal, float vertical, bool running);
 
     PlayerStats& Stats()
@@ -38,6 +39,7 @@ protected:
 
 private:
     ActorId owner;
+    friend class SaveGame;
     float cooldown = 0;
 };
 

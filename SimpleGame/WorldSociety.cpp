@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "WorldSociety.h"
+#include <limits>
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -62,6 +63,7 @@ void WorldSociety::Reset(unsigned seed)
     deliveredLetters = migrations = 0;
     nextLetter = 1;
     pk = false;
+    tradingTarget = 0;
     Person player;
     player.id = nextId++;
     player.name = L"현장 요원";
@@ -771,6 +773,12 @@ void WorldSociety::Step(float dt)
             }
             continue;
         }
+        if (person.id == tradingTarget && person.job == Job::Merchant && Player().alive &&
+            TownAt(person.position) >= 0 && TownAt(person.position) == TownAt(Player().position) &&
+            Distance(person.position, Player().position) <= TradeRange)
+        {
+            continue;
+        }
         if (person.job == Job::Courier)
         {
             PostalStep(person, dt);
@@ -1019,6 +1027,109 @@ void WorldSociety::SelectNext()
     selected = nearby.empty()
                    ? 0
                    : (found == nearby.end() || found + 1 == nearby.end() ? nearby.front() : *(found + 1));
+}
+
+const WorldSociety::Person* WorldSociety::FindPerson(std::uint64_t id) const
+{
+    const auto found = std::find_if(people.begin(), people.end(),
+                                    [id](const Person& person)
+                                    {
+                                        return person.id == id;
+                                    });
+    return found == people.end() ? nullptr : &*found;
+}
+
+WorldSociety::TradeQuote WorldSociety::InspectTrade(std::uint64_t merchant, bool buyParts) const
+{
+    TradeQuote quote;
+    const auto trader = FindPerson(merchant);
+    if (!trader || !trader->alive || trader->job != Job::Merchant || !Player().alive)
+    {
+        quote.reason = L"거래 가능한 상인이 없습니다.";
+        return quote;
+    }
+    quote.town = TownAt(trader->position);
+    if (quote.town < 0 || TownAt(Player().position) != quote.town)
+    {
+        quote.reason = L"같은 마을 안에서 거래할 수 있습니다.";
+        return quote;
+    }
+    if (Distance(trader->position, Player().position) > TradeRange)
+    {
+        quote.reason = L"상인에게 더 가까이 가야 합니다.";
+        return quote;
+    }
+    const auto& town = towns[quote.town];
+    const auto& player = Player();
+    const auto price = static_cast<long long>(town.price) + (buyParts ? 1 : 0);
+    const int limit = (std::numeric_limits<int>::max)();
+    if (price <= 0 || price > limit)
+    {
+        quote.reason = L"거래 가격을 확인할 수 없습니다.";
+        return quote;
+    }
+    quote.price = static_cast<int>(price);
+    if (buyParts && town.stock <= 0)
+    {
+        quote.reason = L"시장 부품 재고가 없습니다.";
+    }
+    else if (buyParts && player.gold < quote.price)
+    {
+        quote.reason = L"크레딧이 부족합니다.";
+    }
+    else if (!buyParts && player.cargo <= 0)
+    {
+        quote.reason = L"판매할 부품이 없습니다.";
+    }
+    else if (!buyParts && town.gold < quote.price)
+    {
+        quote.reason = L"시장의 크레딧이 부족합니다.";
+    }
+    else if ((buyParts && (player.cargo == limit || town.gold > limit - quote.price)) ||
+             (!buyParts && (town.stock == limit || player.gold > limit - quote.price)))
+    {
+        quote.reason = L"보유 수량 한도에 도달했습니다.";
+    }
+    else
+    {
+        quote.available = true;
+        quote.reason = L"거래할 수 있습니다.";
+    }
+    return quote;
+}
+
+bool WorldSociety::Trade(std::uint64_t merchant, bool buyParts)
+{
+    const auto quote = InspectTrade(merchant, buyParts);
+    if (!quote.available)
+    {
+        return false;
+    }
+    auto& player = Player();
+    auto& town = towns[quote.town];
+    if (buyParts)
+    {
+        player.gold -= quote.price;
+        town.gold += quote.price;
+        ++player.cargo;
+        --town.stock;
+    }
+    else
+    {
+        player.gold += quote.price;
+        town.gold -= quote.price;
+        --player.cargo;
+        ++town.stock;
+    }
+    ++trades;
+    Log(FindPerson(merchant)->name + (buyParts ? L": 부품 1개 구매 · " : L": 부품 1개 판매 · ") +
+        std::to_wstring(quote.price) + L" Cr");
+    return true;
+}
+
+void WorldSociety::HoldTrader(std::uint64_t merchant)
+{
+    tradingTarget = merchant;
 }
 
 void WorldSociety::Interact(char action)

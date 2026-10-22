@@ -32,7 +32,7 @@ void PlayerActor::OnUpdate(float dt, ActorContext& context)
     if (length > 0)
     {
         Point position = WorldPosition();
-        const double travel = (running ? 205 : 125) * dt;
+        const double travel = (running ? 205 : WalkSpeed) * dt * (std::min)(1.0, length);
         context.world.MoveActor(position.x, position.y, dx / length * travel, dy / length * travel, 8);
         SetWorldPosition(position);
     }
