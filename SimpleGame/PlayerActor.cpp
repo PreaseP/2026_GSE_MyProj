@@ -80,6 +80,10 @@ void AutoWeaponActor::OnUpdate(float dt, ActorContext& context)
     for (const auto* enemy : context.scene.Query<EnemyActor>())
     {
         const Point position = enemy->WorldPosition();
+        if (context.world.Society().TownAt({position.x, position.y}) >= 0)
+        {
+            continue; // Legacy enemies have no explicit town lock-on or retaliation record.
+        }
         const double distance = ActorDrawing::Distance(origin, position);
         if (distance <= nearest && context.world.CanTravel(origin.x, origin.y, position.x, position.y, 2))
         {

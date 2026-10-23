@@ -36,6 +36,17 @@ namespace InteractionGeometry
     };
 
     constexpr Rect TradePanel{140, 90, 1000, 620}, Exchange{650, 390, 300, 48}, Close{1044, 110, 72, 36};
+    constexpr Rect DialoguePanel{140, 230, 1000, 480}, DialogueClose{1044, 250, 72, 36};
+
+    inline Rect Topic(int row)
+    {
+        return {170, 594 + row * 32.0, 920, 28};
+    }
+
+    inline Rect ContextRow(int x, int y, int width, int row)
+    {
+        return {x + 8.0, y + 42.0 + row * 44.0, width - 16.0, 40};
+    }
 
     inline Rect Offer(int row)
     {

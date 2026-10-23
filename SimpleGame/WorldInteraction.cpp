@@ -12,7 +12,11 @@ void WorldInteraction::Reset()
 {
     route.Reset();
     hovered = menuTarget = target = incarnation = menuIncarnation = 0;
-    inside = contextOpen = approaching = trading = false;
+    inside = contextOpen = approaching = trading = talking = false;
+    menuActions.clear();
+    dialogueText.clear();
+    topic = 0;
+    action = NpcInteraction::Action::Talk;
     waypoint = 0;
     replan = approachTime = noticeTime = 0;
     offer = 0;
@@ -34,10 +38,10 @@ void WorldInteraction::Leave()
     contextOpen = false;
 }
 
-WorldInteraction::Panel WorldInteraction::ContextPanel(int x, int y, int width, int height)
+WorldInteraction::Panel WorldInteraction::ContextPanel(int x, int y, int width, int height) const
 {
     const int w = (std::max)(1, (std::min)(280, width - 16));
-    const int h = (std::max)(1, (std::min)(96, height - 16));
+    const int h = (std::max)(1, (std::min)(50 + static_cast<int>(menuActions.size()) * 44, height - 16));
     return {(std::max)(8, (std::min)(x, width - w - 8)), (std::max)(8, (std::min)(y, height - h - 8)), w, h};
 }
 
@@ -68,7 +72,7 @@ std::uint64_t WorldInteraction::Pick(const PrototypeWorld& world, int width, int
             hit = &person;
         }
     }
-    if (!hit || (hit->job != WorldSociety::Job::Merchant && !world.Society().CanAttack(hit->id)))
+    if (!hit || (!world.Society().CanTalk(hit->id) && !world.Society().CanAttack(hit->id)))
     {
         return 0;
     }
@@ -103,7 +107,7 @@ std::uint64_t WorldInteraction::Pick(const PrototypeWorld& world, int width, int
 void WorldInteraction::RefreshHover(const PrototypeWorld& world, int width, int height)
 {
     hovered =
-        inside && !trading &&
+        inside && !Modal() &&
                 !(contextOpen && Contains(ContextPanel(menuX, menuY, width, height), pointerX, pointerY))
             ? Pick(world, width, height)
             : 0;
@@ -112,6 +116,30 @@ void WorldInteraction::RefreshHover(const PrototypeWorld& world, int width, int 
 void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, int width, int height)
 {
     Pointer(x, y, world, width, height);
+    if (talking)
+    {
+        if (right)
+        {
+            return;
+        }
+        const auto p = InteractionGeometry::Canvas(width, height).Local(x, y);
+        if (InteractionGeometry::DialogueClose.Contains(p.x, p.y))
+        {
+            ClosePanel(world.Society());
+        }
+        else
+        {
+            for (int row = 0; row < 3; ++row)
+            {
+                if (InteractionGeometry::Topic(row).Contains(p.x, p.y))
+                {
+                    SelectTopic(row, world.Society());
+                    break;
+                }
+            }
+        }
+        return;
+    }
     if (trading)
     {
         if (right)
@@ -121,7 +149,7 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
         const auto p = InteractionGeometry::Canvas(width, height).Local(x, y);
         if (InteractionGeometry::Close.Contains(p.x, p.y))
         {
-            CloseTrade(world.Society());
+            ClosePanel(world.Society());
         }
         else if (InteractionGeometry::Offer(0).Contains(p.x, p.y))
         {
@@ -144,12 +172,18 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
         const auto panel = ContextPanel(menuX, menuY, width, height);
         if (Contains(panel, x, y))
         {
-            if (!right && y >= panel.y + 42 && y < panel.y + panel.height - 8)
+            for (size_t row = 0; !right && row < menuActions.size(); ++row)
             {
-                target = menuTarget;
-                incarnation = menuIncarnation;
-                contextOpen = false;
-                StartTrade(world);
+                if (InteractionGeometry::ContextRow(panel.x, panel.y, panel.width, static_cast<int>(row))
+                        .Contains(x, y))
+                {
+                    target = menuTarget;
+                    incarnation = menuIncarnation;
+                    action = menuActions[row].action;
+                    contextOpen = false;
+                    StartAction(world);
+                    break;
+                }
             }
             return;
         }
@@ -165,8 +199,13 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
         }
         return;
     }
-    if (right && person && person->job == WorldSociety::Job::Merchant)
+    if (right && person)
     {
+        menuActions = NpcInteraction::Actions(world.Society(), person->id);
+        if (menuActions.empty())
+        {
+            return;
+        }
         menuTarget = hovered;
         menuIncarnation = person->incarnation;
         menuX = x;
@@ -178,62 +217,62 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
 const WorldSociety::Person* WorldInteraction::Target(const WorldSociety& society) const
 {
     const auto person = society.FindPerson(target);
-    return person && person->alive && person->job == WorldSociety::Job::Merchant &&
-                   person->incarnation == incarnation
-               ? person
-               : nullptr;
+    return person && NpcInteraction::Allowed(society, target, incarnation, action) ? person : nullptr;
 }
 
 bool WorldInteraction::Reachable(const PrototypeWorld& world, const WorldSociety::Person& person) const
 {
     const int town = world.Society().TownAt(person.position);
-    return town >= 0 && world.Society().TownAt(world.Society().Player().position) == town &&
-           WorldSociety::Distance(world.Society().Player().position, person.position) <=
-               WorldSociety::TradeRange &&
+    const auto definition = NpcInteraction::Describe(action);
+    return (!definition.requiresTown ||
+            (town >= 0 && world.Society().TownAt(world.Society().Player().position) == town)) &&
+           WorldSociety::Distance(world.Society().Player().position, person.position) <= definition.range &&
            world.CanTravel(world.PlayerX(), world.PlayerY(), person.position.x, person.position.y, 2);
 }
 
-void WorldInteraction::StartTrade(PrototypeWorld& world)
+void WorldInteraction::StartAction(PrototypeWorld& world)
 {
     CancelMovement();
     const auto person = Target(world.Society());
     if (!person)
     {
-        Notice(L"거래 대상을 찾을 수 없습니다.");
+        Notice(L"현재 이 대상과 상호작용할 수 없습니다.");
         return;
     }
-    if (world.Society().TownAt(person->position) < 0)
+    if (NpcInteraction::Describe(action).requiresTown && world.Society().TownAt(person->position) < 0)
     {
         Notice(L"마을에 있는 상인과 거래할 수 있습니다.");
         return;
     }
     if (Reachable(world, *person))
     {
-        if (world.Society().TownAt(person->position) < 0 ||
-            world.Society().TownAt(person->position) !=
-                world.Society().TownAt(world.Society().Player().position))
-        {
-            Notice(L"같은 마을 안에서 거래할 수 있습니다.");
-            return;
-        }
-        trading = true;
+        trading = action == NpcInteraction::Action::Trade;
+        talking = action == NpcInteraction::Action::Talk;
         offer = 0;
         hovered = 0;
         notice.clear();
-        world.Society().HoldTrader(target);
+        if (trading)
+        {
+            world.Society().HoldTrader(target);
+        }
+        else
+        {
+            world.Society().HoldConversation(target);
+            SelectTopic(0, world.Society());
+        }
         return;
     }
     approaching = true;
     approachTime = 0;
     replan = 0;
-    Notice(L"상인에게 이동 중 · WASD/방향키 입력으로 취소");
+    Notice(L"상호작용 대상에게 이동 중 · WASD/방향키 입력으로 취소");
 }
 
 void WorldInteraction::CancelMovement()
 {
     if (approaching)
     {
-        Notice(L"이동과 대기 중인 거래를 취소했습니다.");
+        Notice(L"이동과 대기 중인 상호작용을 취소했습니다.");
     }
     approaching = false;
     contextOpen = false;
@@ -241,17 +280,19 @@ void WorldInteraction::CancelMovement()
     waypoint = 0;
 }
 
-void WorldInteraction::CloseTrade(WorldSociety& society)
+void WorldInteraction::ClosePanel(WorldSociety& society)
 {
-    trading = false;
+    trading = talking = false;
     society.HoldTrader(0);
+    society.HoldConversation(0);
     target = 0;
+    dialogueText.clear();
 }
 
 void WorldInteraction::Suspend(WorldSociety& society)
 {
     CancelMovement();
-    CloseTrade(society);
+    ClosePanel(society);
     contextOpen = false;
     hovered = 0;
 }
@@ -264,6 +305,11 @@ void WorldInteraction::Notice(std::wstring value)
 
 void WorldInteraction::SelectOffer(int direction)
 {
+    if (talking)
+    {
+        topic = (topic + (direction < 0 ? 2 : 1)) % 3;
+        return;
+    }
     if (trading)
     {
         offer = (offer + (direction == 0 ? 0 : 1)) % 2;
@@ -273,6 +319,22 @@ void WorldInteraction::SelectOffer(int direction)
 
 bool WorldInteraction::Key(unsigned char key, PrototypeWorld& world)
 {
+    if (talking)
+    {
+        if (key == 27)
+        {
+            ClosePanel(world.Society());
+        }
+        else if (key == 9)
+        {
+            SelectOffer(1);
+        }
+        else if (key == 13 || key == ' ')
+        {
+            SelectTopic(topic, world.Society());
+        }
+        return true;
+    }
     if (!trading)
     {
         if (key == 'x' || key == 'X')
@@ -285,7 +347,7 @@ bool WorldInteraction::Key(unsigned char key, PrototypeWorld& world)
     }
     if (key == 27)
     {
-        CloseTrade(world.Society());
+        ClosePanel(world.Society());
     }
     else if (key == 13 || key == ' ')
     {
@@ -303,7 +365,7 @@ void WorldInteraction::Exchange(PrototypeWorld& world)
     const auto person = Target(world.Society());
     if (!person || !Reachable(world, *person))
     {
-        CloseTrade(world.Society());
+        ClosePanel(world.Society());
         Notice(L"상인과의 거래가 종료되었습니다.");
         return;
     }
@@ -324,21 +386,18 @@ bool WorldInteraction::Steer(float dt, PrototypeWorld& world, float& horizontal,
     if (contextOpen)
     {
         const auto person = world.Society().FindPerson(menuTarget);
-        if (!person || !person->alive || person->job != WorldSociety::Job::Merchant ||
-            person->incarnation != menuIncarnation)
+        if (!person || !world.Society().CanTalk(person->id) || person->incarnation != menuIncarnation)
         {
             contextOpen = false;
         }
     }
-    if (trading)
+    if (Modal())
     {
         const auto person = Target(world.Society());
-        if (!person || !Reachable(world, *person) || world.Society().TownAt(person->position) < 0 ||
-            world.Society().TownAt(person->position) !=
-                world.Society().TownAt(world.Society().Player().position))
+        if (!person || !Reachable(world, *person))
         {
-            CloseTrade(world.Society());
-            Notice(L"상인과의 거래가 종료되었습니다.");
+            ClosePanel(world.Society());
+            Notice(L"대상과의 상호작용이 종료되었습니다.");
         }
         horizontal = vertical = 0;
         return true;
@@ -354,20 +413,23 @@ bool WorldInteraction::Steer(float dt, PrototypeWorld& world, float& horizontal,
     horizontal = vertical = 0;
     const auto person = Target(world.Society());
     approachTime += dt;
-    if (!person || world.Society().TownAt(person->position) < 0 || approachTime > 45)
+    if (!person ||
+        (NpcInteraction::Describe(action).requiresTown && world.Society().TownAt(person->position) < 0) ||
+        approachTime > 45)
     {
         CancelMovement();
-        Notice(L"상인에게 이동할 수 없어 거래를 취소했습니다.");
+        Notice(L"대상에게 이동할 수 없어 상호작용을 취소했습니다.");
         return true;
     }
     if (Reachable(world, *person))
     {
-        StartTrade(world);
+        StartAction(world);
         return true;
     }
     const auto clear = [&](WorldSociety::Position a, WorldSociety::Position b, double radius)
     {
-        if (radius == 2 && world.Society().TownAt(a) != world.Society().TownAt(person->position))
+        if (radius == 2 && NpcInteraction::Describe(action).requiresTown &&
+            world.Society().TownAt(a) != world.Society().TownAt(person->position))
         {
             return false;
         }
@@ -400,7 +462,7 @@ bool WorldInteraction::Steer(float dt, PrototypeWorld& world, float& horizontal,
     if (route.Status() == InteractionPath::State::Failed)
     {
         CancelMovement();
-        Notice(L"상인에게 접근할 경로를 찾지 못했습니다.");
+        Notice(L"대상에게 접근할 경로를 찾지 못했습니다.");
         return true;
     }
     const auto& points = route.Points();
@@ -440,4 +502,19 @@ bool WorldInteraction::Steer(float dt, PrototypeWorld& world, float& horizontal,
 bool WorldInteraction::Trading() const
 {
     return trading;
+}
+
+bool WorldInteraction::Modal() const
+{
+    return trading || talking;
+}
+
+void WorldInteraction::SelectTopic(int selected, const WorldSociety& society)
+{
+    if (!talking || !Target(society) || selected < 0 || selected >= 3)
+    {
+        return;
+    }
+    topic = selected;
+    dialogueText = NpcInteraction::Reply(society, target, topic);
 }

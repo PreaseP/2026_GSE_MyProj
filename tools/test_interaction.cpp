@@ -2,6 +2,7 @@
 #include "WorldSociety.h"
 #include "InteractionPath.h"
 #include "InteractionGeometry.h"
+#include "NpcInteraction.h"
 #include <cassert>
 #include <cmath>
 #include <iostream>
@@ -182,9 +183,9 @@ namespace
         assert(far && near && npc);
         far->alive = near->alive = npc->alive = true;
         auto& player = society.Player();
-        player.position = {32, 32};
-        far->position = {112, 32};
-        near->position = {62, 32};
+        player.position = {10000, 10000};
+        far->position = {10080, 10000};
+        near->position = {10030, 10000};
         npc->position = {40, 32};
         const auto clear = [](Position, Position)
         {
@@ -206,10 +207,10 @@ namespace
         assert(far->health == farHealth - 1 && near->health == nearHealth);
         assert(!society.Fire(100, 1, clear)); // Cooldown still applies to a manual target.
         player.cooldown = 0;
-        far->position = {192, 32};
+        far->position = {10160, 10000};
         assert(!society.Fire(100, 1, clear)); // Never fall back to the nearer enemy while locked.
         assert(near->health == nearHealth && player.cooldown == 0 && society.LockedTarget());
-        far->position = {132, 32};
+        far->position = {10100, 10000};
         assert(!society.Fire(100, 1, blocked));
         assert(near->health == nearHealth && society.LockedTarget());
         assert(society.Fire(100, 1, clear)); // The range boundary is inclusive.
@@ -228,12 +229,12 @@ namespace
         assert(!society.LockTarget(player.id) && society.LockedTarget()->id == npc->id);
         society.TogglePK();
         assert(!society.LockedTarget() && !society.CanAttack(npc->id));
-        npc->hostile = 20;
+        npc->selfDefense = 20;
         assert(society.LockTarget(npc->id));
         society.TogglePK();
         society.TogglePK();
         assert(society.LockedTarget()); // Retaliating NPCs remain valid with PK off.
-        npc->hostile = .01f;
+        npc->selfDefense = .01f;
         society.Update(.1f);
         assert(!society.LockedTarget()); // Hostility expiration releases the target.
         npc->job = WorldSociety::Job::Raider;
@@ -255,6 +256,141 @@ namespace
         society.Reset(456);
         assert(!society.LockedTarget());
     }
+
+    void CheckTownCombat()
+    {
+        WorldSociety society;
+        society.Reset(789);
+        WorldSociety::Person *attacker = nullptr, *bystander = nullptr;
+        for (const auto& entry : society.People())
+        {
+            auto& person = const_cast<WorldSociety::Person&>(entry);
+            if (person.job == WorldSociety::Job::Hunter && !attacker)
+            {
+                attacker = &person;
+            }
+            else if (person.job == WorldSociety::Job::Hunter && !bystander)
+            {
+                bystander = &person;
+            }
+            person.alive = person.job == WorldSociety::Job::Player;
+        }
+        assert(attacker && bystander);
+        auto& player = society.Player();
+        attacker->alive = bystander->alive = true;
+        player.position = {32, 32};
+        attacker->position = {60, 32};
+        bystander->position = {70, 32};
+        attacker->hostile = 20;
+        attacker->actionTime = 10;
+        bystander->activity = WorldSociety::Activity::Rest;
+        bystander->actionTime = 10;
+        const auto clear = [](Position, Position)
+        {
+            return true;
+        };
+        assert(!society.CanAttack(attacker->id)); // Intent to retaliate is not an actual hit on the player.
+        assert(!society.Fire(100, 1, clear));
+        society.TogglePK();
+        society.SelectNext();
+        assert(society.CanAttack(attacker->id));
+        assert(!society.Fire(100, 1, clear)); // PK and N-observation alone never start a town fight.
+        assert(society.LockTarget(attacker->id));
+        assert(society.Fire(100, 1, clear));
+        society.TogglePK();
+        player.cooldown = 0;
+        assert(!society.LockedTarget() && !society.Fire(100, 1, clear));
+        attacker->cooldown = 0;
+        const auto health = player.health;
+        society.Update(.1f); // Let the hostile NPC actually attack, opening only its retaliation window.
+        assert(player.health < health && attacker->selfDefense > 0);
+        assert(society.CanAttack(attacker->id) && !society.CanAttack(bystander->id));
+        const auto before = attacker->health;
+        player.cooldown = 0;
+        assert(society.Fire(100, 1, clear));
+        assert(attacker->health == before - 1);
+        assert(society.LockTarget(attacker->id));
+        assert(!society.LockTarget(bystander->id));
+        // After the window expires, hostile intent by itself still cannot bypass town protection.
+        attacker->selfDefense = .01f;
+        attacker->cooldown = 10;
+        society.Update(.1f);
+        assert(!society.LockedTarget() && !society.CanAttack(attacker->id));
+        player.cooldown = 0;
+        assert(!society.Fire(100, 1, clear));
+    }
+
+    void CheckDialogue()
+    {
+        WorldSociety society;
+        society.Reset(123);
+        WorldSociety::Person *merchant = nullptr, *resident = nullptr, *machine = nullptr;
+        for (const auto& entry : society.People())
+        {
+            auto& person = const_cast<WorldSociety::Person&>(entry);
+            if (person.job == WorldSociety::Job::Merchant && !merchant)
+            {
+                merchant = &person;
+            }
+            if (person.job == WorldSociety::Job::Hunter && !resident)
+            {
+                resident = &person;
+            }
+            if (person.job == WorldSociety::Job::Machine && !machine)
+            {
+                machine = &person;
+            }
+        }
+        assert(merchant && resident && machine);
+        const auto actions = NpcInteraction::Actions(society, merchant->id);
+        assert(actions.size() == 2 && actions[0].action == NpcInteraction::Action::Talk &&
+               actions[1].action == NpcInteraction::Action::Trade);
+        assert(NpcInteraction::Actions(society, resident->id).size() == 1);
+        assert(NpcInteraction::Actions(society, machine->id).empty());
+        assert(NpcInteraction::Actions(society, society.Player().id).empty());
+        assert(NpcInteraction::Actions(society, 0).empty());
+        assert(!NpcInteraction::Allowed(society, merchant->id, merchant->incarnation + 1,
+                                        NpcInteraction::Action::Talk));
+        assert(!NpcInteraction::Allowed(society, resident->id, resident->incarnation,
+                                        NpcInteraction::Action::Trade));
+        assert(!NpcInteraction::Describe(NpcInteraction::Action::Talk).requiresTown);
+        assert(NpcInteraction::Describe(NpcInteraction::Action::Trade).requiresTown);
+        auto& player = society.Player();
+        player.position = resident->position;
+        const auto position = resident->position;
+        const auto money = player.gold;
+        society.HoldConversation(resident->id);
+        const auto time = society.Time();
+        for (int i = 0; i < 30; ++i)
+        {
+            society.Update(.1f);
+        }
+        assert(society.Time() > time + 2 && WorldSociety::Distance(position, resident->position) == 0);
+        assert(NpcInteraction::Reply(society, resident->id, 0).find(resident->name) != std::wstring::npos);
+        resident->news.clear();
+        const auto unknown = NpcInteraction::Reply(society, resident->id, 1);
+        const int town = society.TownAt(resident->position);
+        assert(town >= 0);
+        resident->news.push_back({town, 30, 100, 2, 777, 1, 0, society.Time()});
+        const auto known = NpcInteraction::Reply(society, resident->id, 1);
+        assert(known != unknown && known.find(L"777") != std::wstring::npos);
+        assert(player.gold == money); // Asking or repeating a topic never grants resources or a quest.
+        society.TogglePK();
+        assert(society.CanTalk(resident->id)); // PK permission alone does not make an NPC hostile.
+        resident->hostile = 20;
+        assert(!society.CanTalk(resident->id));
+        resident->hostile = 0;
+        resident->selfDefense = 20;
+        assert(!society.CanTalk(resident->id));
+        resident->selfDefense = 0;
+        resident->job = WorldSociety::Job::Raider;
+        assert(society.CanTalk(resident->id));
+        resident->position = {10000, 10000};
+        assert(!society.CanTalk(resident->id));
+        society.HoldConversation(0);
+        assert(!InteractionGeometry::ContextRow(10, 10, 280, 0).Contains(20, 110));
+        assert(InteractionGeometry::ContextRow(10, 10, 280, 1).Contains(20, 110));
+    }
 } // namespace
 
 int main()
@@ -263,5 +399,7 @@ int main()
     CheckPath();
     CheckTrade();
     CheckLockOn();
-    std::cout << "Projection, path, trade, merchant hold and combat lock-on checks passed\n";
+    CheckTownCombat();
+    CheckDialogue();
+    std::cout << "Projection, path, trade, dialogue, town protection and lock-on checks passed\n";
 }

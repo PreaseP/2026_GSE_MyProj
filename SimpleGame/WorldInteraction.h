@@ -1,5 +1,6 @@
 #pragma once
 #include "InteractionPath.h"
+#include "NpcInteraction.h"
 #include <string>
 
 class PrototypeWorld;
@@ -21,6 +22,7 @@ public:
     void RefreshHover(const PrototypeWorld& world, int width, int height);
     void Draw(Renderer& renderer, KoreanText& text, const PrototypeWorld& world) const;
     bool Trading() const;
+    bool Modal() const;
 
 private:
     struct Panel
@@ -28,13 +30,14 @@ private:
         int x, y, width, height;
     };
 
-    static Panel ContextPanel(int x, int y, int width, int height);
+    Panel ContextPanel(int x, int y, int width, int height) const;
     static bool Contains(const Panel& panel, int x, int y);
     std::uint64_t Pick(const PrototypeWorld& world, int width, int height) const;
     const WorldSociety::Person* Target(const WorldSociety& society) const;
     bool Reachable(const PrototypeWorld& world, const WorldSociety::Person& person) const;
-    void StartTrade(PrototypeWorld& world);
-    void CloseTrade(WorldSociety& society);
+    void StartAction(PrototypeWorld& world);
+    void ClosePanel(WorldSociety& society);
+    void SelectTopic(int topic, const WorldSociety& society);
     void Exchange(PrototypeWorld& world);
     void Notice(std::wstring text);
     InteractionPath route;
@@ -42,7 +45,11 @@ private:
     std::uint64_t hovered = 0, menuTarget = 0, target = 0, incarnation = 0;
     std::uint64_t menuIncarnation = 0;
     int pointerX = 0, pointerY = 0, menuX = 0, menuY = 0, offer = 0;
-    bool inside = false, contextOpen = false, approaching = false, trading = false;
+    int topic = 0;
+    NpcInteraction::Action action = NpcInteraction::Action::Talk;
+    std::vector<NpcInteraction::Definition> menuActions;
+    std::wstring dialogueText;
+    bool inside = false, contextOpen = false, approaching = false, trading = false, talking = false;
     float replan = 0, approachTime = 0, noticeTime = 0;
     std::wstring notice;
 };

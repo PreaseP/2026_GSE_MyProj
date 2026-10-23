@@ -232,6 +232,8 @@ int main()
     assert(society.Selected() && society.Selected()->job == Society::Job::Hunter);
     assert(!society.Fire(60, 999, clear));
     society.TogglePK();
+    assert(!society.Fire(60, 999, clear)); // In town, PK alone no longer permits automatic initiation.
+    assert(society.LockTarget(society.Selected()->id));
     assert(!society.Fire(60, 999,
                          [](Society::Position, Society::Position)
                          {

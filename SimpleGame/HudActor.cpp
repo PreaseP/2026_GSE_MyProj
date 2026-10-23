@@ -152,7 +152,8 @@ void HudActor::OnDraw(RenderContext& context) const
     Text(20, renderer.Height() - 66,
          L"WASD 이동 · Space 달리기 · 휠 확대 · E 판매 · T 치료(10 Cr) · Y 드론 강화", white);
     Text(20, renderer.Height() - 42,
-         L"상인 우클릭 거래 · WASD 이동 취소 · N 인물 선택 · K PK · Esc/Tab 메뉴 · R 초기화 · H 안내", white);
+         L"NPC 우클릭 대화/거래 · WASD 접근 취소 · N 인물 관찰 · K PK · Esc/Tab 메뉴 · R 초기화 · H 안내",
+         white);
     Text(20, renderer.Height() - 18,
          L"적 좌클릭 락온 · X 해제 · Q 사거리 · C 청크 · P 후처리 · B 블룸 · V 비넷 · F 흐림 · [ / ] 노출",
          cyan);

@@ -268,6 +268,7 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
         j["destination"] = Position(p.destination);
         j["shotEnd"] = Position(p.shotEnd);
         j["news"] = News(p.news);
+        j["selfDefense"] = p.selfDefense;
         people.push_back(std::move(j));
     }
     for (const auto& t : s.towns)
@@ -410,6 +411,12 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
         p.destination = ReadPosition(row.at("destination"));
         p.shotEnd = ReadPosition(row.at("shotEnd"));
         p.news = ReadNews(row.at("news"));
+        // Optional addition to version 1: older saves have no self-defense window.
+        if (row.contains("selfDefense"))
+        {
+            Scalar(row.at("selfDefense"), p.selfDefense);
+        }
+        Require(p.selfDefense >= 0 && p.selfDefense <= 20);
         Require(p.id > 0 && ids.insert(p.id).second && !p.name.empty() && p.name.size() <= 80 &&
                 p.home >= 0 && p.home < 7 && p.market >= 0 && p.market < 7 && p.gold >= 0 && p.cargo >= 0 &&
                 p.insight >= 0 && p.kills >= 0 && p.weapon >= 0 && p.weapon <= 8 && p.maxHealth > 0 &&

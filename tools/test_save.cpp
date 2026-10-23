@@ -73,6 +73,7 @@ int main()
         if (person.job == WorldSociety::Job::Machine)
         {
             assert(captured.society.LockTarget(person.id));
+            const_cast<WorldSociety::Person&>(person).selfDefense = 7.5f;
             break;
         }
     }
@@ -101,6 +102,8 @@ int main()
     assert(loaded.society.Player().gold == gold);
     assert(loaded.society.PK() == expected.society.PK());
     assert(!loaded.society.LockedTarget()); // Combat selection is transient, even on a copied snapshot.
+    const auto savedTarget = expected.society.LockedTarget();
+    assert(savedTarget && loaded.society.FindPerson(savedTarget->id)->selfDefense == 7.5f);
     assert(loaded.society.People().size() == 281 && loaded.society.Houses().size() == 280);
     assert(loaded.town == expected.town && loaded.savedAt == expected.savedAt);
     assert(loaded.attackCooldown == expected.attackCooldown);
@@ -129,7 +132,22 @@ int main()
     assert(RemoveDirectoryW(blocked.c_str()));
 
     const Json valid = Json::parse(Read(third));
+    Json legacy = valid;
+    for (auto& person : legacy["society"]["people"])
+    {
+        person.erase("selfDefense");
+    }
+    Write(third, legacy.dump());
+    SaveGame::Snapshot oldVersionOne;
+    assert(saves.Load(2, oldVersionOne, error));
+    for (const auto& person : oldVersionOne.society.People())
+    {
+        assert(person.selfDefense == 0);
+    }
     Json broken = valid;
+    broken["society"]["people"][1]["selfDefense"] = 21;
+    Reject(saves, third, broken);
+    broken = valid;
     broken["version"] = 999;
     Reject(saves, third, broken);
     broken = valid;

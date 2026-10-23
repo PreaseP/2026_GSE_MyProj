@@ -66,6 +66,7 @@ public:
         float health = 100, maxHealth = 100;
         float greed = .5f, violence = .1f, wisdom = .2f;
         float cooldown = 0, actionTime = 0, deadTime = 0, shotTime = 0, hostile = 0;
+        float selfDefense = 0; // Time remaining to retaliate against this NPC after it hits the player.
         bool alive = true;
         int house = -1, migrationTarget = -1, reservedHouse = -1, postalRoute = 0, postalLeg = 0;
         float migrationCooldown = 30, homeTimer = 0;
@@ -102,6 +103,7 @@ public:
     Position RenderPosition(const Person& person) const;
     bool Fire(double range, float damage, const std::function<bool(Position, Position)>& clearShot);
     bool CanAttack(std::uint64_t id) const;
+    bool CanTalk(std::uint64_t id) const;
     bool LockTarget(std::uint64_t id);
     void ClearLock();
     const Person* LockedTarget() const;
@@ -118,6 +120,7 @@ public:
     TradeQuote InspectTrade(std::uint64_t merchant, bool buyParts) const;
     bool Trade(std::uint64_t merchant, bool buyParts);
     void HoldTrader(std::uint64_t merchant);
+    void HoldConversation(std::uint64_t person);
     static constexpr double TradeRange = 72;
     void TogglePK();
     void SelectNext();
@@ -179,6 +182,7 @@ private:
     int trades = 0, respawns = 0;
     int deliveredLetters = 0, migrations = 0;
     bool pk = false;
-    std::uint64_t tradingTarget = 0; // Temporary UI hold, deliberately excluded from save files.
+    std::uint64_t tradingTarget = 0;      // Temporary UI hold, deliberately excluded from save files.
+    std::uint64_t conversationTarget = 0; // Temporary dialogue hold, deliberately excluded from saves.
     std::uint64_t lockedTarget = 0, lockedIncarnation = 0; // Transient combat selection, never saved.
 };

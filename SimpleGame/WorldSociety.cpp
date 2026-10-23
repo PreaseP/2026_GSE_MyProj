@@ -65,6 +65,7 @@ void WorldSociety::Reset(unsigned seed)
     nextLetter = 1;
     pk = false;
     tradingTarget = 0;
+    conversationTarget = 0;
     Person player;
     player.id = nextId++;
     player.name = L"현장 요원";
@@ -698,6 +699,10 @@ void WorldSociety::Hit(Person& attacker, Person& target, float damage)
     attacker.shotEnd = target.position;
     attacker.shotTime = .18f;
     target.health -= damage;
+    if (target.job == Job::Player && attacker.job != Job::Player && damage > 0)
+    {
+        attacker.selfDefense = 20;
+    }
     if (attacker.job == Job::Player && target.job != Job::Machine)
     {
         target.hostile = 20;
@@ -711,6 +716,14 @@ void WorldSociety::Hit(Person& attacker, Person& target, float damage)
 
 void WorldSociety::Revive(Person& person)
 {
+    if (person.id == conversationTarget || person.job == Job::Player)
+    {
+        conversationTarget = 0;
+    }
+    if (person.id == tradingTarget || person.job == Job::Player)
+    {
+        tradingTarget = 0;
+    }
     if (person.id == lockedTarget || person.job == Job::Player)
     {
         ClearLock();
@@ -730,6 +743,14 @@ void WorldSociety::Revive(Person& person)
     person.market = person.home;
     person.postalLeg = 0;
     person.cooldown = person.hostile = person.deadTime = person.shotTime = person.actionTime = 0;
+    person.selfDefense = 0;
+    if (person.job == Job::Player)
+    {
+        for (auto& other : people)
+        {
+            other.selfDefense = 0;
+        }
+    }
     person.activity = Activity::Travel;
     ++respawns;
     person.cooldown = 1;
@@ -765,6 +786,7 @@ void WorldSociety::Step(float dt)
         person.cooldown = (std::max)(0.0f, person.cooldown - dt);
         person.shotTime = (std::max)(0.0f, person.shotTime - dt);
         person.hostile = (std::max)(0.0f, person.hostile - dt);
+        person.selfDefense = (std::max)(0.0f, person.selfDefense - dt);
         if (!person.alive)
         {
             Revive(person);
@@ -780,6 +802,11 @@ void WorldSociety::Step(float dt)
         }
         if (person.id == tradingTarget && person.job == Job::Merchant && Player().alive &&
             TownAt(person.position) >= 0 && TownAt(person.position) == TownAt(Player().position) &&
+            Distance(person.position, Player().position) <= TradeRange)
+        {
+            continue;
+        }
+        if (person.id == conversationTarget && CanTalk(person.id) &&
             Distance(person.position, Player().position) <= TradeRange)
         {
             continue;
@@ -989,7 +1016,14 @@ bool WorldSociety::CanAttack(std::uint64_t id) const
 {
     const auto person = FindPerson(id);
     return Player().alive && person && person->alive && person->health > 0 && person->job != Job::Player &&
-           (pk || IsHostile(*person));
+           (pk || person->selfDefense > 0 || (TownAt(person->position) < 0 && IsHostile(*person)));
+}
+
+bool WorldSociety::CanTalk(std::uint64_t id) const
+{
+    const auto person = FindPerson(id);
+    return Player().alive && person && person->alive && person->health > 0 && person->job != Job::Player &&
+           person->job != Job::Machine && person->selfDefense <= 0 && !IsHostile(*person);
 }
 
 bool WorldSociety::LockTarget(std::uint64_t id)
@@ -1043,8 +1077,12 @@ bool WorldSociety::Fire(double range, float damage, const std::function<bool(Pos
         {
             continue;
         }
+        if (TownAt(person.position) >= 0 && person.selfDefense <= 0)
+        {
+            continue; // Initiating combat inside town requires PK plus an explicit lock-on.
+        }
         const bool hostile = IsHostile(person);
-        if (!hostile && !(pk && person.id == selected))
+        if (!hostile && person.selfDefense <= 0 && !(pk && person.id == selected))
         {
             continue;
         }
@@ -1070,8 +1108,8 @@ void WorldSociety::TogglePK()
     {
         ClearLock();
     }
-    Log(pk ? L"PK 켜짐: N으로 선택한 인물도 드론이 공격합니다. 마을에서도 보복합니다."
-           : L"PK 꺼짐: 고장 드론·야외 약탈자·보복 중인 인물만 공격합니다.");
+    Log(pk ? L"PK 켜짐: 마을 안 선제공격은 좌클릭 락온 필요 · 공격받으면 자동 반격"
+           : L"PK 꺼짐: 마을 안 선제공격 금지 · 공격한 상대는 자동 반격·락온 가능");
 }
 
 void WorldSociety::SelectNext()
@@ -1191,6 +1229,11 @@ bool WorldSociety::Trade(std::uint64_t merchant, bool buyParts)
 void WorldSociety::HoldTrader(std::uint64_t merchant)
 {
     tradingTarget = merchant;
+}
+
+void WorldSociety::HoldConversation(std::uint64_t person)
+{
+    conversationTarget = person;
 }
 
 void WorldSociety::Interact(char action)

@@ -52,6 +52,29 @@ namespace
         return text.empty() ? L"" : text + L"…";
     }
 
+    std::vector<std::wstring> Wrap(KoreanText& font, const std::wstring& value, int width)
+    {
+        std::vector<std::wstring> lines;
+        std::wstring line;
+        for (wchar_t letter : value)
+        {
+            if (letter == L'\n' || (!line.empty() && font.MeasureWidth(line + letter) > width))
+            {
+                lines.push_back(line);
+                line.clear();
+            }
+            if (letter != L'\n')
+            {
+                line += letter;
+            }
+        }
+        if (!line.empty())
+        {
+            lines.push_back(line);
+        }
+        return lines;
+    }
+
     void Icon(double x, double y, bool credits, double size = 26)
     {
         const Color color = credits ? Yellow : Cyan;
@@ -152,7 +175,7 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
     glLoadIdentity();
     if (const auto locked = world.Society().LockedTarget())
     {
-        if (!trading)
+        if (!Modal())
         {
             Outline(world, *locked, width, height, TargetColor);
             const auto p = world.Society().RenderPosition(*locked);
@@ -197,15 +220,15 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                                                       world.Scale(), width, height);
         const std::wstring label = person->name +
                                    (world.Society().CanAttack(person->id) ? L" · 좌클릭 락온" : L"") +
-                                   (person->job == WorldSociety::Job::Merchant ? L" · 우클릭 거래" : L"");
+                                   (world.Society().CanTalk(person->id) ? L" · 우클릭 상호작용" : L"");
         const int labelWidth = font.MeasureWidth(label);
         const int x =
             (std::max)(8, (std::min)(static_cast<int>(top.x) - labelWidth / 2, width - labelWidth - 8));
         font.Draw(x, (std::max)(20, static_cast<int>(top.y)), height, label, Yellow);
     }
-    if ((noticeTime > 0 || approaching) && !trading)
+    if ((noticeTime > 0 || approaching) && !Modal())
     {
-        const auto value = Fit(font, approaching ? L"상인에게 이동 중 · WASD/방향키 입력으로 취소" : notice,
+        const auto value = Fit(font, approaching ? L"대상에게 이동 중 · WASD/방향키 입력으로 취소" : notice,
                                (std::max)(1, (std::min)(520, width - 48)));
         const int x = (std::max)(24, width - font.MeasureWidth(value) - 24);
         Rect(x - 8, height - 123, font.MeasureWidth(value) + 16, 28, Color(.01f, .03f, .05f), .9f);
@@ -219,10 +242,67 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
         {
             Rect(panel.x, panel.y, panel.width, panel.height, Color(.018f, .04f, .06f), .98f);
             Border(panel.x, panel.y, panel.width, panel.height, Muted);
-            const auto name = Fit(font, person->name + L" · 상인", panel.width - 24);
+            const auto name =
+                Fit(font, person->name + L" · " + WorldSociety::JobName(person->job), panel.width - 24);
             font.Draw(panel.x + 12, panel.y + 27, height, name, TextColor);
-            Rect(panel.x + 8, panel.y + 42, panel.width - 16, panel.height - 50, Color(.05f, .13f, .16f));
-            font.Draw(panel.x + 20, panel.y + 72, height, L"거래", Cyan);
+            for (size_t row = 0; row < menuActions.size(); ++row)
+            {
+                const auto bounds =
+                    InteractionGeometry::ContextRow(panel.x, panel.y, panel.width, static_cast<int>(row));
+                Rect(bounds.x, bounds.y, bounds.width, bounds.height, Color(.05f, .13f, .16f));
+                font.Draw(static_cast<int>(bounds.x) + 12, static_cast<int>(bounds.y) + 27, height,
+                          menuActions[row].label, Cyan);
+            }
+        }
+    }
+    if (talking)
+    {
+        if (const auto person = Target(world.Society()))
+        {
+            const InteractionGeometry::Canvas layout(width, height);
+            const auto bounds = InteractionGeometry::DialoguePanel;
+            const auto close = InteractionGeometry::DialogueClose;
+            const auto ScreenRect = [&](InteractionGeometry::Rect r, Color color, float alpha = 1)
+            {
+                Rect(layout.left + r.x * layout.scale, layout.top + r.y * layout.scale,
+                     r.width * layout.scale, r.height * layout.scale, color, alpha);
+            };
+            const auto Label =
+                [&](double x, double y, const std::wstring& text, Color color, double available)
+            {
+                font.Draw(static_cast<int>(layout.left + x * layout.scale),
+                          static_cast<int>(layout.top + y * layout.scale), height,
+                          Fit(font, text, static_cast<int>(available * layout.scale)), color);
+            };
+            ScreenRect(bounds, Color(.018f, .04f, .06f), .98f);
+            Border(layout.left + bounds.x * layout.scale, layout.top + bounds.y * layout.scale,
+                   bounds.width * layout.scale, bounds.height * layout.scale, Cyan);
+            Label(170, 269, person->name + L" · " + WorldSociety::JobName(person->job), Cyan, 830);
+            ScreenRect(close, Color(.12f, .065f, .075f));
+            Label(1054, 275, L"닫기", TextColor, 62);
+            const int lineHeight = 24;
+            const int bodyTop = static_cast<int>(layout.top + 322 * layout.scale);
+            const int bodyBottom = static_cast<int>(layout.top + 575 * layout.scale);
+            const auto lines = Wrap(font, dialogueText, static_cast<int>(928 * layout.scale));
+            const int capacity = (std::max)(1, (bodyBottom - bodyTop) / lineHeight);
+            for (int line = 0; line < static_cast<int>(lines.size()) && line < capacity; ++line)
+            {
+                auto value = lines[line];
+                if (line + 1 == capacity && line + 1 < static_cast<int>(lines.size()))
+                {
+                    value = Fit(font, value + L"…", static_cast<int>(928 * layout.scale));
+                }
+                font.Draw(static_cast<int>(layout.left + 170 * layout.scale), bodyTop + line * lineHeight,
+                          height, value, TextColor);
+            }
+            for (int row = 0; row < 3; ++row)
+            {
+                const auto button = InteractionGeometry::Topic(row);
+                ScreenRect(button, topic == row ? Color(.08f, .18f, .21f) : Color(.025f, .055f, .07f));
+                Label(button.x + 12, button.y + 22, NpcInteraction::Topic(row),
+                      topic == row ? Yellow : TextColor, button.width - 24);
+            }
+            Label(170, 703, L"↑ ↓ / Tab: 주제 선택    Enter: 대화    Esc: 닫기", Muted, 920);
         }
     }
     if (trading)

@@ -331,9 +331,9 @@ namespace
             {
                 world->Interaction().CancelMovement();
             }
-            const bool wasTrading = world->Interaction().Trading();
+            const bool wasModal = world->Interaction().Modal();
             world->Update(dt, horizontal, vertical, keys[' '], renderer->Width(), renderer->Height());
-            if (world->Interaction().Trading() != wasTrading)
+            if (world->Interaction().Modal() != wasModal)
             {
                 ClearInput();
             }
@@ -389,10 +389,10 @@ namespace
             return;
         }
 
-        const bool wasTrading = world->Interaction().Trading();
+        const bool wasModal = world->Interaction().Modal();
         if (world->Interaction().Key(key, *world))
         {
-            if (wasTrading)
+            if (wasModal)
             {
                 ClearInput();
             }
@@ -500,7 +500,7 @@ namespace
 
         if (index >= 0)
         {
-            if (world->Interaction().Trading())
+            if (world->Interaction().Modal())
             {
                 if (key == GLUT_KEY_UP || key == GLUT_KEY_DOWN)
                 {
@@ -525,7 +525,7 @@ namespace
 
     void MouseWheel(int, int direction, int, int)
     {
-        if (world && !paused && !world->Interaction().Trading())
+        if (world && !paused && !world->Interaction().Modal())
         {
             world->Zoom(direction * .1f);
         }
@@ -555,10 +555,10 @@ namespace
         else if (world && !paused && renderer && state == GLUT_DOWN &&
                  (button == GLUT_LEFT_BUTTON || button == GLUT_RIGHT_BUTTON))
         {
-            const bool wasTrading = world->Interaction().Trading();
+            const bool wasModal = world->Interaction().Modal();
             world->Interaction().Click(button == GLUT_RIGHT_BUTTON, x, y, *world, renderer->Width(),
                                        renderer->Height());
-            if (world->Interaction().Trading() != wasTrading)
+            if (world->Interaction().Modal() != wasModal)
             {
                 ClearInput();
             }
