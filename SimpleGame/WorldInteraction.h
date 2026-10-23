@@ -23,6 +23,7 @@ public:
     void Draw(Renderer& renderer, KoreanText& text, const PrototypeWorld& world) const;
     bool Trading() const;
     bool Modal() const;
+    bool PointerRay(const PrototypeWorld& world, int width, int height, double& x, double& y) const;
 
 private:
     struct Panel
@@ -30,15 +31,22 @@ private:
         int x, y, width, height;
     };
 
+    struct Hit
+    {
+        std::uint64_t person = 0;
+        bool drone = false;
+    };
+
     Panel ContextPanel(int x, int y, int width, int height) const;
     static bool Contains(const Panel& panel, int x, int y);
-    std::uint64_t Pick(const PrototypeWorld& world, int width, int height) const;
+    Hit Pick(const PrototypeWorld& world, int width, int height) const;
     const WorldSociety::Person* Target(const WorldSociety& society) const;
-    bool Reachable(const PrototypeWorld& world, const WorldSociety::Person& person) const;
+    bool Reachable(const PrototypeWorld& world) const;
     void StartAction(PrototypeWorld& world);
     void ClosePanel(WorldSociety& society);
     void SelectTopic(int topic, const WorldSociety& society);
     void Exchange(PrototypeWorld& world);
+    void QuestAction(PrototypeWorld& world);
     void Notice(std::wstring text);
     InteractionPath route;
     size_t waypoint = 0;
@@ -46,6 +54,8 @@ private:
     std::uint64_t menuIncarnation = 0;
     int pointerX = 0, pointerY = 0, menuX = 0, menuY = 0, offer = 0;
     int topic = 0;
+    int topicCount = 3;
+    bool hoveredDrone = false, menuDrone = false, targetDrone = false, questPresented = false;
     NpcInteraction::Action action = NpcInteraction::Action::Talk;
     std::vector<NpcInteraction::Definition> menuActions;
     std::wstring dialogueText;

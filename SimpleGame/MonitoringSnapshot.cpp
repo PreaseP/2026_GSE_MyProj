@@ -116,10 +116,13 @@ std::string MonitoringSnapshot::Serialize(const WorldSociety& society, bool paus
         // String identifiers preserve all 64 bits in JavaScript.
         out << "{\"id\":" << Quote(std::to_string(person.id))
             << ",\"name\":" << Quote(RuntimeFiles::Utf8(person.name)) << ",\"job\":" << Quote(Job(person.job))
-            << ",\"activity\":" << Quote(Activity(person.activity)) << ",\"alive\":" << person.alive
-            << ",\"home_town\":" << person.home << ",\"current_town\":" << society.TownAt(person.position)
-            << ",\"market_town\":" << person.market << ",\"position\":{\"x\":" << Finite(person.position.x)
-            << ",\"y\":" << Finite(person.position.y)
+            << ",\"activity\":" << Quote(Activity(person.activity)) << ",\"ai_node\":"
+            << Quote(person.job == WorldSociety::Job::Machine || person.job == WorldSociety::Job::Player
+                         ? "none"
+                         : NpcBehavior::Name(person.behavior.active))
+            << ",\"alive\":" << person.alive << ",\"home_town\":" << person.home
+            << ",\"current_town\":" << society.TownAt(person.position) << ",\"market_town\":" << person.market
+            << ",\"position\":{\"x\":" << Finite(person.position.x) << ",\"y\":" << Finite(person.position.y)
             << "},\"destination\":{\"x\":" << Finite(person.destination.x)
             << ",\"y\":" << Finite(person.destination.y) << "},\"health\":" << Finite(person.health)
             << ",\"max_health\":" << Finite(person.maxHealth) << ",\"gold\":" << person.gold

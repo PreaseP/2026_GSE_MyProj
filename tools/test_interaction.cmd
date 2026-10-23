@@ -5,7 +5,7 @@ call "%InteractionVS%\VC\Auxiliary\Build\vcvars64.bat" >nul
 if errorlevel 1 exit /b 1
 pushd "%~dp0.."
 if not exist x64\InteractionTests mkdir x64\InteractionTests
-cl /nologo /EHsc /std:c++14 /utf-8 /W4 /I SimpleGame tools\test_interaction.cpp SimpleGame\WorldSociety.cpp SimpleGame\InteractionPath.cpp SimpleGame\NpcInteraction.cpp /Fo:x64\InteractionTests\ /Fe:x64\InteractionTests\test_interaction.exe
+cl /nologo /EHsc /std:c++14 /utf-8 /W4 /I SimpleGame tools\test_interaction.cpp SimpleGame\WorldSociety.cpp SimpleGame\NpcBehavior.cpp SimpleGame\InteractionPath.cpp SimpleGame\NpcInteraction.cpp /Fo:x64\InteractionTests\ /Fe:x64\InteractionTests\test_interaction.exe
 if errorlevel 1 (
     popd
     exit /b 1

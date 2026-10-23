@@ -5,6 +5,7 @@
 #include "HudActor.h"
 #include "CpuScopeTimer.h"
 #include "SocietyView.h"
+#include "ActorDrawing.h"
 #include <algorithm>
 #include <cmath>
 #include <chrono>
@@ -334,6 +335,7 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
         player->SetWorldPosition({position.x, position.y, 0});
     }
     events.clear();
+    quests.Update(society);
     if (society.Player().incarnation != previousIncarnation)
     {
         interaction.Suspend(society);
@@ -359,6 +361,7 @@ void PrototypeWorld::Reset()
     visualTime = 0;
     worldSeed = static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
     society.Reset(static_cast<unsigned>(worldSeed ^ (worldSeed >> 32)));
+    quests.Reset(society);
     terrainRoot = scene.Spawn<Actor>(0, "TerrainRoot").Id();
     scene.Spawn<DecorationActor>(terrainRoot, DecorationType::Rain);
     combatRoot = scene.Spawn<Actor>(0, "CombatRoot").Id();
@@ -388,6 +391,11 @@ void PrototypeWorld::ToggleRange()
 void PrototypeWorld::Draw(Renderer& renderer) const
 {
     renderer.SetAssetWorld(worldSeed);
+    double pointerX = 0, pointerY = 0;
+    if (interaction.PointerRay(*this, renderer.Width(), renderer.Height(), pointerX, pointerY))
+    {
+        renderer.SetPointerReveal({pointerX, pointerY, 0});
+    }
     if (const auto player = Player())
     {
         renderer.SetVisibilityFocus(player->WorldPosition());
@@ -395,6 +403,14 @@ void PrototypeWorld::Draw(Renderer& renderer) const
     RenderContext context{renderer, *this};
     scene.Draw(context, RenderLayer::World);
     DrawSociety(renderer, *this);
+    if (quests.HasSite())
+    {
+        const auto p = quests.DronePosition(society);
+        const Color accent = quests.DroneInteractable() ? Color(1, .65f, .15f) : Color(.15f, .9f, .65f);
+        renderer.Box(p.x - 10, p.y - 7, 8, 20, 14, 7, Color(.24f, .31f, .39f));
+        renderer.Box(p.x - 4, p.y + 7, 11, 8, 2, 3, accent.Glow(1.5f));
+        ActorDrawing::Ring(renderer, {p.x, p.y, 0}, 17, accent);
+    }
 }
 
 void PrototypeWorld::SocietyAction(char action)

@@ -79,6 +79,8 @@
     <ClCompile Include="WorldInteractionView.cpp"><Filter>소스 파일</Filter></ClCompile>
     <ClCompile Include="InteractionPath.cpp"><Filter>소스 파일</Filter></ClCompile>
     <ClCompile Include="NpcInteraction.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="QuestJournal.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="NpcBehavior.cpp"><Filter>소스 파일</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="Shaders\SolidRect.fs">
@@ -219,6 +221,9 @@
     <ClInclude Include="InteractionPath.h"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="InteractionGeometry.h"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="NpcInteraction.h"><Filter>헤더 파일</Filter></ClInclude>
+    <ClInclude Include="QuestJournal.h"><Filter>헤더 파일</Filter></ClInclude>
+    <ClInclude Include="BehaviorTree.h"><Filter>헤더 파일</Filter></ClInclude>
+    <ClInclude Include="NpcBehavior.h"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="GltfAsset.h" />
     <ClCompile Include="GltfAsset.cpp" />
     <ClInclude Include="ModelLibrary.h" />

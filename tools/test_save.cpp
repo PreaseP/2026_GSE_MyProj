@@ -7,6 +7,7 @@
 #include <iostream>
 #include <string>
 #include <iterator>
+#include <limits>
 #pragma warning(push, 0)
 #include "Dependencies/nlohmann/json.hpp"
 #pragma warning(pop)
@@ -47,6 +48,123 @@ namespace
         assert(!saves.Load(2, unused, error));
         assert(!error.empty());
     }
+
+    SaveGame::Snapshot RoundTrip(SaveGame& saves, const SaveGame::Snapshot& snapshot)
+    {
+        assert(saves.Request(0, snapshot));
+        assert(Complete(saves).success);
+        SaveGame::Snapshot loaded;
+        std::wstring error;
+        assert(saves.Load(0, loaded, error));
+        assert(loaded.quests.Data().phase == snapshot.quests.Data().phase);
+        assert(loaded.quests.Data().escrow == snapshot.quests.Data().escrow);
+        assert(loaded.quests.Data().rewardGranted == snapshot.quests.Data().rewardGranted);
+        assert(loaded.quests.Data().client == snapshot.quests.Data().client);
+        assert(loaded.quests.Data().house == snapshot.quests.Data().house);
+        for (size_t i = 0; i < snapshot.society.People().size(); ++i)
+        {
+            const auto& before = snapshot.society.People()[i].behavior;
+            const auto& after = loaded.society.People()[i].behavior;
+            assert(before.waiting == after.waiting && before.remaining == after.remaining &&
+                   before.cycle == after.cycle && before.settleTime == after.settleTime);
+            assert((before.active == NpcBehavior::Decision::Separate) ==
+                   (after.active == NpcBehavior::Decision::Separate));
+        }
+        return loaded;
+    }
+
+    void CheckQuest(SaveGame& saves)
+    {
+        using Phase = QuestJournal::Phase;
+        SaveGame::Snapshot game;
+        game.society.Reset(321);
+        game.quests.Reset(game.society);
+        game.seed = 321;
+        game.town = L"새벽 정비촌";
+        game.savedAt = L"2026/10/23 14:20";
+        game.timestamp = 1792732800000ll;
+        assert(game.quests.Data().phase == Phase::Available);
+        assert(game.quests.ClientMarker(game.quests.Data().client));
+        assert(!game.quests.ClientMarker(0) && !game.quests.DroneInteractable());
+        WorldSociety::Position guide;
+        assert(!game.quests.GuideTarget(game.society, guide));
+        game = RoundTrip(saves, game);
+        const auto clientId = game.quests.Data().client;
+        const auto idle = game.quests.Data();
+        game.society.Player().position = game.quests.DronePosition(game.society);
+        game.quests.Update(game.society);
+        assert(game.quests.Data().phase == idle.phase); // Visiting before acceptance never starts the quest.
+        assert(!game.quests.RepairDrone(game.society, true));
+        auto& client = const_cast<WorldSociety::Person&>(*game.society.FindPerson(clientId));
+        auto& player = game.society.Player();
+        player.position = client.position;
+        const auto initial = client.gold;
+        assert(!game.quests.Accept(game.society, 0, true));
+        assert(!game.quests.Accept(game.society, clientId, false));
+        client.gold = 0;
+        assert(!game.quests.Accept(game.society, clientId, true));
+        client.gold = initial;
+        assert(game.quests.Accept(game.society, clientId, true));
+        assert(client.gold == initial - 20 && game.quests.Data().escrow == 20);
+        assert(!game.quests.ClientMarker(clientId) && game.quests.DroneInteractable());
+        assert(!game.quests.Accept(game.society, clientId, true));
+        assert(!game.quests.RepairDrone(game.society, true));
+        game = RoundTrip(saves, game); // Re-resolve all references after assigning a restored world.
+        auto position = game.quests.DronePosition(game.society);
+        assert(game.quests.GuideTarget(game.society, guide));
+        assert(WorldSociety::Distance(guide, position) == 0);
+        game.society.Player().position = position;
+        game.quests.Update(game.society);
+        assert(game.quests.Data().phase == Phase::Repair);
+        assert(!game.quests.ClientMarker(clientId) && game.quests.DroneInteractable());
+        game = RoundTrip(saves, game);
+        assert(!game.quests.RepairDrone(game.society, false));
+        assert(game.quests.RepairDrone(game.society, true));
+        assert(game.quests.ClientMarker(clientId) && !game.quests.DroneInteractable());
+        assert(!game.quests.RepairDrone(game.society, true));
+        assert(!game.quests.Report(game.society, game.stats, clientId, true));
+        game = RoundTrip(saves, game);
+        // The NPC may move or immediately respawn; the prototype retains its ID and the original work site.
+        auto& returnedClient = const_cast<WorldSociety::Person&>(*game.society.FindPerson(clientId));
+        ++returnedClient.incarnation;
+        returnedClient.position = {32, 32};
+        returnedClient.previousPosition = returnedClient.position;
+        assert(game.quests.GuideTarget(game.society, guide));
+        assert(WorldSociety::Distance(guide, returnedClient.position) == 0);
+        game.society.Player().position = returnedClient.position;
+        assert(WorldSociety::Distance(position, game.quests.DronePosition(game.society)) == 0);
+        assert(!game.quests.Report(game.society, game.stats, clientId, false));
+        returnedClient.hostile = 20;
+        assert(!game.quests.Report(game.society, game.stats, clientId, true));
+        returnedClient.hostile = 0;
+        const auto money = game.society.Player().gold;
+        game.society.Player().gold = (std::numeric_limits<int>::max)();
+        assert(!game.quests.Report(game.society, game.stats, clientId, true));
+        assert(game.quests.Data().escrow == 20 && !game.quests.Data().rewardGranted);
+        game.society.Player().gold = money;
+        assert(game.quests.Report(game.society, game.stats, clientId, true));
+        assert(game.society.Player().gold == money + 20 && game.stats.experience == 8);
+        assert(game.quests.Data().phase == Phase::Completed && !game.quests.DroneInteractable());
+        assert(!game.quests.ClientMarker(clientId));
+        assert(!game.quests.GuideTarget(game.society, guide));
+        assert(!game.quests.Report(game.society, game.stats, clientId, true));
+        game = RoundTrip(saves, game);
+        assert(!game.quests.Report(game.society, game.stats, clientId, true));
+        assert(game.society.Player().gold == money + 20 && game.stats.experience == 8);
+        QuestJournal invalid;
+        auto state = game.quests.Data();
+        state.escrow = 20;
+        assert(!invalid.Restore(state, game.society));
+        state = game.quests.Data();
+        state.rewardGranted = false;
+        assert(!invalid.Restore(state, game.society));
+        state = game.quests.Data();
+        state.house = 999;
+        assert(!invalid.Restore(state, game.society));
+        state = game.quests.Data();
+        state.phase = static_cast<Phase>(999);
+        assert(!invalid.Restore(state, game.society));
+    }
 } // namespace
 
 int main()
@@ -61,12 +179,18 @@ int main()
     saves.Initialize();
     SaveGame::Snapshot captured;
     captured.society.Reset(713);
+    captured.quests.Reset(captured.society);
     // Exercise post, population and economy before serializing rather than only testing initial state.
     for (int i = 0; i < 5000; ++i)
     {
         captured.society.Update(.1f);
     }
     captured.society.TogglePK();
+    auto& settling = const_cast<WorldSociety::Person&>(*captured.society.FindPerson(2)).behavior;
+    settling.waiting = true;
+    settling.remaining = 3;
+    settling.settleTime = 1.5f;
+    settling.active = NpcBehavior::Decision::Separate;
     captured.society.SelectNext();
     for (const auto& person : captured.society.People())
     {
@@ -102,6 +226,8 @@ int main()
     assert(loaded.society.Player().gold == gold);
     assert(loaded.society.PK() == expected.society.PK());
     assert(!loaded.society.LockedTarget()); // Combat selection is transient, even on a copied snapshot.
+    assert(loaded.society.FindPerson(2)->behavior.active == NpcBehavior::Decision::Separate);
+    assert(loaded.society.FindPerson(2)->behavior.settleTime == 1.5f);
     const auto savedTarget = expected.society.LockedTarget();
     assert(savedTarget && loaded.society.FindPerson(savedTarget->id)->selfDefense == 7.5f);
     assert(loaded.society.People().size() == 281 && loaded.society.Houses().size() == 280);
@@ -132,19 +258,63 @@ int main()
     assert(RemoveDirectoryW(blocked.c_str()));
 
     const Json valid = Json::parse(Read(third));
+    Json priorBehavior = valid;
+    for (auto& person : priorBehavior["society"]["people"])
+    {
+        person["behavior"].erase("separating");
+        person["behavior"].erase("settleTime");
+    }
+    Write(third, priorBehavior.dump());
+    SaveGame::Snapshot priorVersionTwo;
+    assert(saves.Load(2, priorVersionTwo, error));
+    for (const auto& person : priorVersionTwo.society.People())
+    {
+        assert(person.behavior.active != NpcBehavior::Decision::Separate);
+        assert(person.behavior.settleTime == 0);
+    }
     Json legacy = valid;
+    legacy["version"] = 1;
+    legacy.erase("quests");
     for (auto& person : legacy["society"]["people"])
     {
         person.erase("selfDefense");
+        person.erase("behavior");
     }
     Write(third, legacy.dump());
     SaveGame::Snapshot oldVersionOne;
     assert(saves.Load(2, oldVersionOne, error));
+    assert(oldVersionOne.quests.Data().phase == QuestJournal::Phase::Available);
+    assert(!oldVersionOne.quests.Data().rewardGranted && oldVersionOne.quests.Data().escrow == 0);
     for (const auto& person : oldVersionOne.society.People())
     {
         assert(person.selfDefense == 0);
+        assert(person.behavior.remaining == -1 && person.behavior.cycle == 0);
     }
     Json broken = valid;
+    broken["society"]["people"][1]["behavior"]["settleTime"] = 3;
+    Reject(saves, third, broken);
+    broken = valid;
+    broken["society"]["people"][1]["behavior"]["separating"] = "invalid";
+    Reject(saves, third, broken);
+    broken = valid;
+    broken["society"]["people"][1]["behavior"]["remaining"] = -2;
+    Reject(saves, third, broken);
+    broken = valid;
+    broken["society"]["people"][1]["behavior"]["cycle"] = -1;
+    Reject(saves, third, broken);
+    broken = valid;
+    broken["quests"][0]["rewardGranted"] = true;
+    Reject(saves, third, broken);
+    broken = valid;
+    broken["quests"][0]["escrow"] = 20;
+    Reject(saves, third, broken);
+    broken = valid;
+    broken["quests"][0]["client"] = 0;
+    Reject(saves, third, broken);
+    broken = valid;
+    broken["quests"][0]["phase"] = 999;
+    Reject(saves, third, broken);
+    broken = valid;
     broken["society"]["people"][1]["selfDefense"] = 21;
     Reject(saves, third, broken);
     broken = valid;
@@ -174,5 +344,7 @@ int main()
     {
         assert(slot.exists && slot.valid);
     }
-    std::cout << "Save snapshot, continuation, failure preservation and corruption checks passed\n";
+    CheckQuest(saves);
+    std::cout
+        << "Save snapshot, quest progression, continuation, compatibility and corruption checks passed\n";
 }

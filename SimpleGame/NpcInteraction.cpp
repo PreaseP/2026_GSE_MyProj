@@ -7,6 +7,10 @@ namespace NpcInteraction
 {
     Definition Describe(Action action)
     {
+        if (action == Action::Repair)
+        {
+            return {action, L"수리", 72, false};
+        }
         return action == Action::Trade ? Definition{action, L"거래", WorldSociety::TradeRange, true}
                                        : Definition{action, L"대화", 72, false};
     }

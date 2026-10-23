@@ -12,6 +12,8 @@ uniform samplerBuffer u_Joints;
 uniform vec2 u_Projection, u_Camera;
 uniform bool u_RevealEnabled;
 uniform vec3 u_RevealFocus;
+uniform bool u_PointerReveal;
+uniform vec3 u_PointerRay;
 out vec3 v_Normal;
 out vec4 v_Color;
 out float v_Fog;
@@ -43,6 +45,11 @@ void main()
     v_Color=a_Color;
     v_Fog=smoothstep(650.0,2100.0,length(p.xy));
     v_Opacity=1.0;
+    if(u_PointerReveal && all(greaterThan(i_Maximum,i_Minimum)))
+    {
+        float c=coverage(u_PointerRay,i_Minimum-vec3(u_Camera,0),i_Maximum-vec3(u_Camera,0));
+        v_Opacity=mix(1.0,0.22,c);
+    }
     if(u_RevealEnabled && all(greaterThan(i_Maximum,i_Minimum)))
     {
         vec3 minimum=i_Minimum-vec3(u_Camera,0.0),maximum=i_Maximum-vec3(u_Camera,0.0);
@@ -56,7 +63,7 @@ void main()
             c=max(c,coverage(u_RevealFocus+vec3(0,0,32),minimum,maximum));
             c=max(c,coverage(u_RevealFocus+vec3(-6,6,18),minimum,maximum));
             c=max(c,coverage(u_RevealFocus+vec3(6,-6,18),minimum,maximum));
-            v_Opacity=mix(1.0,0.22,c);
+            v_Opacity=min(v_Opacity,mix(1.0,0.22,c));
         }
     }
 }

@@ -5,6 +5,7 @@
 #include "GameEvents.h"
 #include "WorldSociety.h"
 #include "WorldInteraction.h"
+#include "QuestJournal.h"
 #include <map>
 #include <utility>
 class PlayerActor;
@@ -21,6 +22,16 @@ public:
     void Zoom(float delta);
     void ToggleRange();
     void SocietyAction(char action);
+
+    QuestJournal& Quests()
+    {
+        return quests;
+    }
+
+    const QuestJournal& Quests() const
+    {
+        return quests;
+    }
 
     WorldSociety& Society()
     {
@@ -170,6 +181,7 @@ private:
     LevelOne levelOne;
     WorldSociety society;
     WorldInteraction interaction;
+    QuestJournal quests;
     std::map<Key, Chunk> chunks;
 
     struct Obstacle

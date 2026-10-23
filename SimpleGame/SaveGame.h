@@ -1,6 +1,7 @@
 #pragma once
 #include "WorldSociety.h"
 #include "PlayerStats.h"
+#include "QuestJournal.h"
 #include <array>
 #include <atomic>
 #include <mutex>
@@ -26,6 +27,7 @@ public:
     {
         WorldSociety society;
         PlayerStats stats;
+        QuestJournal quests;
         std::uint64_t seed = 0;
         double visualTime = 0;
         float zoom = 1.15f, attackCooldown = 0;

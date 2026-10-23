@@ -1,5 +1,7 @@
 #pragma once
 #include <algorithm>
+#include <array>
+#include <cmath>
 
 namespace InteractionGeometry
 {
@@ -37,6 +39,7 @@ namespace InteractionGeometry
 
     constexpr Rect TradePanel{140, 90, 1000, 620}, Exchange{650, 390, 300, 48}, Close{1044, 110, 72, 36};
     constexpr Rect DialoguePanel{140, 230, 1000, 480}, DialogueClose{1044, 250, 72, 36};
+    constexpr Rect QuestButton{170, 544, 920, 36};
 
     inline Rect Topic(int row)
     {
@@ -65,6 +68,38 @@ namespace InteractionGeometry
     {
         const double a = (x - width * .5) / zoom, b = (y - height * .5) / zoom;
         return {cameraX + b + a * .5, cameraY + b - a * .5};
+    }
+
+    struct GuideTriangle
+    {
+        bool visible = false;
+        double size = 0;
+        std::array<Point, 3> vertices{};
+    };
+
+    inline GuideTriangle QuestGuide(Point playerScreen, double worldDx, double worldDy)
+    {
+        GuideTriangle result;
+        const double distance = std::hypot(worldDx, worldDy);
+        if (!std::isfinite(distance) || distance < .001)
+        {
+            return result;
+        }
+        // Direction follows the isometric projection; distance/size do not depend on camera zoom.
+        Point direction{worldDx - worldDy, .5 * (worldDx + worldDy)};
+        const double length = std::hypot(direction.x, direction.y);
+        direction.x /= length;
+        direction.y /= length;
+        const Point center{playerScreen.x + direction.x * 48, playerScreen.y + direction.y * 48};
+        result.visible = true;
+        result.size = 6 + 16 * 240 / (distance + 240);
+        const double size = result.size;
+        result.vertices = {{{center.x + direction.x * size, center.y + direction.y * size},
+                            {center.x - direction.x * size * .55 - direction.y * size * .6,
+                             center.y - direction.y * size * .55 + direction.x * size * .6},
+                            {center.x - direction.x * size * .55 + direction.y * size * .6,
+                             center.y - direction.y * size * .55 - direction.x * size * .6}}};
+        return result;
     }
 
     inline bool RayBox(Point ray, double minX, double minY, double minZ, double maxX, double maxY,

@@ -13,6 +13,8 @@ uniform vec3 u_Offset;
 uniform vec2 u_Projection;
 uniform bool u_RevealEnabled;
 uniform vec3 u_RevealFocus;
+uniform bool u_PointerReveal;
+uniform vec3 u_PointerRay;
 out vec3 v_Color;
 out float v_Emission;
 out float v_Fog;
@@ -42,6 +44,11 @@ void main()
     // Coordinates already include the camera-relative batch/instance offset.
     v_Fog = smoothstep(650.0, 2100.0, length(p.xy));
     v_Opacity = 1.0;
+    if (u_PointerReveal && all(greaterThan(i_OccluderMaximum, i_OccluderMinimum)))
+    {
+        float covered = coverage(u_PointerRay, i_OccluderMinimum + u_Offset, i_OccluderMaximum + u_Offset);
+        v_Opacity = mix(1.0, 0.22, covered);
+    }
     if (u_RevealEnabled && all(greaterThan(i_OccluderMaximum, i_OccluderMinimum)))
     {
         vec3 minimum = i_OccluderMinimum + u_Offset;
@@ -59,7 +66,7 @@ void main()
             covered = max(covered, coverage(u_RevealFocus + vec3(0.0, 0.0, 32.0), minimum, maximum));
             covered = max(covered, coverage(u_RevealFocus + vec3(-6.0, 6.0, 18.0), minimum, maximum));
             covered = max(covered, coverage(u_RevealFocus + vec3(6.0, -6.0, 18.0), minimum, maximum));
-            v_Opacity = mix(1.0, 0.22, covered);
+            v_Opacity = min(v_Opacity, mix(1.0, 0.22, covered));
         }
     }
 }

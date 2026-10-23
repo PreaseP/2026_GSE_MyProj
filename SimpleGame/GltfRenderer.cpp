@@ -37,6 +37,8 @@ GltfRenderer::GltfRenderer()
     linearOutput = uniform("u_LinearOutput");
     revealEnabled = uniform("u_RevealEnabled");
     revealFocus = uniform("u_RevealFocus");
+    pointerReveal = uniform("u_PointerReveal");
+    pointerRay = uniform("u_PointerRay");
     color = uniform("u_Color");
     emission = uniform("u_Emission");
     surface = uniform("u_Surface");
@@ -339,7 +341,8 @@ catch (const std::exception& error)
 }
 
 void GltfRenderer::Flush(float cameraX, float cameraY, float projectionX, float projectionY, bool linear,
-                         bool reveal, Gltf::Vec4 focus, std::uint64_t& calls, RenderMetrics& metrics)
+                         bool reveal, Gltf::Vec4 focus, bool revealPointer, Gltf::Vec4 ray,
+                         std::uint64_t& calls, RenderMetrics& metrics)
 {
     if (!Ready())
     {
@@ -354,6 +357,8 @@ void GltfRenderer::Flush(float cameraX, float cameraY, float projectionX, float 
     glUniform1i(linearOutput, linear ? 1 : 0);
     glUniform1i(revealEnabled, reveal ? 1 : 0);
     glUniform3f(revealFocus, focus[0] - cameraX, focus[1] - cameraY, focus[2]);
+    glUniform1i(pointerReveal, revealPointer ? 1 : 0);
+    glUniform3f(pointerRay, ray[0] - cameraX, ray[1] - cameraY, ray[2]);
     glActiveTexture(GL_TEXTURE3);
     glBindTexture(GL_TEXTURE_BUFFER, paletteTexture);
     glBindBuffer(GL_TEXTURE_BUFFER, paletteBuffer);

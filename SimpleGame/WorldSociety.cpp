@@ -66,6 +66,8 @@ void WorldSociety::Reset(unsigned seed)
     pk = false;
     tradingTarget = 0;
     conversationTarget = 0;
+    attentionTarget = 0;
+    attentionTime = 0;
     Person player;
     player.id = nextId++;
     player.name = L"현장 요원";
@@ -662,6 +664,95 @@ void WorldSociety::Move(Person& person, Position target, float dt)
     }
 }
 
+bool WorldSociety::Separation(const Person& person, float dt, Position& next) const
+{
+    // Use the start-of-step positions so crowd response does not depend on update order.
+    constexpr double enter = 32, desired = 44;
+    const double step = (std::min)(3.6, 36.0 * dt);
+    const double trigger = person.behavior.active == NpcBehavior::Decision::Separate ? desired : enter;
+    const auto origin = person.previousPosition;
+    std::vector<Position> neighbors;
+    Position force{0, 0};
+    bool crowded = false;
+    for (const auto& other : people)
+    {
+        if (!other.alive || other.health <= 0 || other.id == person.id || other.job == Job::Player ||
+            other.job == Job::Machine)
+        {
+            continue;
+        }
+        const double dx = origin.x - other.previousPosition.x, dy = origin.y - other.previousPosition.y;
+        if (std::abs(dx) >= desired + step || std::abs(dy) >= desired + step)
+        {
+            continue;
+        }
+        const double distance = std::hypot(dx, dy);
+        crowded = crowded || distance < trigger;
+        if (distance >= desired + step)
+        {
+            continue;
+        }
+        neighbors.push_back(other.previousPosition);
+        if (distance > .001)
+        {
+            const double weight = (std::max)(0.0, desired - distance) / desired;
+            force.x += dx / distance * weight;
+            force.y += dy / distance * weight;
+        }
+        else
+        {
+            // Stable opposite directions for coincident pairs, without consuming the economy RNG.
+            const auto lower = (std::min)(person.id, other.id), upper = (std::max)(person.id, other.id);
+            const double angle = ((lower * 17 + upper * 31) % 16) * .392699081698724;
+            const double sign = person.id < other.id ? 1 : -1;
+            force.x += std::cos(angle) * sign;
+            force.y += std::sin(angle) * sign;
+        }
+    }
+    if (!crowded || step <= 0)
+    {
+        return false;
+    }
+    const auto penalty = [&](Position p)
+    {
+        double total = 0;
+        for (const auto neighbor : neighbors)
+        {
+            const double overlap = (std::max)(0.0, desired - Distance(p, neighbor));
+            total += overlap * overlap;
+        }
+        return total;
+    };
+    const auto street = [](Position p)
+    {
+        // Conservative building-free sidewalks, valid even when chunks are unloaded.
+        const double roadX = 32 + std::round((p.x - 32) / 384) * 384;
+        const double roadY = 32 + std::round((p.y - 32) / 384) * 384;
+        return std::abs(p.x - roadX) <= 46 || std::abs(p.y - roadY) <= 46;
+    };
+    double best = penalty(origin);
+    bool found = false;
+    const double heading = std::atan2(force.y, force.x);
+    for (int direction = 0; direction < 8; ++direction)
+    {
+        const double angle = heading + direction * .785398163397448;
+        const Position candidate{origin.x + std::cos(angle) * step, origin.y + std::sin(angle) * step};
+        const Position midpoint{(origin.x + candidate.x) * .5, (origin.y + candidate.y) * .5};
+        if (!street(origin) || !street(midpoint) || !street(candidate))
+        {
+            continue;
+        }
+        const double score = penalty(candidate);
+        if (score + .001 < best)
+        {
+            best = score;
+            next = candidate;
+            found = true;
+        }
+    }
+    return found;
+}
+
 void WorldSociety::Die(Person& victim, Person& killer)
 {
     if (!victim.alive)
@@ -716,6 +807,11 @@ void WorldSociety::Hit(Person& attacker, Person& target, float damage)
 
 void WorldSociety::Revive(Person& person)
 {
+    person.behavior = {};
+    if (person.id == attentionTarget || person.job == Job::Player)
+    {
+        RequestAttention(0);
+    }
     if (person.id == conversationTarget || person.job == Job::Player)
     {
         conversationTarget = 0;
@@ -762,6 +858,7 @@ void WorldSociety::Revive(Person& person)
 
 void WorldSociety::Step(float dt)
 {
+    attentionTime = (std::max)(0.0f, attentionTime - dt);
     time += dt;
     economyTimer += dt;
     if (economyTimer >= 10)
@@ -800,19 +897,33 @@ void WorldSociety::Step(float dt)
             }
             continue;
         }
-        if (person.id == tradingTarget && person.job == Job::Merchant && Player().alive &&
-            TownAt(person.position) >= 0 && TownAt(person.position) == TownAt(Player().position) &&
-            Distance(person.position, Player().position) <= TradeRange)
-        {
-            continue;
-        }
-        if (person.id == conversationTarget && CanTalk(person.id) &&
-            Distance(person.position, Player().position) <= TradeRange)
-        {
-            continue;
-        }
+        const bool interactionHold = (((person.id == tradingTarget || person.id == conversationTarget) &&
+                                       Distance(person.position, Player().position) <= TradeRange) ||
+                                      (person.id == attentionTarget && attentionTime > 0 &&
+                                       Distance(person.position, Player().position) <= 220)) &&
+                                     CanTalk(person.id);
+        Position separated;
+        const bool enteringStop = person.behavior.settleTime > 0 || person.behavior.remaining < 0 ||
+                                  (!person.behavior.waiting && person.behavior.remaining <= dt);
+        const bool crowded = person.job != Job::Machine && enteringStop && Separation(person, dt, separated);
         if (person.job == Job::Courier)
         {
+            const auto decision = NpcBehavior::Tick(
+                person.behavior, person.id, dt,
+                person.hostile > 0 || person.selfDefense > 0 || person.health < person.maxHealth * .45f,
+                interactionHold,
+                person.mailId != 0 || person.migrationTarget >= 0 || person.activity == Activity::Home ||
+                    person.activity == Activity::Rest,
+                crowded);
+            if (decision == NpcBehavior::Decision::Separate)
+            {
+                person.position = separated;
+                continue;
+            }
+            if (decision == NpcBehavior::Decision::Interact || decision == NpcBehavior::Decision::Idle)
+            {
+                continue;
+            }
             PostalStep(person, dt);
             continue;
         }
@@ -857,6 +968,41 @@ void WorldSociety::Step(float dt)
             {
                 nearest = distance;
                 target = &other;
+            }
+        }
+        if (person.job != Job::Machine)
+        {
+            const bool urgent = person.migrationTarget >= 0 || person.activity == Activity::Rest ||
+                                person.activity == Activity::Reflect || person.activity == Activity::Home;
+            const auto decision =
+                NpcBehavior::Tick(person.behavior, person.id, dt,
+                                  target != nullptr || person.hostile > 0 || person.selfDefense > 0 ||
+                                      person.health < person.maxHealth * .45f,
+                                  interactionHold, urgent, crowded);
+            if (decision == NpcBehavior::Decision::Separate)
+            {
+                person.position = separated;
+                continue;
+            }
+            if (decision == NpcBehavior::Decision::Interact || decision == NpcBehavior::Decision::Idle)
+            {
+                continue;
+            }
+            // A short local street wander before resuming work gives residents readable stopping points.
+            const int town = TownAt(person.position);
+            if (decision == NpcBehavior::Decision::Wander && person.homeTimer < 12 && town >= 0)
+            {
+                Position anchor = Distance(person.position, towns[town].position) < 160
+                                      ? towns[town].position
+                                      : HomePosition(person);
+                anchor.x += ((person.id + person.behavior.cycle) % 2 ? 1 : -1) *
+                            (24 + static_cast<int>((person.id + person.behavior.cycle) % 3) * 16);
+                Move(person, anchor, dt);
+                if (Distance(person.position, anchor) <= 8)
+                {
+                    NpcBehavior::Arrive(person.behavior, person.id);
+                }
+                continue;
             }
         }
         if (target && person.activity != Activity::Rest && person.activity != Activity::Migrate)
@@ -1234,6 +1380,12 @@ void WorldSociety::HoldTrader(std::uint64_t merchant)
 void WorldSociety::HoldConversation(std::uint64_t person)
 {
     conversationTarget = person;
+}
+
+void WorldSociety::RequestAttention(std::uint64_t person)
+{
+    attentionTarget = person;
+    attentionTime = person ? .4f : 0;
 }
 
 void WorldSociety::Interact(char action)

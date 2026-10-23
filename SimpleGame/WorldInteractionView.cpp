@@ -102,12 +102,11 @@ namespace
         return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
     }
 
-    void Outline(const PrototypeWorld& world, const WorldSociety::Person& person, int width, int height,
-                 Color color = Yellow)
+    void OutlineAt(const PrototypeWorld& world, WorldSociety::Position p, int width, int height,
+                   double bodyHeight, Color color)
     {
-        const auto p = world.Society().RenderPosition(person);
         std::vector<ScreenPoint> points;
-        for (double z : {0.0, 40.0})
+        for (double z : {0.0, bodyHeight})
         {
             for (double y : {-8.0, 8.0})
             {
@@ -151,6 +150,33 @@ namespace
         glEnd();
         glLineWidth(1);
     }
+
+    void Outline(const PrototypeWorld& world, const WorldSociety::Person& person, int width, int height,
+                 Color color = Yellow)
+    {
+        OutlineAt(world, world.Society().RenderPosition(person), width, height, 40, color);
+    }
+
+    void QuestMarker(const PrototypeWorld& world, WorldSociety::Position p, double bodyHeight, int width,
+                     int height)
+    {
+        auto point = InteractionGeometry::Project(p.x, p.y, bodyHeight, world.CameraX(), world.CameraY(),
+                                                  world.Scale(), width, height);
+        point.y -= 60; // Screen-space clearance from hover text, independent of zoom.
+        if (point.x < 12 || point.x > width - 12 || point.y < 16 || point.y > height - 16)
+        {
+            return;
+        }
+        const int panelWidth = (std::max)(1, (std::min)(440, width - 32));
+        if (point.x + 10 >= width - panelWidth - 16 && point.y - 14 <= 104 && point.y + 14 >= 16)
+        {
+            return;
+        }
+        Rect(point.x - 9, point.y - 14, 18, 28, Color(.025f, .045f, .06f), .96f);
+        Border(point.x - 9, point.y - 14, 18, 28, Yellow);
+        Rect(point.x - 2, point.y - 9, 4, 12, Yellow);
+        Rect(point.x - 2, point.y + 6, 4, 4, Yellow);
+    }
 } // namespace
 
 void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const PrototypeWorld& world) const
@@ -173,6 +199,56 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
     glMatrixMode(GL_MODELVIEW);
     glPushMatrix();
     glLoadIdentity();
+    if (!Modal())
+    {
+        const auto& journal = world.Quests();
+        const int panelWidth = (std::max)(1, (std::min)(440, width - 32));
+        const int left = width - panelWidth - 16;
+        Rect(left, 16, panelWidth, 88, Color(.018f, .04f, .06f), .95f);
+        Border(left, 16, panelWidth, 88, Cyan);
+        font.Draw(left + 12, 40, height, L"의뢰 · 드론 수리", Cyan);
+        const auto lines = Wrap(font, journal.Objective(world.Society()), panelWidth - 24);
+        for (size_t row = 0; row < lines.size() && row < 2; ++row)
+        {
+            font.Draw(left + 12, 64 + static_cast<int>(row) * 22, height, lines[row], TextColor);
+        }
+        const auto client = world.Society().FindPerson(journal.Data().client);
+        WorldSociety::Position goal;
+        if (journal.GuideTarget(world.Society(), goal))
+        {
+            const auto player = world.Society().RenderPosition(world.Society().Player());
+            const auto center = InteractionGeometry::Project(player.x, player.y, 20, world.CameraX(),
+                                                             world.CameraY(), world.Scale(), width, height);
+            const auto guide = InteractionGeometry::QuestGuide(center, goal.x - player.x, goal.y - player.y);
+            if (guide.visible)
+            {
+                glColor4f(Yellow.r, Yellow.g, Yellow.b, .95f);
+                glBegin(GL_TRIANGLES);
+                for (const auto vertex : guide.vertices)
+                {
+                    glVertex2d(vertex.x, vertex.y);
+                }
+                glEnd();
+                glColor3f(.04f, .08f, .1f);
+                glLineWidth(2);
+                glBegin(GL_LINE_LOOP);
+                for (const auto vertex : guide.vertices)
+                {
+                    glVertex2d(vertex.x, vertex.y);
+                }
+                glEnd();
+                glLineWidth(1);
+            }
+        }
+        if (client && client->alive && journal.ClientMarker(client->id))
+        {
+            QuestMarker(world, world.Society().RenderPosition(*client), 40, width, height);
+        }
+        if (journal.DroneInteractable())
+        {
+            QuestMarker(world, journal.DronePosition(world.Society()), 24, width, height);
+        }
+    }
     if (const auto locked = world.Society().LockedTarget())
     {
         if (!Modal())
@@ -226,6 +302,15 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
             (std::max)(8, (std::min)(static_cast<int>(top.x) - labelWidth / 2, width - labelWidth - 8));
         font.Draw(x, (std::max)(20, static_cast<int>(top.y)), height, label, Yellow);
     }
+    if (hoveredDrone)
+    {
+        const auto p = world.Quests().DronePosition(world.Society());
+        OutlineAt(world, p, width, height, 24, Yellow);
+        const auto top = InteractionGeometry::Project(p.x, p.y, 38, world.CameraX(), world.CameraY(),
+                                                      world.Scale(), width, height);
+        font.Draw(static_cast<int>(top.x) - 70, (std::max)(20, static_cast<int>(top.y)), height,
+                  L"고장 드론 · 우클릭 수리", Yellow);
+    }
     if ((noticeTime > 0 || approaching) && !Modal())
     {
         const auto value = Fit(font, approaching ? L"대상에게 이동 중 · WASD/방향키 입력으로 취소" : notice,
@@ -238,12 +323,14 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
     {
         const auto panel = ContextPanel(menuX, menuY, width, height);
         const auto person = world.Society().FindPerson(menuTarget);
-        if (person)
+        if (person || menuDrone)
         {
             Rect(panel.x, panel.y, panel.width, panel.height, Color(.018f, .04f, .06f), .98f);
             Border(panel.x, panel.y, panel.width, panel.height, Muted);
-            const auto name =
-                Fit(font, person->name + L" · " + WorldSociety::JobName(person->job), panel.width - 24);
+            const auto name = Fit(font,
+                                  menuDrone ? L"고장 드론 · 수리 의뢰"
+                                            : person->name + L" · " + WorldSociety::JobName(person->job),
+                                  panel.width - 24);
             font.Draw(panel.x + 12, panel.y + 27, height, name, TextColor);
             for (size_t row = 0; row < menuActions.size(); ++row)
             {
@@ -282,7 +369,8 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
             Label(1054, 275, L"닫기", TextColor, 62);
             const int lineHeight = 24;
             const int bodyTop = static_cast<int>(layout.top + 322 * layout.scale);
-            const int bodyBottom = static_cast<int>(layout.top + 575 * layout.scale);
+            const bool hasQuest = world.Quests().IsClient(target);
+            const int bodyBottom = static_cast<int>(layout.top + (hasQuest ? 530 : 575) * layout.scale);
             const auto lines = Wrap(font, dialogueText, static_cast<int>(928 * layout.scale));
             const int capacity = (std::max)(1, (bodyBottom - bodyTop) / lineHeight);
             for (int line = 0; line < static_cast<int>(lines.size()) && line < capacity; ++line)
@@ -301,6 +389,19 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                 ScreenRect(button, topic == row ? Color(.08f, .18f, .21f) : Color(.025f, .055f, .07f));
                 Label(button.x + 12, button.y + 22, NpcInteraction::Topic(row),
                       topic == row ? Yellow : TextColor, button.width - 24);
+            }
+            if (hasQuest)
+            {
+                const auto button = InteractionGeometry::QuestButton;
+                const auto phase = world.Quests().Data().phase;
+                const std::wstring label =
+                    phase == QuestJournal::Phase::Available
+                        ? (questPresented ? L"의뢰 수락 · 보상 20 Cr / 경험치 8" : L"의뢰 이야기")
+                    : phase == QuestJournal::Phase::Report    ? L"수리 완료 보고 · 보상 받기"
+                    : phase == QuestJournal::Phase::Completed ? L"완료한 의뢰"
+                                                              : L"의뢰 진행 확인";
+                ScreenRect(button, topic == 3 ? Color(.08f, .18f, .21f) : Color(.025f, .055f, .07f));
+                Label(button.x + 12, button.y + 25, label, topic == 3 ? Yellow : Cyan, button.width - 24);
             }
             Label(170, 703, L"↑ ↓ / Tab: 주제 선택    Enter: 대화    Esc: 닫기", Muted, 920);
         }

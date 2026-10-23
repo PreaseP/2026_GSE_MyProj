@@ -269,6 +269,11 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
         j["shotEnd"] = Position(p.shotEnd);
         j["news"] = News(p.news);
         j["selfDefense"] = p.selfDefense;
+        j["behavior"] = {{"waiting", p.behavior.waiting},
+                         {"remaining", p.behavior.remaining},
+                         {"cycle", p.behavior.cycle},
+                         {"settleTime", p.behavior.settleTime},
+                         {"separating", p.behavior.active == NpcBehavior::Decision::Separate}};
         people.push_back(std::move(j));
     }
     for (const auto& t : s.towns)
@@ -310,7 +315,7 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
     random << s.random;
     const auto& p = snapshot.stats;
     Json data = {{"format", "BaseProjectSE.Save"},
-                 {"version", 1},
+                 {"version", 2},
                  {"town", RuntimeFiles::Utf8(snapshot.town)},
                  {"savedAt", RuntimeFiles::Utf8(snapshot.savedAt)},
                  {"timestamp", snapshot.timestamp},
@@ -343,6 +348,13 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
                    {"deliveredLetters", s.deliveredLetters},
                    {"migrations", s.migrations},
                    {"pk", s.pk}}}};
+    const auto& quest = snapshot.quests.Data();
+    data["quests"] = Json::array({{{"id", QuestJournal::Id()},
+                                   {"phase", static_cast<int>(quest.phase)},
+                                   {"client", quest.client},
+                                   {"house", quest.house},
+                                   {"escrow", quest.escrow},
+                                   {"rewardGranted", quest.rewardGranted}}});
     return data.dump();
 }
 
@@ -355,7 +367,9 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
                              Require(depth < 32);
                              return true;
                          });
-    Require(j.at("format") == "BaseProjectSE.Save" && j.at("version") == 1);
+    int version = 0;
+    Scalar(j.at("version"), version);
+    Require(j.at("format") == "BaseProjectSE.Save" && (version == 1 || version == 2));
     Snapshot snapshot;
     snapshot.town = Wide(j.at("town"));
     snapshot.savedAt = Wide(j.at("savedAt"));
@@ -417,6 +431,32 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
             Scalar(row.at("selfDefense"), p.selfDefense);
         }
         Require(p.selfDefense >= 0 && p.selfDefense <= 20);
+        // Optional blackboard extension: both older versions start a fresh wander/idle cycle.
+        if (row.contains("behavior"))
+        {
+            const auto& behavior = row.at("behavior");
+            Scalar(behavior.at("waiting"), p.behavior.waiting);
+            Scalar(behavior.at("remaining"), p.behavior.remaining);
+            Scalar(behavior.at("cycle"), p.behavior.cycle);
+            Require(p.behavior.remaining == -1 || (p.behavior.remaining >= 0 && p.behavior.remaining <= 7));
+            p.behavior.active =
+                p.behavior.waiting ? NpcBehavior::Decision::Idle : NpcBehavior::Decision::Wander;
+            if (behavior.contains("separating"))
+            {
+                bool separating = false;
+                Scalar(behavior.at("separating"), separating);
+                if (separating)
+                {
+                    p.behavior.active = NpcBehavior::Decision::Separate;
+                    p.behavior.settleTime = 2; // Older separation saves become a bounded pre-stop adjustment.
+                }
+            }
+            if (behavior.contains("settleTime"))
+            {
+                Scalar(behavior.at("settleTime"), p.behavior.settleTime);
+                Require(p.behavior.settleTime >= 0 && p.behavior.settleTime <= 2);
+            }
+        }
         Require(p.id > 0 && ids.insert(p.id).second && !p.name.empty() && p.name.size() <= 80 &&
                 p.home >= 0 && p.home < 7 && p.market >= 0 && p.market < 7 && p.gold >= 0 && p.cargo >= 0 &&
                 p.insight >= 0 && p.kills >= 0 && p.weapon >= 0 && p.weapon <= 8 && p.maxHealth > 0 &&
@@ -555,6 +595,25 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
     std::istringstream input(random);
     input >> s.random;
     Require(!input.fail());
+    if (version == 1)
+    {
+        snapshot.quests.Reset(s); // Older files have no quest history; never infer acceptance or rewards.
+    }
+    else
+    {
+        const auto& quests = j.at("quests");
+        Require(quests.is_array() && quests.size() == 1 && quests[0].at("id") == QuestJournal::Id());
+        const auto& row = quests[0];
+        QuestJournal::State saved;
+        int phase = 0;
+        Scalar(row.at("phase"), phase);
+        saved.phase = static_cast<QuestJournal::Phase>(phase);
+        Scalar(row.at("client"), saved.client);
+        Scalar(row.at("house"), saved.house);
+        Scalar(row.at("escrow"), saved.escrow);
+        Scalar(row.at("rewardGranted"), saved.rewardGranted);
+        Require(snapshot.quests.Restore(saved, s));
+    }
     return snapshot;
 }
 

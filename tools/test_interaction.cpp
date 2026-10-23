@@ -12,6 +12,167 @@ namespace
 {
     using Position = WorldSociety::Position;
 
+    void CheckGuide()
+    {
+        const InteractionGeometry::Point player{640, 380};
+        const auto near = InteractionGeometry::QuestGuide(player, 10, 10);
+        const auto far = InteractionGeometry::QuestGuide(player, 1000, 1000);
+        assert(near.visible && far.visible && near.size > far.size && far.size > 6 && near.size < 22);
+        // (+x,+y) points down; (+x,-y) points right in this isometric view.
+        assert(near.vertices[0].y > player.y && near.vertices[0].x == player.x);
+        const auto right = InteractionGeometry::QuestGuide(player, 100, -100);
+        const auto left = InteractionGeometry::QuestGuide(player, -100, 100);
+        const auto up = InteractionGeometry::QuestGuide(player, -100, -100);
+        assert(right.vertices[0].x > player.x && right.vertices[0].y == player.y);
+        assert(left.vertices[0].x < player.x && up.vertices[0].y < player.y);
+        const auto shifted = InteractionGeometry::QuestGuide({20, 40}, 1000, 1000);
+        assert(shifted.size == far.size); // Screen placement/zoom cannot alter remaining world distance.
+        assert(!InteractionGeometry::QuestGuide(player, 0, 0).visible);
+        assert(!InteractionGeometry::QuestGuide(player, std::numeric_limits<double>::infinity(), 0).visible);
+    }
+
+    void CheckBehavior()
+    {
+        using namespace NpcBehavior;
+        State state;
+        state.waiting = true;
+        state.remaining = 1;
+        assert(Tick(state, 2, .1f, false, false, false) == Decision::Idle);
+        const auto remaining = state.remaining;
+        assert(Tick(state, 2, .1f, false, true, true) == Decision::Interact);
+        assert(state.remaining == remaining);
+        assert(Tick(state, 2, .1f, true, true, false) == Decision::Task); // Danger interrupts interaction.
+        assert(Tick(state, 2, .1f, false, false, true) == Decision::Task);
+        assert(state.remaining == remaining);
+        assert(Tick(state, 2, .1f, false, false, false, true) == Decision::Idle);
+        assert(state.remaining < remaining); // A completed stop does not repeatedly restart spacing.
+        assert(Tick(state, 2, .1f, false, true, false, true) == Decision::Interact);
+        assert(Tick(state, 2, .1f, true, false, false, true) == Decision::Task);
+        state.waiting = false;
+        state.remaining = 1;
+        assert(Tick(state, 2, .1f, false, false, false, true) == Decision::Wander);
+        assert(state.remaining < 1); // Nearby NPCs cannot steal an in-progress movement tick.
+        assert(Tick(state, 2, .1f, false, false, true, true) == Decision::Task);
+        state.remaining = .05f;
+        assert(Tick(state, 2, .1f, false, false, false, true) == Decision::Separate);
+        assert(state.waiting && state.remaining == 5 && state.settleTime < 2);
+        for (int tick = 0; tick < 30; ++tick)
+        {
+            Tick(state, 2, .1f, false, false, false, true);
+        }
+        assert(state.active == Decision::Idle && state.settleTime == 0 && state.remaining < 5);
+        Arrive(state, 2);
+        assert(state.active == Decision::Idle && state.remaining >= 3 && state.remaining <= 5);
+
+        WorldSociety society;
+        society.Reset(123);
+        // Isolate the waiting fixture from the separate crowd-avoidance checks below.
+        for (const auto& person : society.People())
+        {
+            if (person.id != 2 && person.job != WorldSociety::Job::Player)
+            {
+                const_cast<WorldSociety::Person&>(person).position = {10000.0 + person.id * 100, 10000};
+            }
+        }
+        auto& resident = const_cast<WorldSociety::Person&>(*society.FindPerson(2));
+        resident.position = resident.previousPosition = {32, 32};
+        resident.destination = {300, 32};
+        resident.activity = WorldSociety::Activity::Travel;
+        resident.actionTime = resident.migrationCooldown = 1000;
+        resident.behavior.waiting = true;
+        resident.behavior.remaining = 2;
+        society.Player().position = resident.position;
+        const auto origin = resident.position;
+        for (int tick = 0; tick < 15; ++tick)
+        {
+            society.Update(.1f);
+        }
+        assert(WorldSociety::Distance(origin, resident.position) == 0);
+        for (int tick = 0; tick < 30; ++tick)
+        {
+            society.RequestAttention(resident.id);
+            society.Update(.1f);
+        }
+        assert(resident.behavior.active == Decision::Interact);
+        assert(WorldSociety::Distance(origin, resident.position) == 0);
+        society.RequestAttention(0);
+        for (int tick = 0; tick < 30; ++tick)
+        {
+            society.Update(.1f);
+        }
+        assert(WorldSociety::Distance(origin, resident.position) > 0);
+        // A distant menu target cannot freeze an NPC across the map.
+        society.Player().position = {10000, 10000};
+        society.RequestAttention(resident.id);
+        society.Update(.1f);
+        assert(resident.behavior.active != Decision::Interact);
+    }
+
+    void CheckSeparation()
+    {
+        using Decision = NpcBehavior::Decision;
+        WorldSociety society;
+        society.Reset(123);
+        for (const auto& value : society.People())
+        {
+            auto& person = const_cast<WorldSociety::Person&>(value);
+            person.position = person.destination = {10000.0 + person.id * 100, 10000};
+            person.activity = WorldSociety::Activity::Travel;
+            person.actionTime = person.migrationCooldown = 1000;
+            person.behavior.waiting = true;
+            person.behavior.remaining = 5;
+            person.behavior.settleTime = 2;
+        }
+        auto& first = const_cast<WorldSociety::Person&>(*society.FindPerson(2));
+        auto& second = const_cast<WorldSociety::Person&>(*society.FindPerson(3));
+        second.job = WorldSociety::Job::Courier;
+        first.position = second.position = {32, 32};
+        first.destination = second.destination = {300, 32};
+        society.Update(.1f);
+        assert(first.behavior.active == Decision::Separate && second.behavior.active == Decision::Separate);
+        const auto gap = WorldSociety::Distance(first.position, second.position);
+        assert(gap > 0 && gap <= 7.20001); // Exact overlap resolves smoothly, including a courier.
+        assert(first.behavior.remaining == 5 && second.behavior.remaining == 5);
+        const auto stopped = first.position;
+        society.Update(0);
+        assert(WorldSociety::Distance(stopped, first.position) == 0);
+        first.position = {32, 32};
+        second.position = {40, 32};
+        society.Player().position = first.position;
+        society.RequestAttention(first.id);
+        society.Update(.1f);
+        assert(first.behavior.active == Decision::Interact);
+        assert(WorldSociety::Distance(first.position, {32, 32}) == 0);
+        assert(WorldSociety::Distance(first.position, second.position) > 8);
+        society.RequestAttention(0);
+        second.position = {1000, 32};
+        society.Update(.1f);
+        assert(first.behavior.active == Decision::Idle && first.behavior.settleTime == 0);
+        society.Update(.1f);
+        assert(first.behavior.remaining < 5);
+        // A blocked escape direction must not push residents into the building lot.
+        first.position = {140, 78};
+        second.position = {140, 72};
+        NpcBehavior::Arrive(first.behavior, first.id);
+        NpcBehavior::Arrive(second.behavior, second.id);
+        society.Update(.1f);
+        assert(first.position.y <= 78 && first.position.y >= -14);
+        assert(WorldSociety::Distance(first.position, {140, 78}) <= 3.60001);
+        // Normal wandering and delivery/home routes advance before any stop-time spacing.
+        first.position = {32, 32};
+        second.position = {40, 32};
+        first.destination = {300, 32};
+        first.homeTimer = 20;
+        first.behavior = {};
+        first.behavior.remaining = 3;
+        second.activity = WorldSociety::Activity::Home;
+        society.Update(.1f);
+        assert(first.behavior.active == Decision::Wander);
+        assert(first.position.x > 32 && first.behavior.remaining < 3);
+        assert(second.behavior.active == Decision::Task);
+        assert(WorldSociety::Distance(second.position, {40, 32}) > 0);
+    }
+
     void CheckProjection()
     {
         for (int width : {640, 1280, 1920})
@@ -396,6 +557,9 @@ namespace
 int main()
 {
     CheckProjection();
+    CheckGuide();
+    CheckBehavior();
+    CheckSeparation();
     CheckPath();
     CheckTrade();
     CheckLockOn();

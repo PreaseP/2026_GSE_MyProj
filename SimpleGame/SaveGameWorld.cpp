@@ -27,8 +27,10 @@ SaveGame::Snapshot SaveGame::Capture(const PrototypeWorld& world)
     snapshot.society = world.society;
     snapshot.society.HoldTrader(0);
     snapshot.society.HoldConversation(0);
+    snapshot.society.RequestAttention(0);
     snapshot.society.ClearLock();
     snapshot.stats = world.Player()->Stats();
+    snapshot.quests = world.quests;
     snapshot.seed = world.worldSeed;
     snapshot.zoom = world.zoom;
     snapshot.visualTime = world.visualTime;
@@ -70,8 +72,10 @@ void SaveGame::Restore(const Snapshot& snapshot, PrototypeWorld& world, int widt
     // Call only on a new candidate world; publish it to gameplay after restoration succeeds.
     Require(world.chunks.empty());
     world.society = snapshot.society;
+    Require(world.quests.Restore(snapshot.quests.Data(), world.society));
     world.society.HoldTrader(0);
     world.society.HoldConversation(0);
+    world.society.RequestAttention(0);
     world.society.ClearLock();
     world.interaction.Reset();
     world.worldSeed = snapshot.seed;

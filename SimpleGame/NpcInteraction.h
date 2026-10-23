@@ -6,7 +6,8 @@ namespace NpcInteraction
     enum class Action
     {
         Talk,
-        Trade
+        Trade,
+        Repair
     };
 
     struct Definition

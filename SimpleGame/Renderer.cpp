@@ -238,6 +238,7 @@ void Renderer::Begin(double x, double y, float scale)
     cameraY = y;
     zoom = scale;
     visibilityFocusEnabled = false;
+    pointerRevealEnabled = false;
     ++frame;
     instances[0].clear();
     instances[1].clear();
@@ -319,12 +320,20 @@ void Renderer::CreatePrimitiveMeshes()
     boxLocation = glGetUniformLocation(program, "u_Box");
     revealFocusLocation = glGetUniformLocation(program, "u_RevealFocus");
     revealEnabledLocation = glGetUniformLocation(program, "u_RevealEnabled");
+    pointerRevealLocation = glGetUniformLocation(program, "u_PointerReveal");
+    pointerRayLocation = glGetUniformLocation(program, "u_PointerRay");
 }
 
 void Renderer::SetVisibilityFocus(Point position)
 {
     visibilityFocus = position;
     visibilityFocusEnabled = true;
+}
+
+void Renderer::SetPointerReveal(Point ray)
+{
+    pointerRay = ray;
+    pointerRevealEnabled = true;
 }
 
 void Renderer::DrawOccluder(Point minimum, Point maximum, const std::function<void()>& draw)
@@ -686,6 +695,9 @@ void Renderer::Flush()
     glUniform1i(revealEnabledLocation, visibilityFocusEnabled ? 1 : 0);
     glUniform3f(revealFocusLocation, static_cast<float>(visibilityFocus.x - cameraX),
                 static_cast<float>(visibilityFocus.y - cameraY), static_cast<float>(visibilityFocus.z));
+    glUniform1i(pointerRevealLocation, pointerRevealEnabled ? 1 : 0);
+    glUniform3f(pointerRayLocation, static_cast<float>(pointerRay.x - cameraX),
+                static_cast<float>(pointerRay.y - cameraY), static_cast<float>(pointerRay.z));
 
     RebuildStaticBatch();
     const Point offset(batchOrigin.x - cameraX, batchOrigin.y - cameraY, batchOrigin.z);
@@ -714,6 +726,9 @@ void Renderer::Flush()
                     zoom * 2 / height, PostProcessingActive(), visibilityFocusEnabled,
                     {{static_cast<float>(visibilityFocus.x), static_cast<float>(visibilityFocus.y),
                       static_cast<float>(visibilityFocus.z), 1}},
+                    pointerRevealEnabled,
+                    {{static_cast<float>(pointerRay.x), static_cast<float>(pointerRay.y),
+                      static_cast<float>(pointerRay.z), 1}},
                     drawCalls, metrics);
     }
 

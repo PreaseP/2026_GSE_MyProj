@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include <functional>
+#include "NpcBehavior.h"
 
 // Session-owned simulation data. No Actor, OpenGL or loaded-chunk dependency.
 class WorldSociety
@@ -72,6 +73,7 @@ public:
         float migrationCooldown = 30, homeTimer = 0;
         std::uint64_t mailId = 0;
         std::vector<News> news;
+        NpcBehavior::State behavior;
     };
 
     struct Town
@@ -121,6 +123,7 @@ public:
     bool Trade(std::uint64_t merchant, bool buyParts);
     void HoldTrader(std::uint64_t merchant);
     void HoldConversation(std::uint64_t person);
+    void RequestAttention(std::uint64_t person);
     static constexpr double TradeRange = 72;
     void TogglePK();
     void SelectNext();
@@ -149,10 +152,12 @@ public:
 
 private:
     friend class SaveGame;
+    friend class QuestJournal;
     static constexpr float StepSeconds = .1f;
     void Step(float dt);
     void Decide(Person& person);
     void Move(Person& person, Position target, float dt);
+    bool Separation(const Person& person, float dt, Position& next) const;
     void Hit(Person& attacker, Person& target, float damage);
     void Die(Person& victim, Person& killer);
     void Revive(Person& person);
@@ -184,5 +189,7 @@ private:
     bool pk = false;
     std::uint64_t tradingTarget = 0;      // Temporary UI hold, deliberately excluded from save files.
     std::uint64_t conversationTarget = 0; // Temporary dialogue hold, deliberately excluded from saves.
+    std::uint64_t attentionTarget = 0;
+    float attentionTime = 0;
     std::uint64_t lockedTarget = 0, lockedIncarnation = 0; // Transient combat selection, never saved.
 };
