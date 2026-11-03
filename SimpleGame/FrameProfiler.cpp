@@ -57,7 +57,8 @@ void FrameProfiler::Initialize(const Renderer& renderer)
         << "\nvendor=" << glText(GL_VENDOR) << "\nrenderer=" << glText(GL_RENDERER)
         << "\nopengl=" << glText(GL_VERSION) << "\ninitial_resolution=" << renderer.Width() << "x"
         << renderer.Height() << "\ncache_directory=" << RuntimeFiles::Utf8(renderer.CacheDirectory())
-        << "\ntimer_request_ms=16\ntiming=CPU wall-clock; GPU execution NOT measured; swap may include "
+        << "\nwindow_backend=GLFW 3.4 Win32\ntimer_request_ms=16\nrequested_swap_interval=0"
+        << "\ntiming=CPU wall-clock; GPU execution NOT measured; swap may include "
            "synchronization"
         << "\ndraw_definition=actual glDrawArrays and glDrawArraysInstanced calls; HUD glCallList separate"
         << "\nfile_policy=background writer; queue 256 packets; overflow drops logs; flush about once per "

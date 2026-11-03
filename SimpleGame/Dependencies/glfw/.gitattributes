@@ -1,0 +1,5 @@
+# Preserve the upstream bytes and its formatting conventions.
+src/** text eol=lf -whitespace
+include/** text eol=lf -whitespace
+LICENSE.md text eol=lf -whitespace
+README.md text eol=lf -whitespace

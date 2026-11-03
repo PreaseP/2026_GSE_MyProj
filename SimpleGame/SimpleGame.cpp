@@ -13,7 +13,8 @@ but WITHOUT ANY WARRANTY.
 #include "MonitoringSnapshot.h"
 #include "MonitoringPublisher.h"
 #include "StartMenu.h"
-#include "Dependencies/freeglut.h"
+#define GLFW_INCLUDE_NONE
+#include "Dependencies/glfw/include/GLFW/glfw3.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -29,6 +30,9 @@ but WITHOUT ANY WARRANTY.
 
 namespace
 {
+    GLFWwindow* window = nullptr;
+    int windowWidth = 1280, windowHeight = 800, framebufferWidth = 1280, framebufferHeight = 800;
+    bool iconified = false, pointerDirty = true;
     std::unique_ptr<Renderer> renderer;
     std::unique_ptr<KoreanText> koreanText;
     std::unique_ptr<KoreanText> menuText;
@@ -55,13 +59,13 @@ namespace
     {
         switch (key)
         {
-            case GLUT_KEY_LEFT:
+            case GLFW_KEY_LEFT:
                 return 0;
-            case GLUT_KEY_RIGHT:
+            case GLFW_KEY_RIGHT:
                 return 1;
-            case GLUT_KEY_UP:
+            case GLFW_KEY_UP:
                 return 2;
-            case GLUT_KEY_DOWN:
+            case GLFW_KEY_DOWN:
                 return 3;
             default:
                 return -1;
@@ -135,7 +139,7 @@ namespace
     {
         if (action == StartMenu::Action::Quit)
         {
-            glutLeaveMainLoop();
+            glfwSetWindowShouldClose(window, GLFW_TRUE);
             return;
         }
         if (action == StartMenu::Action::Resume && world)
@@ -220,7 +224,6 @@ namespace
             startMenu.Notice(L"게임을 준비하지 못했습니다. 다시 시도해 주세요.");
             std::cerr << "Game initialization failed: " << error.what() << "\n";
         }
-        glutPostRedisplay();
     }
 
     void RenderScene()
@@ -235,7 +238,7 @@ namespace
             koreanText->BeginFrame();
             menuText->BeginFrame();
             startMenu.Draw(renderer->Width(), renderer->Height(), *koreanText, *menuText);
-            glutSwapBuffers();
+            glfwSwapBuffers(window);
             return;
         }
 
@@ -276,12 +279,12 @@ namespace
             startMenu.Draw(renderer->Width(), renderer->Height(), *koreanText, *menuText);
         }
         timing.hudMs = elapsed();
-        glutSwapBuffers();
+        glfwSwapBuffers(window);
         timing.swapMs = elapsed();
         profiler.EndFrame(*renderer, timing, *world, koreanText ? koreanText->FrameCalls() : 0, paused);
     }
 
-    void Tick(int)
+    void Tick()
     {
         if (!renderer)
         {
@@ -343,21 +346,15 @@ namespace
                     std::chrono::duration<double, std::milli>(Clock::now() - updateStarted).count());
             }
         }
-        if (visible)
-        {
-            glutPostRedisplay();
-        }
         if (world && now >= nextSnapshot)
         {
             monitor.Publish(MonitoringSnapshot::Serialize(world->Society(), paused, world->Seed(),
                                                           monitorSession, ++snapshotSequence));
             nextSnapshot = now + std::chrono::milliseconds(500);
         }
-
-        glutTimerFunc(16, Tick, 0);
     }
 
-    void KeyDown(unsigned char key, int, int)
+    void KeyDown(unsigned char key, int mods)
     {
         const bool first = !keys[key];
         keys[key] = true;
@@ -375,7 +372,7 @@ namespace
             }
             else if (key == 's' || key == 'S' || key == 9)
             {
-                startMenu.Move(key == 9 && (glutGetModifiers() & GLUT_ACTIVE_SHIFT) ? -1 : 1);
+                startMenu.Move(key == 9 && (mods & GLFW_MOD_SHIFT) ? -1 : 1);
             }
             else if (key == 13 || key == ' ')
             {
@@ -385,7 +382,6 @@ namespace
             {
                 HandleMenuAction(startMenu.Back());
             }
-            glutPostRedisplay();
             return;
         }
 
@@ -480,54 +476,96 @@ namespace
         }
     }
 
-    void KeyUp(unsigned char key, int, int)
-    {
-        keys[key] = false;
-    }
-
-    void SpecialDown(int key, int, int)
+    void SpecialDown(int key, int index)
     {
         if (!world || paused)
         {
-            if (key == GLUT_KEY_UP || key == GLUT_KEY_DOWN || key == GLUT_KEY_LEFT || key == GLUT_KEY_RIGHT)
+            startMenu.Move(key == GLFW_KEY_UP || key == GLFW_KEY_LEFT ? -1 : 1);
+            return;
+        }
+        if (world->Interaction().Modal())
+        {
+            if (key == GLFW_KEY_UP || key == GLFW_KEY_DOWN)
             {
-                startMenu.Move(key == GLUT_KEY_UP || key == GLUT_KEY_LEFT ? -1 : 1);
-                glutPostRedisplay();
+                world->Interaction().SelectOffer(key == GLFW_KEY_UP ? -1 : 1);
             }
             return;
         }
-        int index = ArrowIndex(key);
-
-        if (index >= 0)
-        {
-            if (world->Interaction().Modal())
-            {
-                if (key == GLUT_KEY_UP || key == GLUT_KEY_DOWN)
-                {
-                    world->Interaction().SelectOffer(key == GLUT_KEY_UP ? -1 : 1);
-                }
-                return;
-            }
-            world->Interaction().CancelMovement();
-            arrows[index] = true;
-        }
+        world->Interaction().CancelMovement();
+        arrows[index] = true;
     }
 
-    void SpecialUp(int key, int, int)
+    unsigned char ActionKey(int key)
     {
-        int index = ArrowIndex(key);
-
-        if (index >= 0)
+        if (key >= GLFW_KEY_A && key <= GLFW_KEY_Z)
         {
-            arrows[index] = false;
+            return static_cast<unsigned char>('a' + key - GLFW_KEY_A);
+        }
+        switch (key)
+        {
+            case GLFW_KEY_TAB:
+                return 9;
+            case GLFW_KEY_ENTER:
+            case GLFW_KEY_KP_ENTER:
+                return 13;
+            case GLFW_KEY_ESCAPE:
+                return 27;
+            case GLFW_KEY_SPACE:
+                return ' ';
+            case GLFW_KEY_LEFT_BRACKET:
+                return '[';
+            case GLFW_KEY_RIGHT_BRACKET:
+                return ']';
+            case GLFW_KEY_EQUAL:
+            case GLFW_KEY_KP_ADD:
+                return '=';
+            case GLFW_KEY_MINUS:
+            case GLFW_KEY_KP_SUBTRACT:
+                return '-';
+            default:
+                return 0;
         }
     }
 
-    void MouseWheel(int, int direction, int, int)
+    void KeyEvent(GLFWwindow*, int key, int, int action, int mods)
+    {
+        if (action == GLFW_REPEAT)
+        {
+            return;
+        }
+        const int arrow = ArrowIndex(key);
+        const auto mapped = ActionKey(key);
+        if (action == GLFW_RELEASE)
+        {
+            if (arrow >= 0)
+            {
+                arrows[arrow] = false;
+            }
+            if (mapped)
+            {
+                keys[mapped] = false;
+            }
+            return;
+        }
+        if (action != GLFW_PRESS || (mods & (GLFW_MOD_CONTROL | GLFW_MOD_ALT | GLFW_MOD_SUPER)))
+        {
+            return;
+        }
+        if (arrow >= 0)
+        {
+            SpecialDown(key, arrow);
+        }
+        else if (mapped)
+        {
+            KeyDown(mapped, mods);
+        }
+    }
+
+    void MouseWheel(GLFWwindow*, double, double direction)
     {
         if (world && !paused && !world->Interaction().Modal())
         {
-            world->Zoom(direction * .1f);
+            world->Zoom(static_cast<float>(direction * .1));
         }
     }
 
@@ -536,33 +574,43 @@ namespace
         if ((!world || paused) && renderer)
         {
             startMenu.Hover(x, y, renderer->Width(), renderer->Height());
-            glutPostRedisplay();
         }
         else if (world && renderer)
         {
             world->Interaction().Pointer(x, y, *world, renderer->Width(), renderer->Height());
-            glutPostRedisplay();
         }
     }
 
-    void MouseClick(int button, int state, int x, int y)
+    void CursorPixels(int& x, int& y)
     {
-        if ((!world || paused) && renderer && button == GLUT_LEFT_BUTTON && state == GLUT_DOWN)
+        double px = 0, py = 0;
+        glfwGetCursorPos(window, &px, &py);
+        x = static_cast<int>(std::floor(px * renderer->Width() / (std::max)(1, windowWidth)));
+        y = static_cast<int>(std::floor(py * renderer->Height() / (std::max)(1, windowHeight)));
+    }
+
+    void MouseClick(GLFWwindow*, int button, int action, int)
+    {
+        if (!renderer || action != GLFW_PRESS ||
+            (button != GLFW_MOUSE_BUTTON_LEFT && button != GLFW_MOUSE_BUTTON_RIGHT))
+        {
+            return;
+        }
+        int x, y;
+        CursorPixels(x, y);
+        if ((!world || paused) && button == GLFW_MOUSE_BUTTON_LEFT)
         {
             HandleMenuAction(startMenu.Click(x, y, renderer->Width(), renderer->Height()));
-            glutPostRedisplay();
         }
-        else if (world && !paused && renderer && state == GLUT_DOWN &&
-                 (button == GLUT_LEFT_BUTTON || button == GLUT_RIGHT_BUTTON))
+        else if (world && !paused)
         {
             const bool wasModal = world->Interaction().Modal();
-            world->Interaction().Click(button == GLUT_RIGHT_BUTTON, x, y, *world, renderer->Width(),
+            world->Interaction().Click(button == GLFW_MOUSE_BUTTON_RIGHT, x, y, *world, renderer->Width(),
                                        renderer->Height());
             if (world->Interaction().Modal() != wasModal)
             {
                 ClearInput();
             }
-            glutPostRedisplay();
         }
     }
 
@@ -578,9 +626,15 @@ namespace
         }
     }
 
-    void Visibility(int state)
+    void UpdateVisibility()
     {
-        visible = state == GLUT_VISIBLE;
+        const bool drawable = !iconified && framebufferWidth > 0 && framebufferHeight > 0;
+        if (drawable == visible)
+        {
+            return;
+        }
+        visible = drawable;
+        pointerDirty = visible;
         if (profilerReady)
         {
             profiler.Reset();
@@ -593,14 +647,69 @@ namespace
         }
     }
 
-    void Entry(int state)
+    void Entry(GLFWwindow*, int entered)
     {
-        if (state == GLUT_LEFT)
+        pointerDirty = entered == GLFW_TRUE;
+        if (!entered)
         {
             ClearInput();
             if (world)
             {
                 world->Interaction().Leave();
+            }
+        }
+    }
+
+    void RunLoop()
+    {
+        const auto interval = std::chrono::milliseconds(16);
+        auto nextFrame = Clock::now();
+        while (!glfwWindowShouldClose(window))
+        {
+            const auto now = Clock::now();
+            if (now < nextFrame)
+            {
+                // GLFW's Win32 wait truncates to milliseconds; round up to avoid a sub-ms spin.
+                const double waitMs =
+                    std::ceil(std::chrono::duration<double, std::milli>(nextFrame - now).count());
+                glfwWaitEventsTimeout((waitMs + .001) / 1000.0);
+                continue;
+            }
+            glfwPollEvents();
+            if (glfwWindowShouldClose(window))
+            {
+                break;
+            }
+            // Keep the cadence after a short wake-up delay, and skip overdue slots after a slow frame.
+            const auto started = Clock::now();
+            nextFrame += interval;
+            if (nextFrame <= started)
+            {
+                nextFrame = started + interval;
+            }
+            UpdateVisibility();
+            if (visible)
+            {
+                if (renderer->Width() != framebufferWidth || renderer->Height() != framebufferHeight)
+                {
+                    Reshape(framebufferWidth, framebufferHeight);
+                    pointerDirty = true;
+                }
+                if (pointerDirty)
+                {
+                    pointerDirty = false;
+                    if (glfwGetWindowAttrib(window, GLFW_HOVERED))
+                    {
+                        int x, y;
+                        CursorPixels(x, y);
+                        MouseMotion(x, y);
+                    }
+                }
+            }
+            Tick();
+            if (visible)
+            {
+                RenderScene();
             }
         }
     }
@@ -616,25 +725,53 @@ namespace
         koreanText.reset();
         renderer.reset();
     }
+
+    struct GlfwSession
+    {
+        ~GlfwSession()
+        {
+            Close(); // WGL font lists and GPU objects need a current context.
+            if (window)
+            {
+                glfwDestroyWindow(window);
+            }
+            glfwTerminate();
+        }
+    };
 } // namespace
 
-int main(int argc, char** argv)
+int main()
 {
     SetConsoleOutputCP(CP_UTF8);
-    glutInit(&argc, argv);
-    glutInitContextVersion(3, 3);
-    glutInitContextProfile(GLUT_COMPATIBILITY_PROFILE);
-    glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA | GLUT_DEPTH);
-    glutInitWindowSize(1280, 800);
-    const int window = glutCreateWindow("");
+    glfwSetErrorCallback(
+        [](int code, const char* message)
+        {
+            std::cerr << "GLFW " << code << ": " << message << '\n';
+        });
+    glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_WIN32);
+    if (!glfwInit())
+    {
+        return 1;
+    }
+    const GlfwSession session;
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_COMPAT_PROFILE);
+    glfwWindowHint(GLFW_CONTEXT_CREATION_API, GLFW_NATIVE_CONTEXT_API); // Windows bitmap fonts use WGL.
+    glfwWindowHint(GLFW_DOUBLEBUFFER, GLFW_TRUE);
+    glfwWindowHint(GLFW_DEPTH_BITS, 24);
+    window =
+        glfwCreateWindow(windowWidth, windowHeight, u8"전승의 도시 | 살아가는 오픈월드", nullptr, nullptr);
 
-    if (window <= 0)
+    if (!window)
     {
         return 1;
     }
 
-    SetWindowTextW(WindowFromDC(wglGetCurrentDC()), L"전승의 도시 | 살아가는 오픈월드");
-    glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE, GLUT_ACTION_GLUTMAINLOOP_RETURNS);
+    glfwMakeContextCurrent(window);
+    glfwSwapInterval(0); // The 16 ms loop paces presentation; avoid adding a second wait.
+    glfwGetWindowSize(window, &windowWidth, &windowHeight);
+    glfwGetFramebufferSize(window, &framebufferWidth, &framebufferHeight);
     glewExperimental = GL_TRUE;
     const GLenum result = glewInit();
 
@@ -642,17 +779,14 @@ int main(int argc, char** argv)
     {
         std::cerr << u8"OpenGL 3.3 호환 모드가 필요합니다. 그래픽 드라이버를 확인해 주세요. 초기화 코드: "
                   << result << "\n";
-        glutDestroyWindow(window);
         return 1;
     }
 
-    renderer.reset(new Renderer(1280, 800));
+    renderer.reset(new Renderer(framebufferWidth, framebufferHeight));
 
     if (!renderer->IsInitialized())
     {
         std::cerr << u8"렌더러 초기화에 실패했습니다. 실행 파일 옆 Shaders 폴더를 확인해 주세요.\n";
-        renderer.reset();
-        glutDestroyWindow(window);
         return 1;
     }
 
@@ -662,32 +796,44 @@ int main(int argc, char** argv)
     if (!koreanText->IsInitialized() || !menuText->IsInitialized())
     {
         std::cerr << u8"한글 글꼴을 초기화하지 못했습니다. 윈도우 글꼴 설정을 확인해 주세요.\n";
-        menuText.reset();
-        koreanText.reset();
-        renderer.reset();
-        glutDestroyWindow(window);
         return 1;
     }
 
-    glutDisplayFunc(RenderScene);
-    glutReshapeFunc(Reshape);
-    glutKeyboardFunc(KeyDown);
-    glutKeyboardUpFunc(KeyUp);
-    glutSpecialFunc(SpecialDown);
-    glutSpecialUpFunc(SpecialUp);
-    glutMouseWheelFunc(MouseWheel);
-    glutMouseFunc(MouseClick);
-    glutPassiveMotionFunc(MouseMotion);
-    glutMotionFunc(MouseMotion);
-    glutVisibilityFunc(Visibility);
-    glutEntryFunc(Entry);
-    glutCloseFunc(Close);
-    glutIgnoreKeyRepeat(1);
-    glutSetCursor(GLUT_CURSOR_LEFT_ARROW);
+    glfwSetKeyCallback(window, KeyEvent);
+    glfwSetScrollCallback(window, MouseWheel);
+    glfwSetMouseButtonCallback(window, MouseClick);
+    glfwSetCursorPosCallback(window,
+                             [](GLFWwindow*, double, double)
+                             {
+                                 pointerDirty = true;
+                             });
+    glfwSetCursorEnterCallback(window, Entry);
+    glfwSetWindowFocusCallback(window,
+                               [](GLFWwindow*, int focused)
+                               {
+                                   Entry(nullptr, focused);
+                               });
+    glfwSetWindowIconifyCallback(window,
+                                 [](GLFWwindow*, int state)
+                                 {
+                                     iconified = state == GLFW_TRUE;
+                                 });
+    glfwSetWindowSizeCallback(window,
+                              [](GLFWwindow*, int width, int height)
+                              {
+                                  windowWidth = width;
+                                  windowHeight = height;
+                                  pointerDirty = true;
+                              });
+    glfwSetFramebufferSizeCallback(window,
+                                   [](GLFWwindow*, int width, int height)
+                                   {
+                                       framebufferWidth = width;
+                                       framebufferHeight = height;
+                                   });
     saves.Initialize();
     RefreshMenuState();
     previous = Clock::now();
-    glutTimerFunc(16, Tick, 0);
     std::cout << u8"이동: WASD/방향키 | 달리기: 스페이스 | 확대·축소: 휠 | 청크 경계: C | 훈련 재시작: R | "
                  u8"도움말: H | 정지 메뉴: Esc\n";
     std::cout << u8"후처리: P | 빛 번짐: B | 비넷: V | 가장자리 흐림: F | 노출 감소/증가: [ / ]\n";
@@ -697,10 +843,14 @@ int main(int argc, char** argv)
     std::cout
         << u8"성능 로그: 약 1초 간격 | DrawCall은 월드·후처리 glDraw* 호출 횟수 (HUD glCallList 제외)\n";
     std::cout << u8"모니터링: monitoring/start_monitor.cmd → http://127.0.0.1:8765 (JSON 0.5초 간격)\n";
-    glutMainLoop();
+    RunLoop();
     saves.Wait();
     monitor.Stop();
+    if (profilerReady)
+    {
+        profiler.FlushFiles();
+    }
     profiler.Shutdown();
-    // Close callback releases GPU objects while the context still exists.
+    profilerReady = false;
     return 0;
 }

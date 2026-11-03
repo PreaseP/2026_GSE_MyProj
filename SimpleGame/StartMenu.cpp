@@ -1,7 +1,6 @@
 #include "stdafx.h"
 #include "StartMenu.h"
 #include "KoreanText.h"
-#include "Dependencies/freeglut.h"
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -375,15 +374,21 @@ void StartMenu::Draw(int width, int height, KoreanText& text, KoreanText& largeT
     Rect(110, 139, 45, 3, cyan);
 
     glColor3f(white.r, white.g, white.b);
-    glPushMatrix();
-    glTranslatef(108, 244, 0);
-    glScalef(.64f, -.64f, 1);
     glLineWidth(2);
-    for (const unsigned char c : std::string("EQUAL"))
+    // Title strokes in the menu's existing virtual canvas, submitted as one batch.
+    constexpr float title[][4] = {
+        {40, 0, 0, 0},     {0, 0, 0, 64},      {0, 64, 40, 64},    {0, 32, 33, 32},                       // E
+        {58, 0, 100, 0},   {100, 0, 100, 64},  {100, 64, 58, 64},  {58, 64, 58, 0},    {82, 46, 106, 69}, // Q
+        {120, 0, 120, 57}, {120, 57, 127, 64}, {127, 64, 155, 64}, {155, 64, 162, 57}, {162, 57, 162, 0}, // U
+        {178, 64, 201, 0}, {201, 0, 224, 64},  {187, 39, 215, 39},                                        // A
+        {241, 0, 241, 64}, {241, 64, 282, 64}};                                                           // L
+    glBegin(GL_LINES);
+    for (const auto& stroke : title)
     {
-        glutStrokeCharacter(GLUT_STROKE_ROMAN, c);
+        glVertex2f(110 + stroke[0] * 1.05f, 178 + stroke[1]);
+        glVertex2f(110 + stroke[2] * 1.05f, 178 + stroke[3]);
     }
-    glPopMatrix();
+    glEnd();
     glLineWidth(1);
 
     const Page shown = page == Page::Confirm ? returnPage : page;
