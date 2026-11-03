@@ -90,8 +90,18 @@ ModelLibrary::ModelLibrary()
             std::ifstream file((candidate + L"assets.json").c_str());
             if (file)
             {
-                root = candidate;
-                break;
+                if (root.empty())
+                {
+                    root = candidate; // Nearest deployed assets remain the packaged fallback.
+                }
+                const auto project = base + L"SimpleGame/SimpleGame.vcxproj";
+                const DWORD attributes = GetFileAttributesW(project.c_str());
+                if (attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY))
+                {
+                    // Development exports may be newer than the last executable-side copy.
+                    root = candidate;
+                    break;
+                }
             }
             base += L"../";
         }

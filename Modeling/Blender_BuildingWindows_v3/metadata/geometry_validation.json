@@ -1,0 +1,54 @@
+{
+  "status": "PASS",
+  "windowsValidated": 87,
+  "checks": [
+    "Every opening checked by a ray against the real wall mesh, before glass",
+    "Recess depth 0.19m within 0.0001m",
+    "Shell is a closed manifold after applying all opening cuts",
+    "All window metadata, material states and shared geometry references resolve"
+  ],
+  "buildings": [
+    {
+      "building": "ENV_Building_Habitat",
+      "windowCount": 19,
+      "allWindowsHaveActualRecess": true,
+      "maxRecessErrorM": 1.764297575257423e-07,
+      "shellClosedManifold": true,
+      "linkedGeometryPerModule": {
+        "Habitat_Casement": 1
+      }
+    },
+    {
+      "building": "ENV_Building_EternaLab",
+      "windowCount": 40,
+      "allWindowsHaveActualRecess": true,
+      "maxRecessErrorM": 1.8119812011940795e-07,
+      "shellClosedManifold": true,
+      "linkedGeometryPerModule": {
+        "Lab_Tall": 1
+      }
+    },
+    {
+      "building": "ENV_Building_AbandonedFactory",
+      "windowCount": 20,
+      "allWindowsHaveActualRecess": true,
+      "maxRecessErrorM": 1.764297485329358e-07,
+      "shellClosedManifold": true,
+      "linkedGeometryPerModule": {
+        "Factory_Grid": 1,
+        "Factory_Clerestory": 1
+      }
+    },
+    {
+      "building": "ENV_Building_OutskirtsWorkshop",
+      "windowCount": 8,
+      "allWindowsHaveActualRecess": true,
+      "maxRecessErrorM": 2.9563904707652355e-07,
+      "shellClosedManifold": true,
+      "linkedGeometryPerModule": {
+        "Workshop_Narrow": 1,
+        "Workshop_Wide": 1
+      }
+    }
+  ]
+}

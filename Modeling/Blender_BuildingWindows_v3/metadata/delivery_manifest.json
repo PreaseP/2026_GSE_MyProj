@@ -1,0 +1,158 @@
+{
+  "version": "3.0.0",
+  "buildingCount": 4,
+  "windowCount": 87,
+  "moduleCount": 6,
+  "files": [
+    {
+      "file": "blend/Building_Window_Library.blend",
+      "bytes": 194217,
+      "sha256": "35b351d04bd6e2068ee602dc1fb6542ba184f55d936fe0adf309a60bf1917a02"
+    },
+    {
+      "file": "blend/ENV_Building_AbandonedFactory.blend",
+      "bytes": 122141,
+      "sha256": "3b08ac5401d8400dc202ca2e7c72eecbd876387713bcdd0471cd3c02a39ba7a3"
+    },
+    {
+      "file": "blend/ENV_Building_EternaLab.blend",
+      "bytes": 127819,
+      "sha256": "55d17d262e72e15618c1008d63247cbf005cb174baa111926f0a8fc5dab8fd15"
+    },
+    {
+      "file": "blend/ENV_Building_Habitat.blend",
+      "bytes": 116306,
+      "sha256": "bdc40b0b635d68296144515147c38c33195e8bf0706ed0427f16a53d52c3abc0"
+    },
+    {
+      "file": "blend/ENV_Building_OutskirtsWorkshop.blend",
+      "bytes": 116234,
+      "sha256": "211276badaff478a7d386ba928d1a8f62f9745e40858fbfe6a3c34ddda0f9e08"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_AbandonedFactory.glb",
+      "bytes": 114800,
+      "sha256": "baad4e7971ac20597b6c2cb46a6004d5ed892cbb0f47dd0b3a672adee3133624"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_EternaLab.glb",
+      "bytes": 100748,
+      "sha256": "ec4dd16238736e8b676899e0d89e43c40188ff4c12d39ba79da52121f8370ec5"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_Habitat.glb",
+      "bytes": 68928,
+      "sha256": "fb0ec3800e8d4833f1213d43762df4cec3b648032c6ba1fdce4767dcd053d135"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_OutskirtsWorkshop.glb",
+      "bytes": 98684,
+      "sha256": "e404d1315af50c16d85ab2be403884cf7cd300711208f3b51e5c62fdd9e028df"
+    },
+    {
+      "file": "exports/modules/ENV_Window_Factory_Clerestory.glb",
+      "bytes": 35276,
+      "sha256": "9f4e4be0faa86101f52d57ce1074402d3b1bb4d9308a6e054d36eda3cbb82f24"
+    },
+    {
+      "file": "exports/modules/ENV_Window_Factory_Grid.glb",
+      "bytes": 38588,
+      "sha256": "6f2772a0d094a2b08df07db6505b13b6f14f89fed73815a754207ca136acde3e"
+    },
+    {
+      "file": "exports/modules/ENV_Window_Habitat_Casement.glb",
+      "bytes": 30256,
+      "sha256": "49289691201bb712bb6603c7fbde6cad521cc1d2c94b0e9f27b0c9f2d5ae5794"
+    },
+    {
+      "file": "exports/modules/ENV_Window_Lab_Tall.glb",
+      "bytes": 30232,
+      "sha256": "f5f4d8cc8f82baa543473270993ef9a141dd5ef4ccb40ea568b8cc5bf72c8e5e"
+    },
+    {
+      "file": "exports/modules/ENV_Window_Workshop_Narrow.glb",
+      "bytes": 31932,
+      "sha256": "c3afdf6799151fc9a544c95d6afdbc802076cb1c406da08ff8ae5e9fb13ef965"
+    },
+    {
+      "file": "exports/modules/ENV_Window_Workshop_Wide.glb",
+      "bytes": 35228,
+      "sha256": "d2786bba18a851132f5b256e4349f139bf08294ed083f77519fee72ecda14547"
+    },
+    {
+      "file": "metadata/export_validation.json",
+      "bytes": 2974,
+      "sha256": "a8e08d1d1ea4584d33c4c174282fdc73d6653f5ea9b961deb38b853f889eff6e"
+    },
+    {
+      "file": "metadata/geometry_validation.json",
+      "bytes": 1591,
+      "sha256": "34f009a1abf67ab0de229a7ea2058cbdafe93f526b38e80c88ca1a8b16213ade"
+    },
+    {
+      "file": "metadata/window_catalog.json",
+      "bytes": 46658,
+      "sha256": "eeb4607be955168239059190aaee2325e9d403b22deeed1e19c1967eb3631afd"
+    },
+    {
+      "file": "previews/Building_Windows_Overview.png",
+      "bytes": 1204490,
+      "sha256": "bfed31be6f6bea7f10dbe6656ef864053bb2e4326c89f91518dbd0317056f6e9"
+    },
+    {
+      "file": "previews/ENV_Building_AbandonedFactory.png",
+      "bytes": 944124,
+      "sha256": "7bf9f5918002c3a145c863e63e3c9e6f067fe28956e9a8e8d12e1a1f1e729196"
+    },
+    {
+      "file": "previews/ENV_Building_AbandonedFactory_Rear.png",
+      "bytes": 917805,
+      "sha256": "fe1dcb4f22edc44d321f89f1c67c627a63be5d65cc16c83c5094c033345ffebd"
+    },
+    {
+      "file": "previews/ENV_Building_EternaLab.png",
+      "bytes": 961539,
+      "sha256": "f1d651afa27f1c10715c7cc07f3ba79edc5e13622edd2996b5a33c0f1bb7905d"
+    },
+    {
+      "file": "previews/ENV_Building_EternaLab_Rear.png",
+      "bytes": 934446,
+      "sha256": "c63d5448acb54e8c73e3a1e9f44ff42cabb3abd597197d2c7c95ff493bb86ad3"
+    },
+    {
+      "file": "previews/ENV_Building_Habitat.png",
+      "bytes": 936108,
+      "sha256": "16a2cc87cbff6b29531c3cf2541c382612e0db9a332699cfc2701888c54f4fce"
+    },
+    {
+      "file": "previews/ENV_Building_Habitat_Rear.png",
+      "bytes": 907381,
+      "sha256": "ca74ca44386ade2daae393a829890c4387e4251484cd2e4ef8c99ff8ba44cba1"
+    },
+    {
+      "file": "previews/ENV_Building_OutskirtsWorkshop.png",
+      "bytes": 892029,
+      "sha256": "686a95584368661c9004f8754cdc8371de8294f91aa1acf66bc8a775b5a2058b"
+    },
+    {
+      "file": "previews/ENV_Building_OutskirtsWorkshop_Rear.png",
+      "bytes": 858714,
+      "sha256": "08428b303bdae34ed3b935350e98c0a81c8c1806e457357c05552e7bd44a8f85"
+    },
+    {
+      "file": "previews/Window_Modules.png",
+      "bytes": 929102,
+      "sha256": "2c7b1b3dc3548d02891475cf70c9215af53e201a8a7d84661b4c94501b0e7a14"
+    },
+    {
+      "file": "previews/Window_Recess_Closeup.png",
+      "bytes": 1054582,
+      "sha256": "318506d328d27cbc7a6d2a18e04a438e235758445eb7585b3fef87bf3788fd04"
+    },
+    {
+      "file": "README.md",
+      "bytes": 5026,
+      "sha256": "ce268c8b191da2c06adfc48e022236e83d31751f2d892a65fe7084ee386524c8"
+    }
+  ]
+}

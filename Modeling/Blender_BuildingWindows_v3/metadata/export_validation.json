@@ -1,0 +1,93 @@
+{
+  "status": "PASS",
+  "glbFilesChecked": 10,
+  "checks": [
+    "GLB headers and binary lengths",
+    "Finite positions and normalized normals",
+    "Valid indices and nondegenerate triangles",
+    "Valid material references",
+    "All 87 window node names and state/module extras preserved"
+  ],
+  "files": [
+    {
+      "file": "exports/buildings/ENV_Building_AbandonedFactory.glb",
+      "meshCount": 6,
+      "nodeCount": 22,
+      "trianglesStored": 2332,
+      "bytes": 114800,
+      "sha256": "baad4e7971ac20597b6c2cb46a6004d5ed892cbb0f47dd0b3a672adee3133624"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_EternaLab.glb",
+      "meshCount": 5,
+      "nodeCount": 42,
+      "trianglesStored": 2004,
+      "bytes": 100748,
+      "sha256": "ec4dd16238736e8b676899e0d89e43c40188ff4c12d39ba79da52121f8370ec5"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_Habitat.glb",
+      "meshCount": 5,
+      "nodeCount": 21,
+      "trianglesStored": 1548,
+      "bytes": 68928,
+      "sha256": "fb0ec3800e8d4833f1213d43762df4cec3b648032c6ba1fdce4767dcd053d135"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_OutskirtsWorkshop.glb",
+      "meshCount": 6,
+      "nodeCount": 10,
+      "trianglesStored": 2040,
+      "bytes": 98684,
+      "sha256": "e404d1315af50c16d85ab2be403884cf7cd300711208f3b51e5c62fdd9e028df"
+    },
+    {
+      "file": "exports/modules/ENV_Window_Factory_Clerestory.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 412,
+      "bytes": 35276,
+      "sha256": "9f4e4be0faa86101f52d57ce1074402d3b1bb4d9308a6e054d36eda3cbb82f24"
+    },
+    {
+      "file": "exports/modules/ENV_Window_Factory_Grid.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 456,
+      "bytes": 38588,
+      "sha256": "6f2772a0d094a2b08df07db6505b13b6f14f89fed73815a754207ca136acde3e"
+    },
+    {
+      "file": "exports/modules/ENV_Window_Habitat_Casement.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 344,
+      "bytes": 30256,
+      "sha256": "49289691201bb712bb6603c7fbde6cad521cc1d2c94b0e9f27b0c9f2d5ae5794"
+    },
+    {
+      "file": "exports/modules/ENV_Window_Lab_Tall.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 344,
+      "bytes": 30232,
+      "sha256": "f5f4d8cc8f82baa543473270993ef9a141dd5ef4ccb40ea568b8cc5bf72c8e5e"
+    },
+    {
+      "file": "exports/modules/ENV_Window_Workshop_Narrow.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 368,
+      "bytes": 31932,
+      "sha256": "c3afdf6799151fc9a544c95d6afdbc802076cb1c406da08ff8ae5e9fb13ef965"
+    },
+    {
+      "file": "exports/modules/ENV_Window_Workshop_Wide.glb",
+      "meshCount": 1,
+      "nodeCount": 1,
+      "trianglesStored": 412,
+      "bytes": 35228,
+      "sha256": "d2786bba18a851132f5b256e4349f139bf08294ed083f77519fee72ecda14547"
+    }
+  ]
+}

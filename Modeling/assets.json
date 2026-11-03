@@ -3,10 +3,16 @@
   "units_per_meter": 20,
   "motion_report": "Blender_Rigged_v2/metadata/work_report.json",
   "assets": {
-    "ENV_Building_AbandonedFactory": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Building_AbandonedFactory.glb",
-    "ENV_Building_EternaLab": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Building_EternaLab.glb",
-    "ENV_Building_Habitat": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Building_Habitat.glb",
-    "ENV_Building_OutskirtsWorkshop": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Building_OutskirtsWorkshop.glb",
+    "ENV_Building_AbandonedFactory": "Blender_BuildingWindows_v3/exports/buildings/ENV_Building_AbandonedFactory.glb",
+    "ENV_Building_EternaLab": "Blender_BuildingWindows_v3/exports/buildings/ENV_Building_EternaLab.glb",
+    "ENV_Building_Habitat": "Blender_BuildingWindows_v3/exports/buildings/ENV_Building_Habitat.glb",
+    "ENV_Building_OutskirtsWorkshop": "Blender_BuildingWindows_v3/exports/buildings/ENV_Building_OutskirtsWorkshop.glb",
+    "ENV_Window_Factory_Clerestory": "Blender_BuildingWindows_v3/exports/modules/ENV_Window_Factory_Clerestory.glb",
+    "ENV_Window_Factory_Grid": "Blender_BuildingWindows_v3/exports/modules/ENV_Window_Factory_Grid.glb",
+    "ENV_Window_Habitat_Casement": "Blender_BuildingWindows_v3/exports/modules/ENV_Window_Habitat_Casement.glb",
+    "ENV_Window_Lab_Tall": "Blender_BuildingWindows_v3/exports/modules/ENV_Window_Lab_Tall.glb",
+    "ENV_Window_Workshop_Narrow": "Blender_BuildingWindows_v3/exports/modules/ENV_Window_Workshop_Narrow.glb",
+    "ENV_Window_Workshop_Wide": "Blender_BuildingWindows_v3/exports/modules/ENV_Window_Workshop_Wide.glb",
     "ENV_Bush": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Bush.glb",
     "ENV_Grass_Clump": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Grass_Clump.glb",
     "ENV_Grass_Dry": "LowPoly_Cyberpunk_v1/meshes/environment/ENV_Grass_Dry.glb",
@@ -45,6 +51,14 @@
       "ENV_Building_EternaLab",
       "ENV_Building_AbandonedFactory",
       "ENV_Building_OutskirtsWorkshop"
+    ],
+    "windows": [
+      "ENV_Window_Habitat_Casement",
+      "ENV_Window_Lab_Tall",
+      "ENV_Window_Factory_Grid",
+      "ENV_Window_Factory_Clerestory",
+      "ENV_Window_Workshop_Narrow",
+      "ENV_Window_Workshop_Wide"
     ],
     "streetlights": [
       "ENV_Prop_Streetlight"
