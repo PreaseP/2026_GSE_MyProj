@@ -44,23 +44,46 @@ namespace
         assert(Tick(state, 2, .1f, true, true, false) == Decision::Task); // Danger interrupts interaction.
         assert(Tick(state, 2, .1f, false, false, true) == Decision::Task);
         assert(state.remaining == remaining);
-        assert(Tick(state, 2, .1f, false, false, false, true) == Decision::Idle);
+        assert(Tick(state, 2, .1f, false, false, false) == Decision::Idle);
         assert(state.remaining < remaining); // A completed stop does not repeatedly restart spacing.
-        assert(Tick(state, 2, .1f, false, true, false, true) == Decision::Interact);
-        assert(Tick(state, 2, .1f, true, false, false, true) == Decision::Task);
+        assert(Tick(state, 2, .1f, false, true, false) == Decision::Interact);
+        assert(Tick(state, 2, .1f, true, false, false) == Decision::Task);
         state.waiting = false;
         state.remaining = 1;
-        assert(Tick(state, 2, .1f, false, false, false, true) == Decision::Wander);
+        assert(Tick(state, 2, .1f, false, false, false) == Decision::Wander);
         assert(state.remaining < 1); // Nearby NPCs cannot steal an in-progress movement tick.
-        assert(Tick(state, 2, .1f, false, false, true, true) == Decision::Task);
-        state.remaining = .05f;
-        assert(Tick(state, 2, .1f, false, false, false, true) == Decision::Separate);
-        assert(state.waiting && state.remaining == 5 && state.settleTime < 2);
-        for (int tick = 0; tick < 30; ++tick)
+        assert(Tick(state, 2, .1f, false, false, true) == Decision::Task);
+        int moves = 0;
+        for (unsigned roll = 0; roll < 100; ++roll)
         {
-            Tick(state, 2, .1f, false, false, false, true);
+            moves += MoveForCrowdRoll(roll);
         }
-        assert(state.active == Decision::Idle && state.settleTime == 0 && state.remaining < 5);
+        assert(moves == 80 && !MoveForCrowdRoll(19) && MoveForCrowdRoll(20));
+        BeginCrowd(state, false, 3);
+        for (int tick = 0; tick < 29; ++tick)
+        {
+            assert(Tick(state, 2, .1f, false, false, false) == Decision::Idle);
+        }
+        assert(state.settleTime > 0 && state.settleTime < .11f);
+        for (int tick = 0; tick < 3; ++tick)
+        {
+            Tick(state, 2, .1f, false, false, false);
+        }
+        assert(state.settleTime == 0 && state.active == Decision::Wander);
+        BeginCrowd(state, true, 5, 3, 4);
+        for (int tick = 0; tick < 49; ++tick)
+        {
+            assert(Tick(state, 2, .1f, false, false, false) == Decision::Separate);
+        }
+        assert(state.settleTime > 0 && std::abs(state.crowdX - .6f) < .001f &&
+               std::abs(state.crowdY - .8f) < .001f);
+        for (int tick = 0; tick < 3; ++tick)
+        {
+            Tick(state, 2, .1f, false, false, false);
+        }
+        assert(state.active == Decision::Idle && state.settleTime == 0 && state.crowdCooldown > 0);
+        BeginCrowd(state, true, 2, 1, 0);
+        assert(Tick(state, 2, .1f, false, true, false) == Decision::Interact && state.settleTime == 0);
         Arrive(state, 2);
         assert(state.active == Decision::Idle && state.remaining >= 3 && state.remaining <= 5);
 
@@ -88,22 +111,29 @@ namespace
             society.Update(.1f);
         }
         assert(WorldSociety::Distance(origin, resident.position) == 0);
-        for (int tick = 0; tick < 30; ++tick)
-        {
-            society.RequestAttention(resident.id);
-            society.Update(.1f);
-        }
-        assert(resident.behavior.active == Decision::Interact);
-        assert(WorldSociety::Distance(origin, resident.position) == 0);
-        society.RequestAttention(0);
-        for (int tick = 0; tick < 30; ++tick)
+        for (int tick = 0; tick < 10; ++tick)
         {
             society.Update(.1f);
         }
         assert(WorldSociety::Distance(origin, resident.position) > 0);
-        // A distant menu target cannot freeze an NPC across the map.
+        const auto panelOrigin = resident.position;
+        society.Player().position = panelOrigin;
+        society.HoldConversation(resident.id); // Only opening the actual dialogue acquires this hold.
+        for (int tick = 0; tick < 30; ++tick)
+        {
+            society.Update(.1f);
+        }
+        assert(resident.behavior.active == Decision::Interact);
+        assert(WorldSociety::Distance(panelOrigin, resident.position) == 0);
+        society.HoldConversation(0);
+        for (int tick = 0; tick < 30; ++tick)
+        {
+            society.Update(.1f);
+        }
+        assert(WorldSociety::Distance(panelOrigin, resident.position) > 0);
+        // A panel hold cannot freeze a target after the player moves out of interaction range.
         society.Player().position = {10000, 10000};
-        society.RequestAttention(resident.id);
+        society.HoldConversation(resident.id);
         society.Update(.1f);
         assert(resident.behavior.active != Decision::Interact);
     }
@@ -121,40 +151,41 @@ namespace
             person.actionTime = person.migrationCooldown = 1000;
             person.behavior.waiting = true;
             person.behavior.remaining = 5;
-            person.behavior.settleTime = 2;
         }
         auto& first = const_cast<WorldSociety::Person&>(*society.FindPerson(2));
         auto& second = const_cast<WorldSociety::Person&>(*society.FindPerson(3));
         second.job = WorldSociety::Job::Courier;
         first.position = second.position = {32, 32};
         first.destination = second.destination = {300, 32};
+        NpcBehavior::BeginCrowd(first.behavior, true, 2, -1, 0);
+        NpcBehavior::BeginCrowd(second.behavior, true, 2, 1, 0);
         society.Update(.1f);
         assert(first.behavior.active == Decision::Separate && second.behavior.active == Decision::Separate);
         const auto gap = WorldSociety::Distance(first.position, second.position);
         assert(gap > 0 && gap <= 7.20001); // Exact overlap resolves smoothly, including a courier.
-        assert(first.behavior.remaining == 5 && second.behavior.remaining == 5);
+        assert(first.behavior.remaining == 3 && second.behavior.remaining == 3);
         const auto stopped = first.position;
         society.Update(0);
         assert(WorldSociety::Distance(stopped, first.position) == 0);
         first.position = {32, 32};
         second.position = {40, 32};
         society.Player().position = first.position;
-        society.RequestAttention(first.id);
+        society.HoldConversation(first.id);
         society.Update(.1f);
         assert(first.behavior.active == Decision::Interact);
         assert(WorldSociety::Distance(first.position, {32, 32}) == 0);
         assert(WorldSociety::Distance(first.position, second.position) > 8);
-        society.RequestAttention(0);
+        society.HoldConversation(0);
         second.position = {1000, 32};
         society.Update(.1f);
         assert(first.behavior.active == Decision::Idle && first.behavior.settleTime == 0);
         society.Update(.1f);
-        assert(first.behavior.remaining < 5);
+        assert(first.behavior.remaining < 3);
         // A blocked escape direction must not push residents into the building lot.
         first.position = {140, 78};
         second.position = {140, 72};
-        NpcBehavior::Arrive(first.behavior, first.id);
-        NpcBehavior::Arrive(second.behavior, second.id);
+        NpcBehavior::BeginCrowd(first.behavior, true, 2, 0, 1);
+        NpcBehavior::BeginCrowd(second.behavior, true, 2, 0, -1);
         society.Update(.1f);
         assert(first.position.y <= 78 && first.position.y >= -14);
         assert(WorldSociety::Distance(first.position, {140, 78}) <= 3.60001);
@@ -171,6 +202,51 @@ namespace
         assert(first.position.x > 32 && first.behavior.remaining < 3);
         assert(second.behavior.active == Decision::Task);
         assert(WorldSociety::Distance(second.position, {40, 32}) > 0);
+    }
+
+    void CheckNoParking()
+    {
+        WorldSociety society;
+        society.Reset(123);
+        for (const auto& value : society.People())
+        {
+            auto& person = const_cast<WorldSociety::Person&>(value);
+            person.position = person.destination = {10000.0 + person.id * 100, 10000};
+            person.actionTime = person.migrationCooldown = 1000;
+        }
+        auto& hunter = const_cast<WorldSociety::Person&>(*society.FindPerson(2));
+        hunter.position = {1152, 32};
+        hunter.homeTimer = 20;
+        hunter.actionTime = 0;
+        hunter.behavior.remaining = 6;
+        society.Update(.1f);
+        hunter.position = hunter.destination;
+        hunter.actionTime = 1000;
+        const auto arrived = hunter.position;
+        society.Update(.1f);
+        assert(hunter.behavior.waiting && hunter.actionTime == 0);
+        society.Update(.1f);
+        assert(WorldSociety::Distance(arrived, hunter.destination) > 8);
+        for (int tick = 0; tick < 120; ++tick)
+        {
+            society.Update(.1f);
+        }
+        assert(WorldSociety::Distance(arrived, hunter.position) > 8);
+
+        auto& first = const_cast<WorldSociety::Person&>(*society.FindPerson(12));
+        auto& second = const_cast<WorldSociety::Person&>(*society.FindPerson(13));
+        first.position = second.position = {32, 32};
+        for (auto* person : {&first, &second})
+        {
+            person->homeTimer = 20;
+            person->actionTime = 0;
+            person->behavior = {};
+            person->behavior.remaining = 6;
+            person->behavior.crowdCooldown = 3;
+        }
+        society.Update(.1f);
+        assert(WorldSociety::Distance(first.destination, second.destination) >= 32);
+        assert(society.TownAt(first.destination) == 0 && society.TownAt(second.destination) == 0);
     }
 
     void CheckProjection()
@@ -560,6 +636,7 @@ int main()
     CheckGuide();
     CheckBehavior();
     CheckSeparation();
+    CheckNoParking();
     CheckPath();
     CheckTrade();
     CheckLockOn();

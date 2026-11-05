@@ -67,6 +67,8 @@ namespace
             const auto& after = loaded.society.People()[i].behavior;
             assert(before.waiting == after.waiting && before.remaining == after.remaining &&
                    before.cycle == after.cycle && before.settleTime == after.settleTime);
+            assert(before.crowdMoving == after.crowdMoving && before.crowdX == after.crowdX &&
+                   before.crowdY == after.crowdY && before.crowdCooldown == after.crowdCooldown);
             assert((before.active == NpcBehavior::Decision::Separate) ==
                    (after.active == NpcBehavior::Decision::Separate));
         }
@@ -190,6 +192,10 @@ int main()
     settling.waiting = true;
     settling.remaining = 3;
     settling.settleTime = 1.5f;
+    settling.crowdMoving = true;
+    settling.crowdX = 1;
+    settling.crowdY = 0;
+    settling.crowdCooldown = .75f;
     settling.active = NpcBehavior::Decision::Separate;
     captured.society.SelectNext();
     for (const auto& person : captured.society.People())
@@ -273,6 +279,21 @@ int main()
         assert(person.behavior.settleTime == 0);
     }
     Json legacy = valid;
+    Json priorSpacing = valid;
+    for (auto& person : priorSpacing["society"]["people"])
+    {
+        for (const auto key : {"crowdMove", "crowdX", "crowdY", "crowdCooldown"})
+        {
+            person["behavior"].erase(key);
+        }
+    }
+    priorSpacing["society"]["people"][1]["behavior"]["separating"] = true;
+    priorSpacing["society"]["people"][1]["behavior"]["settleTime"] = 2;
+    Write(third, priorSpacing.dump());
+    SaveGame::Snapshot oldSpacing;
+    assert(saves.Load(2, oldSpacing, error));
+    assert(oldSpacing.society.People()[1].behavior.settleTime == 0);
+    assert(oldSpacing.society.People()[1].behavior.active != NpcBehavior::Decision::Separate);
     legacy["version"] = 1;
     legacy.erase("quests");
     for (auto& person : legacy["society"]["people"])
@@ -291,7 +312,13 @@ int main()
         assert(person.behavior.remaining == -1 && person.behavior.cycle == 0);
     }
     Json broken = valid;
-    broken["society"]["people"][1]["behavior"]["settleTime"] = 3;
+    broken["society"]["people"][1]["behavior"]["settleTime"] = 6;
+    Reject(saves, third, broken);
+    broken = valid;
+    broken["society"]["people"][1]["behavior"]["crowdX"] = 2;
+    Reject(saves, third, broken);
+    broken = valid;
+    broken["society"]["people"][1]["behavior"]["crowdCooldown"] = 4;
     Reject(saves, third, broken);
     broken = valid;
     broken["society"]["people"][1]["behavior"]["separating"] = "invalid";

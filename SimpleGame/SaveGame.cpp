@@ -273,6 +273,10 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
                          {"remaining", p.behavior.remaining},
                          {"cycle", p.behavior.cycle},
                          {"settleTime", p.behavior.settleTime},
+                         {"crowdMove", p.behavior.crowdMoving},
+                         {"crowdX", p.behavior.crowdX},
+                         {"crowdY", p.behavior.crowdY},
+                         {"crowdCooldown", p.behavior.crowdCooldown},
                          {"separating", p.behavior.active == NpcBehavior::Decision::Separate}};
         people.push_back(std::move(j));
     }
@@ -454,7 +458,27 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
             if (behavior.contains("settleTime"))
             {
                 Scalar(behavior.at("settleTime"), p.behavior.settleTime);
-                Require(p.behavior.settleTime >= 0 && p.behavior.settleTime <= 2);
+                Require(p.behavior.settleTime >= 0 && p.behavior.settleTime <= 5);
+            }
+            if (behavior.contains("crowdMove"))
+            {
+                Scalar(behavior.at("crowdMove"), p.behavior.crowdMoving);
+                Scalar(behavior.at("crowdX"), p.behavior.crowdX);
+                Scalar(behavior.at("crowdY"), p.behavior.crowdY);
+                Scalar(behavior.at("crowdCooldown"), p.behavior.crowdCooldown);
+                Require(p.behavior.crowdCooldown >= 0 && p.behavior.crowdCooldown <= 3 &&
+                        std::abs(p.behavior.crowdX) <= 1.001f && std::abs(p.behavior.crowdY) <= 1.001f);
+                if (p.behavior.settleTime > 0 && p.behavior.crowdMoving)
+                {
+                    Require(std::abs(std::hypot(p.behavior.crowdX, p.behavior.crowdY) - 1) < .001f);
+                }
+            }
+            else
+            {
+                // Old spacing state has no held direction: restart normal behavior, never pin old clusters.
+                p.behavior.settleTime = 0;
+                p.behavior.active =
+                    p.behavior.waiting ? NpcBehavior::Decision::Idle : NpcBehavior::Decision::Wander;
             }
         }
         Require(p.id > 0 && ids.insert(p.id).second && !p.name.empty() && p.name.size() <= 80 &&

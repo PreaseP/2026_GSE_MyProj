@@ -220,7 +220,6 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
         menuX = x;
         menuY = y;
         contextOpen = true;
-        world.Society().RequestAttention(menuTarget);
     }
 }
 
@@ -323,7 +322,6 @@ void WorldInteraction::ClosePanel(WorldSociety& society)
     trading = talking = false;
     society.HoldTrader(0);
     society.HoldConversation(0);
-    society.RequestAttention(0);
     target = 0;
     targetDrone = false;
     questPresented = false;
@@ -432,7 +430,6 @@ void WorldInteraction::Exchange(PrototypeWorld& world)
 
 bool WorldInteraction::Steer(float dt, PrototypeWorld& world, float& horizontal, float& vertical)
 {
-    world.Society().RequestAttention(0);
     noticeTime = (std::max)(0.0f, noticeTime - dt);
     if (contextOpen)
     {
@@ -459,10 +456,6 @@ bool WorldInteraction::Steer(float dt, PrototypeWorld& world, float& horizontal,
     {
         CancelMovement();
     }
-    if (contextOpen && !menuDrone)
-    {
-        world.Society().RequestAttention(menuTarget);
-    }
     if (!approaching)
     {
         return false;
@@ -479,10 +472,6 @@ bool WorldInteraction::Steer(float dt, PrototypeWorld& world, float& horizontal,
         CancelMovement();
         Notice(L"대상에게 이동할 수 없어 상호작용을 취소했습니다.");
         return true;
-    }
-    if (person)
-    {
-        world.Society().RequestAttention(person->id);
     }
     if (Reachable(world))
     {

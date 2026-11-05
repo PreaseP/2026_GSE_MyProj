@@ -246,7 +246,7 @@ if(typeof document !== "undefined") {
     const grid=node("div",undefined,"detail-grid");
     for(const [label,value] of [["체력",`${fmt(person.health)} / ${fmt(person.max_health)}`],["자산",money(person.gold)],["깨달음",fmt(person.insight)],["거점",townName(person.home_town)],["현재 장소",townName(person.current_town)],["처치 / 부품",`${person.kills} / ${person.cargo}`]]) {const cell=node("div");cell.append(node("small",label),node("b",value));grid.append(cell);}target.append(grid);
     const weights=node("div",undefined,"weights");for(const [key,label] of [["greed","자산"],["violence","약탈"],["wisdom","깨달음"]])weights.append(node("span",`${label} ${person.weights[key].toFixed(2)}`));target.append(weights);
-    const aiNodes={wander:"배회",idle:"정지",interact:"상호작용 대기",task:"직업 활동 / 전투·회복",separate:"정지 전 간격 조정"};
+    const aiNodes={wander:"배회",idle:"정지 / 군집 대기",interact:"상호작용 대기",task:"직업 활동 / 전투·회복",separate:"군집에서 흩어지는 중"};
     if(Object.hasOwn(aiNodes,person.ai_node))target.append(node("p",`AI 행동: ${aiNodes[person.ai_node]}`,"muted"));
     if(person.house_id>=0){
       const house=snapshot.houses?.find(h=>h.id===person.house_id);
