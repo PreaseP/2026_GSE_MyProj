@@ -4,6 +4,7 @@
 #include "ActorDrawing.h"
 #include <algorithm>
 #include <utility>
+#include <cmath>
 
 namespace
 {
@@ -146,6 +147,12 @@ void GeometryActor::UseAsset(std::string role, Point size, Point offset, size_t 
 void BuildingActor::OnDraw(RenderContext& context) const
 {
     const Point p = WorldPosition();
+    if (!buildingRole.empty() &&
+        context.renderer.StackedBuilding(context.renderer.AssetRole(buildingRole, buildingVariant), p,
+                                         {width, depth, requestedHeight}, buildingReverse))
+    {
+        return;
+    }
     // Tag all facade, sign and roof primitives with the same whole-building bounds.
     context.renderer.DrawOccluder({p.x - 4, p.y - 4, p.z},
                                   {p.x + width + 4, p.y + depth + 6, p.z + height + 36},
@@ -153,6 +160,14 @@ void BuildingActor::OnDraw(RenderContext& context) const
                                   {
                                       GeometryActor::OnDraw(context);
                                   });
+}
+
+void BuildingActor::UseBuildingAsset(std::string role, size_t variant, bool reverse)
+{
+    buildingRole = std::move(role);
+    buildingVariant = variant;
+    buildingReverse = reverse;
+    MarkChanged();
 }
 
 bool BuildingActor::Overlaps(double x, double y, double radius) const
@@ -343,16 +358,19 @@ BuildingActor::BuildingActor(double w, double d, double h, Color color, Color ne
     : GeometryActor("Building")
     , width(w)
     , depth(d)
-    , height(h)
+    , height((std::max)(48.0, std::round(h / 48) * 48))
+    , requestedHeight(h)
 {
+    h = height; // Asset failure still uses repeated floors, never one stretched facade.
     AddBox(-4, -4, 0, w + 8, d + 8, 5, Color(.12f, .15f, .18f));
     AddBox(0, 0, 5, w, d, 30, color * .85f);
     AddBox(6, 6, 35, w - 12, d - 12, h - 30, color);
     AddBox(4, 4, 35, w - 8, d - 8, 2, Color(.16f, .20f, .24f));
     // Most windows are dark; scattered cold windows and occasional warm rooms break the grid.
-    for (int floor = 0; 52 + floor * 22 < h; ++floor)
+    for (int floor = 1; floor * 48 < h; ++floor)
     {
-        const double z = 52 + floor * 22;
+        const double z = floor * 48 + 16;
+        AddBox(4, 4, floor * 48 - 1, w - 8, d - 8, 2, Color(.16f, .20f, .24f));
         for (int side = 0; side < 2; ++side)
         {
             const double length = side ? d : w, plane = (side ? w : d) - 6 + .15;
@@ -393,13 +411,16 @@ BuildingActor::BuildingActor(double w, double d, double h, Color color, Color ne
     }
     AddBox(-1, d - 2, 31, w + 2, 7, 2, Color(.09f, .14f, .18f));
     AddBox(-1, d + 5, 31, w + 2, 1, 1, neon.Glow(2));
-    FaceRect(*this, true, w - 5.6, d - 27, 43, 14, 51, Color(.03f, .055f, .08f));
-    for (int glyph = 0; glyph < 5; ++glyph)
+    if (h >= 96)
     {
-        FaceRect(*this, true, w - 5.5, d - 24, 47 + glyph * 9, 8, 1.5, neon.Glow(2.2f));
-        FaceRect(*this, true, w - 5.5, d - 21, 47 + glyph * 9, 1.5, 5, neon.Glow(2.2f));
+        FaceRect(*this, true, w - 5.6, d - 27, 43, 14, 51, Color(.03f, .055f, .08f));
+        for (int glyph = 0; glyph < 5; ++glyph)
+        {
+            FaceRect(*this, true, w - 5.5, d - 24, 47 + glyph * 9, 8, 1.5, neon.Glow(2.2f));
+            FaceRect(*this, true, w - 5.5, d - 21, 47 + glyph * 9, 1.5, 5, neon.Glow(2.2f));
+        }
     }
-    if (billboard)
+    if (billboard && h >= 96)
     {
         Billboard(*this, d - 5.6, 12, 42, w * .57, (std::min)(100.0, h - 60), neon, style);
     }

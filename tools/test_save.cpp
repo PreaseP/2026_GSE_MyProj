@@ -71,6 +71,14 @@ namespace
                    before.crowdY == after.crowdY && before.crowdCooldown == after.crowdCooldown);
             assert((before.active == NpcBehavior::Decision::Separate) ==
                    (after.active == NpcBehavior::Decision::Separate));
+            const auto& route = snapshot.society.People()[i].movement;
+            const auto& restored = loaded.society.People()[i].movement;
+            assert(route.initialized == restored.initialized && route.task == restored.task &&
+                   route.horizontalFirst == restored.horizontalFirst && route.stage == restored.stage &&
+                   route.stalled == restored.stalled && route.recoveries == restored.recoveries);
+            assert(WorldSociety::Distance(route.origin, restored.origin) == 0 &&
+                   WorldSociety::Distance(route.target, restored.target) == 0 &&
+                   WorldSociety::Distance(route.progress, restored.progress) == 0);
         }
         return loaded;
     }
@@ -234,6 +242,17 @@ int main()
     assert(!loaded.society.LockedTarget()); // Combat selection is transient, even on a copied snapshot.
     assert(loaded.society.FindPerson(2)->behavior.active == NpcBehavior::Decision::Separate);
     assert(loaded.society.FindPerson(2)->behavior.settleTime == 1.5f);
+    for (size_t i = 0; i < expected.society.People().size(); ++i)
+    {
+        const auto& before = expected.society.People()[i].movement;
+        const auto& after = loaded.society.People()[i].movement;
+        assert(before.initialized == after.initialized && before.task == after.task &&
+               before.stage == after.stage && before.horizontalFirst == after.horizontalFirst &&
+               before.stalled == after.stalled && before.recoveries == after.recoveries);
+        assert(WorldSociety::Distance(before.origin, after.origin) == 0 &&
+               WorldSociety::Distance(before.target, after.target) == 0 &&
+               WorldSociety::Distance(before.progress, after.progress) == 0);
+    }
     const auto savedTarget = expected.society.LockedTarget();
     assert(savedTarget && loaded.society.FindPerson(savedTarget->id)->selfDefense == 7.5f);
     assert(loaded.society.People().size() == 281 && loaded.society.Houses().size() == 280);
@@ -264,6 +283,35 @@ int main()
     assert(RemoveDirectoryW(blocked.c_str()));
 
     const Json valid = Json::parse(Read(third));
+    Json centerLine = valid;
+    for (auto& person : centerLine["society"]["people"])
+    {
+        person["movement"].erase("routeVersion");
+    }
+    Write(third, centerLine.dump());
+    SaveGame::Snapshot oldCenterLine;
+    assert(saves.Load(2, oldCenterLine, error));
+    for (size_t i = 0; i < oldCenterLine.society.People().size(); ++i)
+    {
+        const auto& person = oldCenterLine.society.People()[i];
+        assert(!person.movement.initialized && person.movement.stage == 0 && person.movement.stalled == 0);
+        assert(person.movement.task == loaded.society.People()[i].movement.task);
+        assert(WorldSociety::Distance(person.destination, loaded.society.People()[i].destination) == 0);
+    }
+    Json priorMovement = valid;
+    for (auto& person : priorMovement["society"]["people"])
+    {
+        person.erase("movement");
+    }
+    Write(third, priorMovement.dump());
+    SaveGame::Snapshot oldMovement;
+    assert(saves.Load(2, oldMovement, error));
+    for (size_t i = 0; i < oldMovement.society.People().size(); ++i)
+    {
+        const auto& person = oldMovement.society.People()[i];
+        assert(!person.movement.initialized && person.movement.stalled == 0);
+        assert(WorldSociety::Distance(person.destination, loaded.society.People()[i].destination) == 0);
+    }
     Json priorBehavior = valid;
     for (auto& person : priorBehavior["society"]["people"])
     {
@@ -300,6 +348,7 @@ int main()
     {
         person.erase("selfDefense");
         person.erase("behavior");
+        person.erase("movement");
     }
     Write(third, legacy.dump());
     SaveGame::Snapshot oldVersionOne;
@@ -312,6 +361,18 @@ int main()
         assert(person.behavior.remaining == -1 && person.behavior.cycle == 0);
     }
     Json broken = valid;
+    broken["society"]["people"][1]["movement"]["routeVersion"] = 3;
+    Reject(saves, third, broken);
+    broken = valid;
+    broken["society"]["people"][1]["movement"]["stage"] = 5;
+    Reject(saves, third, broken);
+    broken = valid;
+    broken["society"]["people"][1]["movement"]["stalled"] = 3;
+    Reject(saves, third, broken);
+    broken = valid;
+    broken["society"]["people"][1]["movement"]["task"] = 1;
+    Reject(saves, third, broken);
+    broken = valid;
     broken["society"]["people"][1]["behavior"]["settleTime"] = 6;
     Reject(saves, third, broken);
     broken = valid;

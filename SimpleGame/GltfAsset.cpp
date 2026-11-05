@@ -620,6 +620,193 @@ namespace Gltf
         }
     }
 
+    std::shared_ptr<Asset> Asset::BuildingBand(float bottom, float top, bool facadeOnly,
+                                               std::string& error) const
+    {
+        error.clear();
+        try
+        {
+            Require(skins.empty() && clips.empty() && std::isfinite(bottom) && std::isfinite(top) &&
+                        top > bottom && bindGlobal.size() == nodes.size(),
+                    "Invalid static building band");
+            auto result = std::make_shared<Asset>();
+            result->nodes.emplace_back();
+            result->nodes[0].name = "BuildingBand";
+            result->order.push_back(0);
+            result->bindGlobal.emplace_back();
+            bool bounded = false;
+            const auto sameMaterial = [](const Material& a, const Material& b)
+            {
+                return a.color == b.color && a.emission == b.emission && a.metallic == b.metallic &&
+                       a.roughness == b.roughness && a.cutoff == b.cutoff && a.alphaMode == b.alphaMode &&
+                       a.doubleSided == b.doubleSided && a.unlit == b.unlit;
+            };
+            const auto interpolate = [](const Vertex& a, const Vertex& b, float t)
+            {
+                Vertex v = a;
+                for (int k = 0; k < 3; ++k)
+                {
+                    v.position[k] += (b.position[k] - a.position[k]) * t;
+                    v.normal[k] += (b.normal[k] - a.normal[k]) * t;
+                }
+                for (int k = 0; k < 2; ++k)
+                {
+                    v.uv[k] += (b.uv[k] - a.uv[k]) * t;
+                }
+                for (int k = 0; k < 4; ++k)
+                {
+                    v.color[k] += (b.color[k] - a.color[k]) * t;
+                }
+                return v;
+            };
+            const auto clip = [&](const std::array<Vertex, 8>& input, size_t count, float plane, bool above,
+                                  std::array<Vertex, 8>& output)
+            {
+                size_t written = 0;
+                for (size_t i = 0; i < count; ++i)
+                {
+                    const auto& a = input[i];
+                    const auto& b = input[(i + 1) % count];
+                    const bool insideA = above ? a.position[1] >= plane : a.position[1] <= plane;
+                    const bool insideB = above ? b.position[1] >= plane : b.position[1] <= plane;
+                    if (insideA)
+                    {
+                        Require(written < output.size(), "Building clip overflow");
+                        output[written++] = a;
+                    }
+                    if (insideA != insideB)
+                    {
+                        Require(written < output.size(), "Building clip overflow");
+                        output[written++] =
+                            interpolate(a, b, (plane - a.position[1]) / (b.position[1] - a.position[1]));
+                        output[written - 1].position[1] = plane;
+                    }
+                }
+                return written;
+            };
+            for (const auto& primitive : primitives)
+            {
+                Require(primitive.skin < 0 && primitive.node >= 0 &&
+                            static_cast<size_t>(primitive.node) < nodes.size(),
+                        "Invalid building node");
+                const auto& name = nodes[primitive.node].name;
+                if (facadeOnly && name.find("__Shell") == std::string::npos &&
+                    name.find("__Window_") == std::string::npos)
+                {
+                    continue; // Doors, foundation, canopies, signs and roof equipment are never repeated.
+                }
+                const auto& matrix = bindGlobal[primitive.node];
+                const float* m = matrix.v;
+                const float cofactors[9] = {
+                    m[5] * m[10] - m[6] * m[9], m[6] * m[8] - m[4] * m[10], m[4] * m[9] - m[5] * m[8],
+                    m[9] * m[2] - m[10] * m[1], m[10] * m[0] - m[8] * m[2], m[8] * m[1] - m[9] * m[0],
+                    m[1] * m[6] - m[2] * m[5],  m[2] * m[4] - m[0] * m[6],  m[0] * m[5] - m[1] * m[4]};
+                const float determinant = m[0] * cofactors[0] + m[1] * cofactors[1] + m[2] * cofactors[2];
+                Require(std::isfinite(determinant) && std::abs(determinant) > 1e-9f,
+                        "Singular building transform");
+                for (size_t index = 0; index + 2 < primitive.indices.size(); index += 3)
+                {
+                    std::array<Vertex, 8> polygon{}, temporary{};
+                    for (int corner = 0; corner < 3; ++corner)
+                    {
+                        const auto source =
+                            primitive.indices[index + (determinant < 0 ? 2 - corner : corner)];
+                        Require(source < primitive.vertices.size(), "Invalid building index");
+                        auto& v = polygon[corner];
+                        v = primitive.vertices[source];
+                        const auto point =
+                            Transform(matrix, {{v.position[0], v.position[1], v.position[2], 1}});
+                        Finite(point.data(), 3);
+                        for (int k = 0; k < 3; ++k)
+                        {
+                            v.position[k] = point[k];
+                            v.normal[k] = (cofactors[k] * primitive.vertices[source].normal[0] +
+                                           cofactors[3 + k] * primitive.vertices[source].normal[1] +
+                                           cofactors[6 + k] * primitive.vertices[source].normal[2]) /
+                                          determinant;
+                        }
+                    }
+                    if (std::abs(polygon[0].position[1] - top) < 1e-5f &&
+                        std::abs(polygon[1].position[1] - top) < 1e-5f &&
+                        std::abs(polygon[2].position[1] - top) < 1e-5f)
+                    {
+                        continue; // The cap belongs to the roof, not both touching modules.
+                    }
+                    const size_t first = clip(polygon, 3, bottom, true, temporary);
+                    const size_t count = clip(temporary, first, top, false, polygon);
+                    if (count < 3)
+                    {
+                        continue;
+                    }
+                    auto group = std::find_if(result->primitives.begin(), result->primitives.end(),
+                                              [&](const Primitive& p)
+                                              {
+                                                  return sameMaterial(p.material, primitive.material);
+                                              });
+                    if (group == result->primitives.end())
+                    {
+                        Primitive p;
+                        p.node = 0;
+                        p.material = primitive.material;
+                        result->primitives.push_back(std::move(p));
+                        group = result->primitives.end() - 1;
+                    }
+                    for (size_t i = 1; i + 1 < count; ++i)
+                    {
+                        const auto& a = polygon[0];
+                        const auto& b = polygon[i];
+                        const auto& c = polygon[i + 1];
+                        const float ux = b.position[0] - a.position[0], uy = b.position[1] - a.position[1],
+                                    uz = b.position[2] - a.position[2];
+                        const float vx = c.position[0] - a.position[0], vy = c.position[1] - a.position[1],
+                                    vz = c.position[2] - a.position[2];
+                        const float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+                        if (nx * nx + ny * ny + nz * nz < 1e-16f)
+                        {
+                            continue;
+                        }
+                        for (const auto corner : {size_t(0), i, i + 1})
+                        {
+                            auto v = polygon[corner];
+                            v.position[1] -= bottom;
+                            const float length =
+                                std::sqrt(v.normal[0] * v.normal[0] + v.normal[1] * v.normal[1] +
+                                          v.normal[2] * v.normal[2]);
+                            Require(length > 1e-9f && std::isfinite(length), "Invalid building normal");
+                            for (int k = 0; k < 3; ++k)
+                            {
+                                v.normal[k] /= length;
+                                if (!bounded)
+                                {
+                                    result->minimum[k] = result->maximum[k] = v.position[k];
+                                }
+                                result->minimum[k] = (std::min)(result->minimum[k], v.position[k]);
+                                result->maximum[k] = (std::max)(result->maximum[k], v.position[k]);
+                            }
+                            bounded = true;
+                            Require(group->vertices.size() < 3000000, "Building band too large");
+                            group->indices.push_back(static_cast<std::uint32_t>(group->vertices.size()));
+                            group->vertices.push_back(v);
+                        }
+                    }
+                }
+            }
+            result->primitives.erase(std::remove_if(result->primitives.begin(), result->primitives.end(),
+                                                    [](const Primitive& p)
+                                                    {
+                                                        return p.indices.empty();
+                                                    }),
+                                     result->primitives.end());
+            Require(bounded && !result->primitives.empty(), "Empty building band");
+            return result;
+        }
+        catch (const std::exception& e)
+        {
+            error = e.what();
+            return {};
+        }
+    }
+
     const Clip* Asset::FindClip(const std::string& name) const
     {
         for (const auto& c : clips)

@@ -109,7 +109,7 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
             const double d = residence ? 84 : 72 + static_cast<int>((buildingSeed >> 8) % 32);
             const bool tower = district < 0 && !plaza && i == 0 && j == 0;
             const double h =
-                residence ? 88 + residence->id % 4 * 7
+                residence ? (residence->id % 4 == 0 ? 50 : 98)
                 : tower   ? 210 + static_cast<int>((buildingSeed >> 16) % 70)
                           : 96 + static_cast<int>((buildingSeed >> 16) % (district >= 0 || plaza ? 65 : 90));
             const float tone = static_cast<float>((buildingSeed >> 24) % 8) * .006f;
@@ -120,9 +120,8 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
                 buildingSeed % 2 ? cyan : pink, buildingSeed, billboard);
             // Separate lots preserve the original 24-unit minimum foundation gap.
             building.SetLocalPosition(lot);
-            building.UseAsset(residence ? "housing" : "buildings", {w, d, h}, {},
-                              static_cast<size_t>(buildingSeed),
-                              residence && residence->entrance.y > residence->position.y + d);
+            building.UseBuildingAsset(residence ? "housing" : "buildings", static_cast<size_t>(buildingSeed),
+                                      residence && residence->entrance.y > residence->position.y + d);
             if (residence)
             {
                 const Point gate{residence->entrance.x - key.first * ChunkSize,

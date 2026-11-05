@@ -33,6 +33,7 @@ public:
     BuildingActor(double width, double depth, double height, Color color, Color neon, std::uint64_t style = 0,
                   bool billboard = false);
     bool Overlaps(double x, double y, double radius) const;
+    void UseBuildingAsset(std::string role, size_t variant, bool reverse = false);
 
     double Width() const
     {
@@ -46,6 +47,7 @@ public:
 
     double Height() const
     {
+        // Procedural fallback height. GLB reveal bounds use the actual stacked module height.
         return height;
     }
 
@@ -53,7 +55,10 @@ protected:
     void OnDraw(RenderContext& context) const override;
 
 private:
-    double width, depth, height;
+    double width, depth, height, requestedHeight;
+    std::string buildingRole;
+    size_t buildingVariant = 0;
+    bool buildingReverse = false;
 };
 
 class CachedGroupActor : public Actor

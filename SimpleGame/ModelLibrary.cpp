@@ -238,6 +238,100 @@ ModelLibrary::ModelLibrary()
         {
             Get(row.first);
         }
+        if (config.contains("building_floors"))
+        {
+            for (const auto& row : config.at("building_floors").items())
+            {
+                try
+                {
+                    const auto source = Get(row.key());
+                    if (!source || !source->skins.empty() || !source->clips.empty())
+                    {
+                        throw std::runtime_error("Static building source unavailable");
+                    }
+                    const float groundTop = row.value().at("ground_top").get<float>();
+                    const float floorBottom = row.value().at("floor_bottom").get<float>();
+                    const float floorTop = row.value().at("floor_top").get<float>();
+                    const float roofBottom = row.value().at("roof_bottom").get<float>();
+                    if (!std::isfinite(groundTop) || !std::isfinite(floorBottom) ||
+                        !std::isfinite(floorTop) || !std::isfinite(roofBottom) ||
+                        std::abs(source->minimum[1]) > .001f || groundTop <= 0 || floorBottom < 0 ||
+                        floorTop <= floorBottom || groundTop > roofBottom || floorTop > roofBottom ||
+                        roofBottom >= source->maximum[1])
+                    {
+                        throw std::runtime_error("Invalid building floor heights");
+                    }
+                    // Export updates must not silently turn a whole window into a cut-off half window.
+                    for (const auto& p : source->primitives)
+                    {
+                        if (source->nodes[p.node].name.find("__Window_") == std::string::npos)
+                        {
+                            continue;
+                        }
+                        float low = source->maximum[1], high = source->minimum[1];
+                        for (const auto& v : p.vertices)
+                        {
+                            const auto point =
+                                Gltf::Transform(source->bindGlobal[p.node],
+                                                {{v.position[0], v.position[1], v.position[2], 1}});
+                            low = (std::min)(low, point[1]);
+                            high = (std::max)(high, point[1]);
+                        }
+                        for (float cut : {groundTop, floorBottom, floorTop, roofBottom})
+                        {
+                            if (cut > low + .001f && cut < high - .001f)
+                            {
+                                throw std::runtime_error("Building floor boundary crosses a window");
+                            }
+                        }
+                    }
+                    const auto band = [&](float bottom, float top, bool facade)
+                    {
+                        std::string error;
+                        auto module = source->BuildingBand(bottom, top, facade, error);
+                        if (!module)
+                        {
+                            throw std::runtime_error("Building module generation failed: " + error);
+                        }
+                        return module;
+                    };
+                    const auto ground = band(0, groundTop, false);
+                    const auto floor = band(floorBottom, floorTop, true);
+                    const auto roof = band(roofBottom, source->maximum[1] + .01f, false);
+                    Building profile;
+                    profile.ground = row.key() + ".ground";
+                    profile.floor = row.key() + ".floor";
+                    profile.roof = row.key() + ".roof";
+                    for (const auto& id : {profile.ground, profile.floor, profile.roof})
+                    {
+                        if (entries.count(id))
+                        {
+                            throw std::runtime_error("Duplicate building module ID");
+                        }
+                    }
+                    profile.minimum = source->minimum;
+                    profile.maximum = source->maximum;
+                    profile.groundHeight = groundTop;
+                    profile.floorHeight = floorTop - floorBottom;
+                    profile.roofHeight = roof->maximum[1];
+                    const auto registerModule = [&](const std::string& id, std::shared_ptr<Gltf::Asset> asset)
+                    {
+                        auto& entry = entries[id];
+                        entry.attempted = true;
+                        entry.asset = std::move(asset);
+                    };
+                    registerModule(profile.ground, ground);
+                    registerModule(profile.floor, floor);
+                    registerModule(profile.roof, roof);
+                    buildings.emplace(row.key(), std::move(profile));
+                }
+                catch (const std::exception& e)
+                {
+                    std::cerr << "Building " << row.key() << ": " << e.what()
+                              << "; layered prototype facade retained\n";
+                }
+            }
+        }
         std::cout << "GLB registry: " << entries.size() << " assets, " << presets.size() << " NPC presets at "
                   << RuntimeFiles::Utf8(root) << "\n";
     }
@@ -248,6 +342,7 @@ ModelLibrary::ModelLibrary()
         roles.clear();
         presets.clear();
         jobPresets.clear();
+        buildings.clear();
     }
 }
 
@@ -319,6 +414,27 @@ float ModelLibrary::MotionSpeed(const std::string& asset, const std::string& cli
 {
     const auto found = motions.find({asset, clip});
     return found == motions.end() ? 0 : found->second.speed;
+}
+
+int ModelLibrary::Building::Floors(double requestedHeight, float units) const
+{
+    if (!std::isfinite(requestedHeight) || !std::isfinite(units) || units <= 0 || floorHeight <= 0)
+    {
+        return 1;
+    }
+    const double extra = std::round((requestedHeight / units - groundHeight - roofHeight) / floorHeight);
+    return static_cast<int>((std::max)(1.0, (std::min)(8.0, 1 + extra)));
+}
+
+double ModelLibrary::Building::Height(int floors, float units) const
+{
+    return (groundHeight + ((std::max)(1, (std::min)(8, floors)) - 1) * floorHeight + roofHeight) * units;
+}
+
+const ModelLibrary::Building* ModelLibrary::BuildingFor(const std::string& asset) const
+{
+    const auto found = buildings.find(asset);
+    return found == buildings.end() ? nullptr : &found->second;
 }
 
 std::vector<std::string> ModelLibrary::AssetIds() const

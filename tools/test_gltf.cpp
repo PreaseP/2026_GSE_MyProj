@@ -119,6 +119,99 @@ namespace
             asset.Blend(asset.Evaluate("sample", 0), asset.Evaluate("sample", 1, false), .5f);
         Check(Near(blended.global[0].v[12], 1), "Transition blend");
     }
+
+    void BuildingBands(ModelLibrary& library)
+    {
+        using namespace Gltf;
+        // A slanted triangle crossing both cut planes, with a separate ground-only detail.
+        Asset source;
+        source.nodes.resize(2);
+        source.nodes[0].name = "Fixture__Shell";
+        source.nodes[1].name = "Fixture__ExistingDetails";
+        source.bindGlobal.resize(2);
+        Primitive wall;
+        wall.node = 0;
+        const float positions[][3] = {{0, 0, 0}, {1, 1, 0}, {0, 1, 0}};
+        for (const auto& position : positions)
+        {
+            Vertex v{};
+            std::copy(position, position + 3, v.position);
+            v.normal[2] = 1;
+            v.uv[0] = position[1];
+            std::fill(v.color, v.color + 4, 1.0f);
+            wall.vertices.push_back(v);
+        }
+        wall.indices = {0, 1, 2};
+        source.primitives.push_back(wall);
+        auto door = wall;
+        door.node = 1;
+        door.material.color[0] = .123f;
+        source.primitives.push_back(door);
+        std::string error;
+        const auto floor = source.BuildingBand(.25f, .75f, true, error);
+        const auto ground = source.BuildingBand(.25f, .75f, false, error);
+        Check(floor && ground, "Building slice failed");
+        Check(floor->primitives.size() == 1 && ground->primitives.size() == 2,
+              "Ground-only details repeated on an upper floor");
+        for (const auto& p : floor->primitives)
+        {
+            for (const auto& v : p.vertices)
+            {
+                Check(v.position[1] >= -.0001f && v.position[1] <= .5001f, "Band outside cut planes");
+                Check(Near(v.uv[0], v.position[1] + .25f), "Clipped UV interpolation");
+                Check(Near(v.normal[2], 1), "Clipped normal changed");
+            }
+        }
+        Check(!source.BuildingBand(1, 1, true, error), "Empty band accepted");
+        source.skins.emplace_back();
+        Check(!source.BuildingBand(0, 1, true, error), "Skinned building slice accepted");
+        for (const auto id : {"ENV_Building_Habitat", "ENV_Building_EternaLab",
+                              "ENV_Building_AbandonedFactory", "ENV_Building_OutskirtsWorkshop"})
+        {
+            const auto profile = library.BuildingFor(id);
+            const auto original = library.Get(id);
+            Check(profile && original, "Building profile unavailable");
+            for (int count : {1, 2, 4, 8})
+            {
+                Check(profile->Floors(profile->Height(count, library.Units()), library.Units()) == count,
+                      "Unstable floor count");
+                if (count < 8)
+                {
+                    const auto difference =
+                        profile->Height(count + 1, library.Units()) - profile->Height(count, library.Units());
+                    Check(Near(static_cast<float>(difference), profile->floorHeight * library.Units()),
+                          "Floor height changes with building height");
+                }
+            }
+            const auto repeated = library.Get(profile->floor);
+            Check(repeated && repeated == library.Get(profile->floor), "Floor mesh was not shared");
+            Check(repeated->primitives.size() < original->primitives.size(), "Floor materials not batched");
+            const auto base = library.Get(profile->ground), roof = library.Get(profile->roof);
+            Check(base && roof, "Incomplete building module set");
+            Check(base->maximum[1] <= profile->groundHeight + .001f &&
+                      repeated->maximum[1] <= profile->floorHeight + .001f,
+                  "Module height mismatch");
+            for (const auto& module : {base, repeated, roof})
+            {
+                Check(module->nodes.size() == 1 && module->skins.empty() && module->clips.empty(),
+                      "Module transform was not baked");
+                for (const auto& p : module->primitives)
+                {
+                    for (const auto& v : p.vertices)
+                    {
+                        Check(v.position[0] >= original->minimum[0] - .001f &&
+                                  v.position[0] <= original->maximum[0] + .001f &&
+                                  v.position[2] >= original->minimum[2] - .001f &&
+                                  v.position[2] <= original->maximum[2] + .001f,
+                              "Module moved horizontally relative to its doorway");
+                        const float length = std::sqrt(v.normal[0] * v.normal[0] + v.normal[1] * v.normal[1] +
+                                                       v.normal[2] * v.normal[2]);
+                        Check(Near(length, 1), "Module normal not normalized");
+                    }
+                }
+            }
+        }
+    }
 } // namespace
 
 int main()
@@ -127,6 +220,7 @@ int main()
     {
         MathAndSampling();
         ModelLibrary library;
+        BuildingBands(library);
         const auto ids = library.AssetIds();
         Check(ids.size() >= 73, "Registry or part catalog failed");
         size_t clips = 0;
@@ -220,7 +314,7 @@ int main()
                });
         Check(!Gltf::Asset::Load(L"x64/GltfTests/missing.glb", error), "Missing asset accepted");
         std::cout
-            << ids.size() << " GLBs / " << clips
+            << ids.size() << " assets (GLBs and derived building modules) / " << clips
             << " clips: registry, rig remapping, animation sampling and malformed input checks passed.\n";
         return 0;
     }

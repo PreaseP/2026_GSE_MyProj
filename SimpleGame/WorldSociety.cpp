@@ -7,12 +7,35 @@
 
 namespace
 {
+    double Road(double coordinate)
+    {
+        return 32 + std::round((coordinate - 32) / 384) * 384;
+    }
+
+    WorldSociety::Position WalkingLane(const WorldSociety::Person& person)
+    {
+        if (person.job == WorldSociety::Job::Machine)
+        {
+            return {0, 0};
+        }
+        // Stable per-person lanes; never reroll a side at a corner or while avoiding a neighbor.
+        return {(static_cast<int>(person.id % 3) - 1) * 20.0,
+                (static_cast<int>((person.id * 2) % 3) - 1) * 20.0};
+    }
+
     bool CrowdStreet(WorldSociety::Position p)
     {
-        const double roadX = 32 + std::round((p.x - 32) / 384) * 384;
-        const double roadY = 32 + std::round((p.y - 32) / 384) * 384;
+        const double roadX = Road(p.x);
+        const double roadY = Road(p.y);
         return std::isfinite(p.x) && std::isfinite(p.y) &&
                (std::abs(p.x - roadX) <= 46 || std::abs(p.y - roadY) <= 46);
+    }
+
+    bool SameStreet(WorldSociety::Position a, WorldSociety::Position b)
+    {
+        return (Road(a.x) == Road(b.x) && std::abs(a.x - Road(a.x)) <= 46 &&
+                std::abs(b.x - Road(b.x)) <= 46) ||
+               (Road(a.y) == Road(b.y) && std::abs(a.y - Road(a.y)) <= 46 && std::abs(b.y - Road(b.y)) <= 46);
     }
 
     std::wstring ResidentName(size_t index)
@@ -56,6 +79,7 @@ void WorldSociety::Reset(unsigned seed)
     ClearLock();
     random.seed(seed);
     people.clear();
+    walkingNeighbors.clear();
     events.clear();
     houses.clear();
     letters.clear();
@@ -580,7 +604,8 @@ void WorldSociety::Decide(Person& person)
         person.destination = HuntingGround(person.home);
         return;
     }
-    if (person.health < person.maxHealth * .45f)
+    if (person.health < person.maxHealth * .45f ||
+        (person.activity == Activity::Rest && person.health < person.maxHealth * .9f))
     {
         person.activity = Activity::Rest;
         person.destination = HomePosition(person);
@@ -600,7 +625,7 @@ void WorldSociety::Decide(Person& person)
     {
         return;
     }
-    if (person.homeTimer >= 65 + person.id % 30 &&
+    if (person.homeTimer >= 65 + person.id % 30 && Distance(person.position, person.destination) <= 8 &&
         (person.job != Job::Merchant || person.activity != Activity::Trade || person.cargo == 0))
     {
         person.activity = Activity::Home;
@@ -611,6 +636,8 @@ void WorldSociety::Decide(Person& person)
     const float raidScore = person.violence * 1.4f;
     const float tradeScore = person.greed + (person.cargo >= 4 ? 1.0f : 0.0f);
     const float reflectScore = person.wisdom;
+    const auto previousActivity = person.activity;
+    const auto previousDestination = person.destination;
     if (person.cargo > 0 && tradeScore > raidScore && tradeScore > reflectScore)
     {
         person.activity = Activity::Trade;
@@ -645,29 +672,231 @@ void WorldSociety::Decide(Person& person)
         person.activity = Activity::Hunt;
         person.destination = WorkPosition(person, HuntingGround(person.home), true);
     }
+    if (person.activity == previousActivity && Distance(person.position, previousDestination) > 8)
+    {
+        // Behavior timers and news polling must not replace an unfinished work destination.
+        person.destination = previousDestination;
+    }
+    else
+    {
+        person.movement.task = person.activity == Activity::Trade ||
+                               ((person.activity == Activity::Hunt || person.activity == Activity::Raid) &&
+                                Distance(person.position, HuntingGround(person.home)) > 320);
+    }
 }
 
-void WorldSociety::Move(Person& person, Position target, float dt)
+void WorldSociety::GatherWalkingNeighbors()
 {
-    // All autonomous routes use the permanent 64-wide street grid, including unloaded chunks.
-    // Reach a vertical street, then its target intersection, then the horizontal destination.
-    const double roadX = 32 + std::round((person.position.x - 32) / 384) * 384;
-    Position waypoint = target;
-    if (std::abs(person.position.y - target.y) > .1)
+    walkingNeighbors.clear();
+    walkingNeighbors.reserve(people.size());
+    for (size_t index = 0; index < people.size(); ++index)
     {
-        waypoint = std::abs(person.position.x - roadX) > .1 ? Position{roadX, person.position.y}
-                                                            : Position{roadX, target.y};
+        const auto& person = people[index];
+        if (person.alive && person.health > 0 && person.job != Job::Player && person.job != Job::Machine)
+        {
+            walkingNeighbors.push_back({person.previousPosition, index, person.incarnation});
+        }
     }
-    const double distance = Distance(person.position, waypoint);
-    if (distance > .01)
+    std::sort(walkingNeighbors.begin(), walkingNeighbors.end(),
+              [&](const WalkingNeighbor& a, const WalkingNeighbor& b)
+              {
+                  return a.position.x != b.position.x ? a.position.x < b.position.x
+                                                      : people[a.index].id < people[b.index].id;
+              });
+}
+
+WorldSociety::Position WorldSociety::WalkingStep(const Person& person, Position toward, double budget) const
+{
+    const auto origin = person.position;
+    const double distance = Distance(origin, toward);
+    if (person.job == Job::Machine)
     {
-        const double speed = person.job == Job::Machine   ? 42
-                             : person.job == Job::Courier ? 95
-                             : person.job == Job::Raider  ? 73
-                                                          : 60;
-        const double step = (std::min)(distance, speed * dt);
-        person.position.x += (waypoint.x - person.position.x) / distance * step;
-        person.position.y += (waypoint.y - person.position.y) / distance * step;
+        const double amount = distance > .001 ? (std::min)(1.0, budget / distance) : 0;
+        return {origin.x + (toward.x - origin.x) * amount, origin.y + (toward.y - origin.y) * amount};
+    }
+    constexpr double radius = 36;
+    const Position forward =
+        distance > .001 ? Position{(toward.x - origin.x) / distance, (toward.y - origin.y) / distance}
+                        : Position{0, 0};
+    Position separation{0, 0};
+    const auto first = std::lower_bound(walkingNeighbors.begin(), walkingNeighbors.end(), origin.x - radius,
+                                        [](const WalkingNeighbor& neighbor, double left)
+                                        {
+                                            return neighbor.position.x < left;
+                                        });
+    for (auto it = first; it != walkingNeighbors.end() && it->position.x <= origin.x + radius; ++it)
+    {
+        const auto& other = people[it->index];
+        if (other.id == person.id || !other.alive || other.incarnation != it->incarnation ||
+            std::abs(origin.y - it->position.y) >= radius)
+        {
+            continue;
+        }
+        Position away{origin.x - it->position.x, origin.y - it->position.y};
+        const double gap = std::hypot(away.x, away.y);
+        if (gap >= radius)
+        {
+            continue;
+        }
+        if (gap > .001)
+        {
+            away.x /= gap;
+            away.y /= gap;
+        }
+        else
+        {
+            // Exact overlap needs an antisymmetric direction, not identical random choices.
+            const auto low = (std::min)(person.id, other.id), high = (std::max)(person.id, other.id);
+            const double angle = ((low * 17 + high * 31) % 8) * .785398163397448 + .392699081698724;
+            const double sign = person.id < other.id ? 1.0 : -1.0;
+            away = {std::cos(angle) * sign, std::sin(angle) * sign};
+        }
+        const double weight = 1 - gap / radius;
+        separation.x += away.x * weight;
+        separation.y += away.y * weight;
+        const double ahead = -(away.x * forward.x + away.y * forward.y) * gap;
+        const double lateral = std::abs(away.x * forward.y - away.y * forward.x) * gap;
+        if (ahead > 0 && lateral < 12)
+        {
+            // Pass on a consistent side instead of stopping directly behind the same pedestrian.
+            separation.x -= forward.y * weight * .6;
+            separation.y += forward.x * weight * .6;
+        }
+    }
+    Position direction = separation;
+    if (distance > .001)
+    {
+        const double along =
+            (std::max)(.25, (std::min)(1.0, 1 + 1.4 * (separation.x * forward.x + separation.y * forward.y)));
+        const double side =
+            (std::max)(-.8, (std::min)(.8, 1.4 * (-separation.x * forward.y + separation.y * forward.x))) *
+            (std::min)(1.0, distance / 24);
+        direction = {forward.x * along - forward.y * side, forward.y * along + forward.x * side};
+        budget = (std::min)(budget, distance);
+    }
+    const double length = std::hypot(direction.x, direction.y);
+    if (length > 1)
+    {
+        direction.x /= length;
+        direction.y /= length;
+    }
+    const Position candidate{origin.x + direction.x * budget, origin.y + direction.y * budget};
+    const Position midpoint{(origin.x + candidate.x) * .5, (origin.y + candidate.y) * .5};
+    if (CrowdStreet(origin) && CrowdStreet(midpoint) && CrowdStreet(candidate))
+    {
+        return candidate;
+    }
+    // Keep the planned street segment if avoidance would leave its walkable corridor.
+    const Position planned{origin.x + forward.x * budget, origin.y + forward.y * budget};
+    const Position plannedMiddle{(origin.x + planned.x) * .5, (origin.y + planned.y) * .5};
+    return !CrowdStreet(origin) || (CrowdStreet(plannedMiddle) && CrowdStreet(planned)) ? planned : origin;
+}
+
+void WorldSociety::Move(Person& person, Position target, float dt, bool trackProgress)
+{
+    auto& movement = person.movement;
+    if (Distance(person.position, target) <= 8)
+    {
+        movement.initialized = false;
+        movement.stalled = 0;
+        movement.progress = person.position;
+        return;
+    }
+    const auto road = Road;
+    const auto lane = WalkingLane(person);
+    const bool changed = !movement.initialized || Distance(movement.target, target) > .1;
+    if (changed)
+    {
+        movement.initialized = true;
+        movement.target = target;
+        movement.origin = movement.progress = person.position;
+        movement.stage = 0;
+        movement.stalled = 0;
+        movement.horizontalFirst = std::abs(person.position.y - road(person.position.y)) <=
+                                   std::abs(person.position.x - road(person.position.x));
+    }
+    if (trackProgress && Distance(person.position, target) > 8)
+    {
+        if (Distance(person.position, movement.progress) >= 1)
+        {
+            movement.progress = person.position;
+            movement.stalled = 0;
+        }
+        else
+        {
+            movement.stalled += dt;
+        }
+        if (movement.stalled >= 3)
+        {
+            // Retry a different street ordering, keeping deliveries, homes and markets intact.
+            movement.origin = movement.progress = person.position;
+            movement.horizontalFirst = !movement.horizontalFirst;
+            movement.stage = 0;
+            movement.stalled = 0;
+            ++movement.recoveries;
+        }
+    }
+    else
+    {
+        movement.stalled = 0;
+        movement.progress = person.position;
+    }
+    const auto origin = movement.origin;
+    const Position horizontal[] = {{origin.x, road(origin.y) + lane.y},
+                                   {road(target.x) + lane.x, road(origin.y) + lane.y},
+                                   {road(target.x) + lane.x, target.y},
+                                   target};
+    const Position vertical[] = {{road(origin.x) + lane.x, origin.y},
+                                 {road(origin.x) + lane.x, road(target.y) + lane.y},
+                                 {target.x, road(target.y) + lane.y},
+                                 target};
+    const bool sameStreet = movement.horizontalFirst ? road(origin.y) == road(target.y) &&
+                                                           std::abs(origin.y - road(origin.y)) <= 46 &&
+                                                           std::abs(target.y - road(target.y)) <= 46
+                                                     : road(origin.x) == road(target.x) &&
+                                                           std::abs(origin.x - road(origin.x)) <= 46 &&
+                                                           std::abs(target.x - road(target.x)) <= 46;
+    const Position straight[] = {target, target, target, target};
+    const Position alongHorizontal[] = {
+        {origin.x, road(origin.y) + lane.y}, {target.x, road(origin.y) + lane.y}, target, target};
+    const Position alongVertical[] = {
+        {road(origin.x) + lane.x, origin.y}, {road(origin.x) + lane.x, target.y}, target, target};
+    const Position* points = movement.horizontalFirst ? horizontal : vertical;
+    if (sameStreet)
+    {
+        points = Distance(origin, target) <= 64 ? straight
+                 : movement.horizontalFirst     ? alongHorizontal
+                                                : alongVertical;
+    }
+    const double speed = person.job == Job::Machine   ? 42
+                         : person.job == Job::Courier ? 95
+                         : person.job == Job::Raider  ? 73
+                                                      : 60;
+    const double pace = person.job == Job::Machine ? 1 : .90 + (person.id * 37 % 11) * .01;
+    double budget = speed * pace * dt;
+    // At most four segments; consume the remaining step at corners without a one-tick stop.
+    while (movement.stage < 4 && budget > 0)
+    {
+        const auto waypoint = points[movement.stage];
+        const double distance = Distance(person.position, waypoint);
+        if (distance <= .01 || (movement.stage < 3 && distance <= 4))
+        {
+            ++movement.stage;
+            continue;
+        }
+        const double step = (std::min)(distance, budget);
+        const auto previous = person.position;
+        person.position = WalkingStep(person, waypoint, step);
+        const double moved = Distance(previous, person.position);
+        budget -= moved;
+        if (Distance(person.position, waypoint) <= .01)
+        {
+            ++movement.stage;
+        }
+        else
+        {
+            break; // Avoidance keeps the same route segment; it cannot consume more than this tick's budget.
+        }
     }
 }
 
@@ -675,6 +904,7 @@ WorldSociety::Position WorldSociety::WorkPosition(const Person& person, Position
 {
     const auto slot = patrol ? (person.id * 7 + person.behavior.cycle * 5) % 13 : person.id % 15;
     center.x += patrol ? (static_cast<int>(slot) - 4) * 24 : (static_cast<int>(slot) - 7) * 32;
+    center.y += WalkingLane(person).y;
     return center;
 }
 
@@ -869,6 +1099,7 @@ void WorldSociety::Hit(Person& attacker, Person& target, float damage)
 void WorldSociety::Revive(Person& person)
 {
     person.behavior = {};
+    person.movement = {};
     if (person.id == conversationTarget || person.job == Job::Player)
     {
         conversationTarget = 0;
@@ -915,6 +1146,7 @@ void WorldSociety::Revive(Person& person)
 
 void WorldSociety::Step(float dt)
 {
+    GatherWalkingNeighbors();
     time += dt;
     economyTimer += dt;
     if (economyTimer >= 10)
@@ -961,7 +1193,8 @@ void WorldSociety::Step(float dt)
             const bool emergency =
                 person.hostile > 0 || person.selfDefense > 0 || person.health < person.maxHealth * .45f;
             const bool urgent = person.mailId != 0 || person.migrationTarget >= 0 ||
-                                person.activity == Activity::Home || person.activity == Activity::Rest;
+                                person.activity == Activity::Home || person.activity == Activity::Rest ||
+                                person.activity == Activity::ReturnHome;
             if (!emergency && !urgent && !interactionHold)
             {
                 ConsiderCrowd(person, dt);
@@ -970,11 +1203,13 @@ void WorldSociety::Step(float dt)
                 NpcBehavior::Tick(person.behavior, person.id, dt, emergency, interactionHold, urgent);
             if (decision == NpcBehavior::Decision::Separate)
             {
+                person.movement.initialized = false;
                 MoveCrowd(person, dt);
                 continue;
             }
             if (decision == NpcBehavior::Decision::Interact || decision == NpcBehavior::Decision::Idle)
             {
+                person.movement.stalled = 0;
                 continue;
             }
             PostalStep(person, dt);
@@ -1026,7 +1261,8 @@ void WorldSociety::Step(float dt)
         if (person.job != Job::Machine)
         {
             const bool urgent = person.migrationTarget >= 0 || person.activity == Activity::Rest ||
-                                person.activity == Activity::Reflect || person.activity == Activity::Home;
+                                person.activity == Activity::Reflect || person.activity == Activity::Home ||
+                                (person.movement.task && Distance(person.position, person.destination) > 8);
             const bool emergency = target != nullptr || person.hostile > 0 || person.selfDefense > 0 ||
                                    person.health < person.maxHealth * .45f;
             if (!emergency && !urgent && !interactionHold)
@@ -1037,23 +1273,30 @@ void WorldSociety::Step(float dt)
                 NpcBehavior::Tick(person.behavior, person.id, dt, emergency, interactionHold, urgent);
             if (decision == NpcBehavior::Decision::Separate)
             {
+                person.movement.initialized = false;
                 MoveCrowd(person, dt);
                 continue;
             }
             if (decision == NpcBehavior::Decision::Interact || decision == NpcBehavior::Decision::Idle)
             {
+                person.movement.stalled = 0;
                 continue;
             }
             // A short local street wander before resuming work gives residents readable stopping points.
             const int town = TownAt(person.position);
-            if (decision == NpcBehavior::Decision::Wander && person.homeTimer < 12 && town >= 0)
+            if (decision == NpcBehavior::Decision::Wander && person.activity == Activity::Travel &&
+                person.homeTimer < 12 && town >= 0)
             {
-                Position anchor = Distance(person.position, towns[town].position) < 160
-                                      ? towns[town].position
-                                      : HomePosition(person);
-                anchor.x += (static_cast<int>((person.id * 5 + person.behavior.cycle * 3) % 7) - 3) * 32;
-                Move(person, anchor, dt);
-                if (Distance(person.position, anchor) <= 8)
+                if (Distance(person.position, person.destination) <= 8)
+                {
+                    Position anchor = Distance(person.position, towns[town].position) < 160
+                                          ? towns[town].position
+                                          : HomePosition(person);
+                    anchor.x += (static_cast<int>((person.id * 5 + person.behavior.cycle * 3) % 7) - 3) * 32;
+                    person.destination = anchor;
+                }
+                Move(person, person.destination, dt);
+                if (Distance(person.position, person.destination) <= 8)
                 {
                     NpcBehavior::Arrive(person.behavior, person.id);
                 }
@@ -1062,18 +1305,26 @@ void WorldSociety::Step(float dt)
         }
         if (target && person.activity != Activity::Rest && person.activity != Activity::Migrate)
         {
+            person.movement.initialized = false; // Moving combat targets have a separate route lifetime.
             // NPC fights stay on streets; targets inside buildings cannot be shot through walls.
-            const bool sameStreet = std::abs(person.position.y - target->position.y) < 24 ||
-                                    std::abs(person.position.x - target->position.x) < 24;
+            const bool sameStreet = SameStreet(person.position, target->position);
             if (nearest < 85 && sameStreet)
             {
-                Hit(person, *target, person.job == Job::Machine ? 3.0f : 9.0f);
+                if (person.job != Job::Machine)
+                {
+                    person.position = WalkingStep(person, person.position, 18 * dt);
+                }
+                if (Distance(person.position, target->position) < 85 &&
+                    SameStreet(person.position, target->position))
+                {
+                    Hit(person, *target, person.job == Job::Machine ? 3.0f : 9.0f);
+                }
             }
             else
             {
                 Position chase = target->position;
                 chase.y = 32 + std::round((chase.y - 32) / 384) * 384;
-                Move(person, chase, dt);
+                Move(person, chase, dt, false);
             }
             continue;
         }
@@ -1081,7 +1332,7 @@ void WorldSociety::Step(float dt)
         {
             auto patrol = HuntingGround(person.home);
             patrol.x += static_cast<int>(person.id % MonstersPerTown) * 24;
-            Move(person, patrol, dt);
+            Move(person, patrol, dt, false);
             continue;
         }
         Move(person, person.destination, dt);
@@ -1089,6 +1340,7 @@ void WorldSociety::Step(float dt)
         {
             continue;
         }
+        person.movement.task = false;
         const int townIndex = TownAt(person.position);
         if (person.activity == Activity::Rest && townIndex >= 0)
         {
@@ -1168,9 +1420,8 @@ void WorldSociety::Step(float dt)
                 person.actionTime = 0;
             }
         }
-        else if (person.behavior.active == NpcBehavior::Decision::Wander &&
-                 (person.activity == Activity::Hunt || person.activity == Activity::Raid ||
-                  person.activity == Activity::Travel))
+        else if (person.activity == Activity::Hunt || person.activity == Activity::Raid ||
+                 person.activity == Activity::Travel)
         {
             // Arriving without an enemy must not leave everyone parked at one hunting coordinate.
             NpcBehavior::Arrive(person.behavior, person.id);

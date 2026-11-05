@@ -7,6 +7,7 @@
 #include <cmath>
 #include <iostream>
 #include <limits>
+#include <algorithm>
 
 namespace
 {
@@ -221,6 +222,7 @@ namespace
         hunter.behavior.remaining = 6;
         society.Update(.1f);
         hunter.position = hunter.destination;
+        hunter.movement.initialized = false; // Fixture teleport, not a navigation step.
         hunter.actionTime = 1000;
         const auto arrived = hunter.position;
         society.Update(.1f);
@@ -247,6 +249,257 @@ namespace
         society.Update(.1f);
         assert(WorldSociety::Distance(first.destination, second.destination) >= 32);
         assert(society.TownAt(first.destination) == 0 && society.TownAt(second.destination) == 0);
+    }
+
+    void CheckWorkMovement()
+    {
+        using Job = WorldSociety::Job;
+        using Activity = WorldSociety::Activity;
+        WorldSociety society;
+        society.Reset(123);
+        for (const auto& value : society.People())
+        {
+            auto& person = const_cast<WorldSociety::Person&>(value);
+            person.position = person.destination = {10000.0 + person.id * 100, 10000};
+            person.actionTime = person.migrationCooldown = 1000;
+        }
+        auto& hunter = const_cast<WorldSociety::Person&>(*society.FindPerson(2));
+        hunter.position = {32, 32};
+        hunter.actionTime = 0;
+        hunter.homeTimer = 20;
+        hunter.behavior.waiting = true;
+        hunter.behavior.remaining = 5;
+        society.Update(.1f);
+        const auto huntGoal = hunter.destination;
+        assert(hunter.activity == Activity::Hunt && hunter.movement.task);
+        // Work travel ignores the ordinary idle timer and never follows changing wander cycles.
+        for (int tick = 0; tick < 100; ++tick)
+        {
+            const auto previous = hunter.position;
+            ++hunter.behavior.cycle;
+            society.Update(.1f);
+            assert(WorldSociety::Distance(hunter.destination, huntGoal) == 0);
+            const auto moved = WorldSociety::Distance(previous, hunter.position);
+            assert(moved > 0 && moved <= 6.00001);
+            assert(hunter.behavior.active == NpcBehavior::Decision::Task);
+        }
+        auto& merchant = const_cast<WorldSociety::Person&>(*society.FindPerson(12));
+        assert(merchant.job == Job::Merchant);
+        merchant.position = {32, 32};
+        merchant.market = 1;
+        merchant.actionTime = 0;
+        merchant.homeTimer = 20;
+        merchant.behavior.waiting = true;
+        merchant.behavior.remaining = 5;
+        society.Update(.1f);
+        const auto market = merchant.destination;
+        assert(merchant.activity == Activity::Trade && merchant.movement.task);
+        society.Player().position = merchant.position;
+        society.HoldTrader(merchant.id);
+        const auto held = merchant.position;
+        for (int tick = 0; tick < 50; ++tick)
+        {
+            society.Update(.1f);
+        }
+        assert(WorldSociety::Distance(held, merchant.position) == 0);
+        assert(merchant.movement.recoveries == 0 && merchant.movement.stalled == 0);
+        assert(WorldSociety::Distance(market, merchant.destination) == 0);
+        society.HoldTrader(0);
+        for (int tick = 0; tick < 100; ++tick)
+        {
+            const auto previous = merchant.position;
+            society.Update(.1f);
+            assert(WorldSociety::Distance(market, merchant.destination) == 0);
+            assert(WorldSociety::Distance(previous, merchant.position) > 0);
+        }
+        // Inject an exhausted stale route away from its destination: retry after three movement seconds.
+        auto& route = merchant.movement;
+        route.initialized = true;
+        route.target = market;
+        route.progress = route.origin = merchant.position;
+        route.stage = 4;
+        route.stalled = 2.95f;
+        const auto axis = route.horizontalFirst;
+        const auto previous = merchant.position;
+        society.Update(.1f);
+        assert(route.recoveries == 1 && route.horizontalFirst != axis && route.stalled == 0);
+        assert(WorldSociety::Distance(previous, merchant.position) > 0);
+        assert(WorldSociety::Distance(market, merchant.destination) == 0);
+        // A genuine emergency may replace an unfinished task; recovery cannot cancel rest.
+        merchant.health = merchant.maxHealth * .4f;
+        merchant.actionTime = 0;
+        society.Update(.1f);
+        assert(merchant.activity == Activity::Rest);
+        assert(WorldSociety::Distance(merchant.destination, society.HomePosition(merchant)) == 0);
+        merchant.health = merchant.maxHealth * .6f;
+        merchant.actionTime = 0;
+        society.Update(.1f);
+        assert(merchant.activity == Activity::Rest); // Recovery hysteresis, not 45% oscillation.
+        // A short trip along one street must not first backtrack to a grid intersection.
+        merchant.position = merchant.destination = {10000, 10000}; // Isolate this route-only fixture.
+        merchant.movement = {};
+        hunter.activity = Activity::Travel;
+        hunter.position = {500, 32};
+        hunter.destination = {540, 32};
+        hunter.actionTime = 1000;
+        hunter.homeTimer = 20;
+        hunter.behavior = {};
+        hunter.behavior.remaining = 6;
+        hunter.movement = {};
+        society.Update(.1f);
+        assert(hunter.position.x > 500 && hunter.position.y == 32);
+        // Arriving at an off-center home must not start an extra intersection round trip.
+        hunter.activity = Activity::Home;
+        hunter.position = hunter.destination = society.HomePosition(hunter);
+        hunter.movement = {};
+        const auto home = hunter.position;
+        for (int tick = 0; tick < 20; ++tick)
+        {
+            society.Update(.1f);
+        }
+        assert(WorldSociety::Distance(home, hunter.position) == 0);
+    }
+
+    void CheckWalkingCrowd()
+    {
+        using Activity = WorldSociety::Activity;
+        WorldSociety society;
+        society.Reset(123);
+        for (const auto& value : society.People())
+        {
+            auto& person = const_cast<WorldSociety::Person&>(value);
+            person.position = person.destination = {10000.0 + person.id * 100, 10000};
+            person.actionTime = person.migrationCooldown = 1000;
+        }
+        const Position goal{2720, 32};
+        std::vector<WorldSociety::Person*> group;
+        for (std::uint64_t id = 2; id <= 7; ++id)
+        {
+            auto& person = const_cast<WorldSociety::Person&>(*society.FindPerson(id));
+            person.position = {32, 32};
+            person.destination = goal;
+            person.activity = Activity::Trade;
+            person.homeTimer = 20;
+            person.behavior.waiting = true;
+            person.behavior.remaining = 5;
+            person.movement.task = true;
+            group.push_back(&person);
+        }
+        const auto street = [](Position p)
+        {
+            const double x = 32 + std::round((p.x - 32) / 384) * 384;
+            const double y = 32 + std::round((p.y - 32) / 384) * 384;
+            return std::abs(p.x - x) <= 46.00001 || std::abs(p.y - y) <= 46.00001;
+        };
+        // Same job, destination, start and idle timer: movement itself must spread the group.
+        for (int tick = 0; tick < 120; ++tick)
+        {
+            std::vector<Position> previous;
+            for (const auto* person : group)
+            {
+                previous.push_back(person->position);
+            }
+            society.Update(.1f);
+            for (size_t i = 0; i < group.size(); ++i)
+            {
+                const auto& person = *group[i];
+                assert(person.behavior.active == NpcBehavior::Decision::Task);
+                assert(WorldSociety::Distance(person.destination, goal) == 0);
+                assert(WorldSociety::Distance(previous[i], person.position) <= 6.00001);
+                assert(street(person.position));
+            }
+        }
+        double minY = group[0]->position.y, maxY = minY;
+        for (size_t i = 0; i < group.size(); ++i)
+        {
+            assert(group[i]->position.x > 100);
+            minY = (std::min)(minY, group[i]->position.y);
+            maxY = (std::max)(maxY, group[i]->position.y);
+            for (size_t j = i + 1; j < group.size(); ++j)
+            {
+                assert(WorldSociety::Distance(group[i]->position, group[j]->position) > 10);
+            }
+        }
+        assert(maxY - minY > 24);
+        // Avoidance is self-movement: nearby walkers must not push an open dialogue target.
+        const auto held = group[0]->position;
+        const auto moving = group[1]->position;
+        society.Player().position = held;
+        society.HoldConversation(group[0]->id);
+        for (int tick = 0; tick < 30; ++tick)
+        {
+            society.Update(.1f);
+        }
+        assert(WorldSociety::Distance(held, group[0]->position) == 0);
+        assert(WorldSociety::Distance(moving, group[1]->position) > 10);
+        society.HoldConversation(0);
+        // Opposing traffic must eventually reach both ends rather than endlessly sidestepping.
+        for (size_t i = 2; i < group.size(); ++i)
+        {
+            group[i]->position = group[i]->destination = {20000.0 + i * 100, 10000};
+            group[i]->movement = {};
+        }
+        const Position starts[] = {{32, 32}, {212, 32}};
+        for (size_t i = 0; i < 2; ++i)
+        {
+            auto& person = *group[i];
+            person.position = starts[i];
+            person.destination = starts[1 - i];
+            person.movement = {};
+            person.movement.task = true;
+            person.actionTime = 1000;
+        }
+        bool arrived[2] = {false, false};
+        for (int tick = 0; tick < 200 && !(arrived[0] && arrived[1]); ++tick)
+        {
+            society.Update(.1f);
+            for (size_t i = 0; i < 2; ++i)
+            {
+                arrived[i] = arrived[i] || WorldSociety::Distance(group[i]->position, starts[1 - i]) <= 8;
+                assert(street(group[i]->position));
+            }
+        }
+        assert(arrived[0] && arrived[1]);
+
+        // Sharing a nearby combat target must not pin several human NPCs at exactly the same point.
+        society.Reset(123);
+        WorldSociety::Person* machine = nullptr;
+        for (const auto& value : society.People())
+        {
+            auto& person = const_cast<WorldSociety::Person&>(value);
+            person.position = person.destination = {10000.0 + person.id * 100, 10000};
+            person.actionTime = person.migrationCooldown = 1000;
+            if (!machine && person.job == WorldSociety::Job::Machine)
+            {
+                machine = &person;
+            }
+        }
+        assert(machine);
+        const auto ground = society.HuntingGround(0);
+        machine->position = {ground.x + 60, ground.y};
+        machine->health = machine->maxHealth = 1000;
+        group.clear();
+        for (std::uint64_t id = 2; id <= 4; ++id)
+        {
+            auto& person = const_cast<WorldSociety::Person&>(*society.FindPerson(id));
+            person.position = ground;
+            person.activity = Activity::Hunt;
+            person.health = person.maxHealth = 1000;
+            group.push_back(&person);
+        }
+        for (int tick = 0; tick < 50; ++tick)
+        {
+            society.Update(.1f);
+        }
+        assert(machine->health < machine->maxHealth);
+        for (size_t i = 0; i < group.size(); ++i)
+        {
+            assert(street(group[i]->position));
+            for (size_t j = i + 1; j < group.size(); ++j)
+            {
+                assert(WorldSociety::Distance(group[i]->position, group[j]->position) > 10);
+            }
+        }
     }
 
     void CheckProjection()
@@ -637,6 +890,8 @@ int main()
     CheckBehavior();
     CheckSeparation();
     CheckNoParking();
+    CheckWorkMovement();
+    CheckWalkingCrowd();
     CheckPath();
     CheckTrade();
     CheckLockOn();

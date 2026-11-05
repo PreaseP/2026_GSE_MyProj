@@ -50,7 +50,10 @@ GltfRenderer::GltfRenderer()
     glUseProgram(0);
     for (const auto& id : library.AssetIds())
     {
-        Get(id);
+        if (!library.BuildingFor(id))
+        {
+            Get(id); // Buildings use their shared floor modules; retain source GLBs on the CPU.
+        }
     }
 }
 

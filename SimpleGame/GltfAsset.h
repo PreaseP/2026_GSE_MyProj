@@ -97,6 +97,9 @@ namespace Gltf
         std::vector<Matrix> Palette(const Pose& pose, size_t skin = 0) const;
         // Validates bind pose and hierarchy, then rewrites vertex joints to the common rig's order.
         bool BindTo(const Asset& rig, std::string& error);
+        // Static, Y-up building band. Bakes node transforms, clips triangles and merges equal materials.
+        std::shared_ptr<Asset> BuildingBand(float bottom, float top, bool facadeOnly,
+                                            std::string& error) const;
 
     private:
         void Globals(Pose& pose) const;

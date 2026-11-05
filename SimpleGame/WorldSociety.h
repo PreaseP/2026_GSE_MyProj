@@ -45,6 +45,7 @@ public:
     static constexpr int MonstersPerTown = 10;
     static constexpr double TownHalfExtent = 768;
     static constexpr double TownSpacing = 2688;
+    static constexpr int MovementRouteVersion = 2;
 
     struct News
     {
@@ -55,6 +56,15 @@ public:
 
     struct Person
     {
+        struct Movement
+        {
+            bool initialized = false, horizontalFirst = false, task = false;
+            Position origin, target, progress;
+            int stage = 0;
+            float stalled = 0;
+            std::uint32_t recoveries = 0;
+        };
+
         std::uint64_t id = 0;
         std::uint64_t incarnation = 0; // Render animation reset token; identity remains unchanged.
         std::wstring name;
@@ -74,6 +84,7 @@ public:
         std::uint64_t mailId = 0;
         std::vector<News> news;
         NpcBehavior::State behavior;
+        Movement movement;
     };
 
     struct Town
@@ -155,7 +166,9 @@ private:
     static constexpr float StepSeconds = .1f;
     void Step(float dt);
     void Decide(Person& person);
-    void Move(Person& person, Position target, float dt);
+    void Move(Person& person, Position target, float dt, bool trackProgress = true);
+    void GatherWalkingNeighbors();
+    Position WalkingStep(const Person& person, Position toward, double budget) const;
     bool CrowdDirection(const Person& person, double angle, Position& direction) const;
     void ConsiderCrowd(Person& person, float dt);
     void MoveCrowd(Person& person, float dt);
@@ -177,6 +190,15 @@ private:
     void PostalStep(Person& person, float dt);
     double TownScore(const Person& person, const News& report) const;
     std::vector<Person> people;
+
+    struct WalkingNeighbor
+    {
+        Position position;
+        size_t index;
+        std::uint64_t incarnation;
+    };
+
+    std::vector<WalkingNeighbor> walkingNeighbors; // Reused start-of-step scratch, not saved.
     std::vector<Town> towns;
     std::vector<House> houses;
     std::vector<Letter> letters;

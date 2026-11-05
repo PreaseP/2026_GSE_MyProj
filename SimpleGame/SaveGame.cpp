@@ -278,6 +278,16 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
                          {"crowdY", p.behavior.crowdY},
                          {"crowdCooldown", p.behavior.crowdCooldown},
                          {"separating", p.behavior.active == NpcBehavior::Decision::Separate}};
+        j["movement"] = {{"routeVersion", static_cast<int>(Society::MovementRouteVersion)},
+                         {"initialized", p.movement.initialized},
+                         {"horizontalFirst", p.movement.horizontalFirst},
+                         {"task", p.movement.task},
+                         {"origin", Position(p.movement.origin)},
+                         {"target", Position(p.movement.target)},
+                         {"progress", Position(p.movement.progress)},
+                         {"stage", p.movement.stage},
+                         {"stalled", p.movement.stalled},
+                         {"recoveries", p.movement.recoveries}};
         people.push_back(std::move(j));
     }
     for (const auto& t : s.towns)
@@ -480,6 +490,40 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
                 p.behavior.active =
                     p.behavior.waiting ? NpcBehavior::Decision::Idle : NpcBehavior::Decision::Wander;
             }
+        }
+        if (row.contains("movement"))
+        {
+            const auto& movement = row.at("movement");
+            Scalar(movement.at("initialized"), p.movement.initialized);
+            Scalar(movement.at("horizontalFirst"), p.movement.horizontalFirst);
+            Scalar(movement.at("task"), p.movement.task);
+            p.movement.origin = ReadPosition(movement.at("origin"));
+            p.movement.target = ReadPosition(movement.at("target"));
+            p.movement.progress = ReadPosition(movement.at("progress"));
+            Scalar(movement.at("stage"), p.movement.stage);
+            Scalar(movement.at("stalled"), p.movement.stalled);
+            Scalar(movement.at("recoveries"), p.movement.recoveries);
+            Require(p.movement.stage >= 0 && p.movement.stage <= 4 && p.movement.stalled >= 0 &&
+                    p.movement.stalled < 3);
+            int routeVersion = 1;
+            if (movement.contains("routeVersion"))
+            {
+                Scalar(movement.at("routeVersion"), routeVersion);
+                Require(routeVersion >= 1 && routeVersion <= Society::MovementRouteVersion);
+            }
+            if (routeVersion < Society::MovementRouteVersion)
+            {
+                // Old center-line segments cannot be resumed as newly offset walking lanes.
+                p.movement.initialized = false;
+                p.movement.stage = 0;
+                p.movement.stalled = 0;
+            }
+        }
+        else
+        {
+            // Older saves retain their work destination and build a route on the first movement tick.
+            p.movement.task = p.activity == Society::Activity::Trade ||
+                              p.activity == Society::Activity::Hunt || p.activity == Society::Activity::Raid;
         }
         Require(p.id > 0 && ids.insert(p.id).second && !p.name.empty() && p.name.size() <= 80 &&
                 p.home >= 0 && p.home < 7 && p.market >= 0 && p.market < 7 && p.gold >= 0 && p.cargo >= 0 &&

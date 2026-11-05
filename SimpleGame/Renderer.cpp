@@ -550,6 +550,53 @@ bool Renderer::FitAsset(const std::string& asset, Point minimum, Point size, boo
         scale, reverse ? 3.14159265359f : 0);
 }
 
+bool Renderer::StackedBuilding(const std::string& asset, Point minimum, Point size, bool reverse)
+{
+    if (!gltf || !std::isfinite(size.x) || !std::isfinite(size.y) || !std::isfinite(size.z) || size.x <= 2 ||
+        size.y <= 2 || size.z <= 0)
+    {
+        return false;
+    }
+    const auto& library = gltf->Library();
+    const auto profile = library.BuildingFor(asset);
+    if (!profile || !gltf->HasStatic(profile->ground) || !gltf->HasStatic(profile->floor) ||
+        !gltf->HasStatic(profile->roof))
+    {
+        return false; // Fall back as a whole; never leave only some floors visible.
+    }
+    const double extentX = profile->maximum[0] - profile->minimum[0];
+    const double extentY = profile->maximum[2] - profile->minimum[2];
+    if (extentX <= .0001 || extentY <= .0001)
+    {
+        return false;
+    }
+    const double units = library.Units();
+    const int floors = profile->Floors(size.z, library.Units());
+    const double height = profile->Height(floors, library.Units());
+    const Point scale(size.x / extentX, size.y / extentY, units);
+    const double lowerX = reverse ? -profile->maximum[0] : profile->minimum[0];
+    const double lowerY = reverse ? profile->minimum[2] : -profile->maximum[2];
+    const Point origin(minimum.x - lowerX * scale.x, minimum.y - lowerY * scale.y, minimum.z);
+    const float yaw = reverse ? 3.14159265359f : 0;
+    DrawOccluder({minimum.x - 4, minimum.y - 4, minimum.z},
+                 {minimum.x + size.x + 4, minimum.y + size.y + 6, minimum.z + height + 1},
+                 [&]()
+                 {
+                     DrawAsset(profile->ground, origin, scale, yaw);
+                     double level = minimum.z + profile->groundHeight * units;
+                     for (int floor = 1; floor < floors; ++floor)
+                     {
+                         DrawAsset(profile->floor, {origin.x, origin.y, level}, scale, yaw);
+                         // A shallow slab caps the open section and makes the floor boundary readable.
+                         Box(minimum.x + 1, minimum.y + 1, level - 1, size.x - 2, size.y - 2, 2,
+                             Color(.14f, .19f, .23f));
+                         level += profile->floorHeight * units;
+                     }
+                     DrawAsset(profile->roof, {origin.x, origin.y, level}, scale, yaw);
+                 });
+    return true;
+}
+
 void Renderer::SubmitAssets(const CachedMesh& mesh, Point origin)
 {
     for (const auto& p : mesh.assets)

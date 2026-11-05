@@ -71,6 +71,7 @@ public:
     void DrawModel(const std::string& asset, Point origin, const std::function<void()>& build);
     bool DrawAsset(const std::string& asset, Point origin, Point scale, float yaw = 0);
     bool FitAsset(const std::string& asset, Point minimum, Point size, bool reverse = false);
+    bool StackedBuilding(const std::string& asset, Point minimum, Point size, bool reverse = false);
     std::string AssetRole(const std::string& role, size_t variant = 0) const;
     void SetAssetWorld(std::uint64_t seed);
     bool DrawCharacter(std::uint64_t id, int job, Point position, double time, std::uint64_t incarnation,
