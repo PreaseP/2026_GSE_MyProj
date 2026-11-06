@@ -19,6 +19,8 @@
 namespace
 {
     constexpr int AlleyCueSampleCount = 4480;
+    constexpr float MayorAttackDelay = 1.25f, MayorWarningDuration = .95f;
+    constexpr double MayorPulseRadius = 32;
 
     void DrawStoryGirl(Renderer& renderer, WorldSociety::Position p, double time)
     {
@@ -423,6 +425,11 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
     {
         quests.ReachFacility({PlayerX(), PlayerY()});
     }
+    else if (area == Interior::Area::Facility && UpdateMayorFight(dt))
+    {
+        Stream(width, height);
+        RebuildCollisionIndex();
+    }
     if (society.Player().incarnation != previousIncarnation)
     {
         interaction.Suspend(society);
@@ -435,6 +442,95 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
     {
         interaction.RefreshHover(*this, width, height);
     }
+}
+
+bool PrototypeWorld::MayorFightActive() const
+{
+    return area == Interior::Area::Facility &&
+           quests.Data().story == QuestJournal::StoryPhase::MayorConfronted;
+}
+
+bool PrototypeWorld::MayorLocked() const
+{
+    return MayorFightActive() && mayorLocked;
+}
+
+void PrototypeWorld::SetMayorLock(bool locked)
+{
+    mayorLocked = locked && MayorFightActive();
+}
+
+bool PrototypeWorld::FireAtMayor(float range, float damage)
+{
+    const auto target = Interior::Mayor();
+    const WorldSociety::Position from{PlayerX(), PlayerY()};
+    if (!MayorLocked() || WorldSociety::Distance(from, target) > range ||
+        !CanTravel(from.x, from.y, target.x, target.y, 2) || !quests.DamageMayor(damage))
+    {
+        return false;
+    }
+    const auto drones = scene.Query<CompanionDroneActor>();
+    const auto drone = drones.empty() ? Point(from.x - 24, from.y - 18, 0) : drones.front()->WorldPosition();
+    mayorShotOrigin = {drone.x, drone.y, drone.z + 36};
+    mayorShotFlash = .15f;
+    if (!MayorFightActive())
+    {
+        SetMayorLock(false);
+        mayorWarning = mayorPulseFlash = 0;
+    }
+    return true;
+}
+
+bool PrototypeWorld::UpdateMayorFight(float dt)
+{
+    mayorShotFlash = (std::max)(0.0f, mayorShotFlash - dt);
+    if (!MayorFightActive())
+    {
+        return false;
+    }
+    mayorPulseFlash = (std::max)(0.0f, mayorPulseFlash - dt);
+    const auto mayor = Interior::Mayor();
+    const WorldSociety::Position player{PlayerX(), PlayerY()};
+    if (mayorWarning <= 0)
+    {
+        mayorAttackDelay -= dt;
+        if (mayorAttackDelay <= 0 && CanTravel(mayor.x, mayor.y, player.x, player.y, 2))
+        {
+            mayorPulseTarget = player;
+            mayorWarning = MayorWarningDuration;
+        }
+        return false;
+    }
+    mayorWarning -= dt;
+    if (mayorWarning > 0)
+    {
+        return false;
+    }
+    mayorPulseFlash = .2f;
+    mayorAttackDelay = MayorAttackDelay;
+    auto actor = Player();
+    if (!actor || WorldSociety::Distance(player, mayorPulseTarget) > MayorPulseRadius ||
+        !actor->Stats().TakeDamage(24))
+    {
+        return false;
+    }
+    auto& stats = actor->Stats();
+    society.Player().health = stats.health;
+    if (!stats.IsDown())
+    {
+        return false;
+    }
+    society.RevivePlayer();
+    stats.health = society.Player().health;
+    SetInterior(Interior::Area::Outside, society.Player().position);
+    return true;
+}
+
+void PrototypeWorld::ResetMayorFightEffects()
+{
+    mayorLocked = false;
+    mayorAttackDelay = MayorAttackDelay;
+    mayorWarning = mayorPulseFlash = mayorShotFlash = 0;
 }
 
 ActorId PrototypeWorld::BuildInterior(Interior::Area roomArea)
@@ -577,6 +673,7 @@ void PrototypeWorld::SetInterior(Interior::Area nextArea, WorldSociety::Position
     interaction.Suspend(society);
     interaction.Reset();
     society.ClearLock();
+    ResetMayorFightEffects();
     if (inside)
     {
         for (auto* projectile : scene.Query<ProjectileActor>())
@@ -606,6 +703,7 @@ void PrototypeWorld::SetInterior(Interior::Area nextArea, WorldSociety::Position
 void PrototypeWorld::Reset()
 {
     interaction.Reset();
+    ResetMayorFightEffects();
     area = Interior::Area::Outside;
     chunks.clear();
     colliders.clear();
@@ -685,6 +783,7 @@ void PrototypeWorld::Draw(Renderer& renderer) const
                 }
             }
             DrawStoryGirl(renderer, Interior::FacilityCompanion(), visualTime);
+            DrawMayorFight(renderer);
         }
         return;
     }
@@ -730,6 +829,43 @@ void PrototypeWorld::Draw(Renderer& renderer) const
     if (quests.ObjectVisible(QuestJournal::Object::Girl))
     {
         DrawStoryGirl(renderer, quests.ObjectPosition(society, QuestJournal::Object::Girl), visualTime);
+    }
+}
+
+void PrototypeWorld::DrawMayorFight(Renderer& renderer) const
+{
+    const auto p = Interior::Mayor();
+    if (MayorFightActive())
+    {
+        const double fill = quests.Data().mayorHealth / QuestJournal::MayorMaxHealth;
+        renderer.Box(p.x - 19, p.y, 46, 38, 2, 3, Color(.18f, .09f, .13f));
+        renderer.Box(p.x - 19, p.y + 1, 46, 38 * fill, 2, 3, Color(1, .28f, .25f).Glow(.8f));
+        if (mayorWarning > 0 || mayorPulseFlash > 0)
+        {
+            const Color pulse =
+                mayorPulseFlash > 0 ? Color(1, .5f, .28f).Glow(2) : Color(1, .12f, .16f).Glow(1.2f);
+            const Point center{mayorPulseTarget.x, mayorPulseTarget.y, 0};
+            ActorDrawing::Ring(renderer, center, MayorPulseRadius, pulse);
+            if (mayorWarning > 0)
+            {
+                const double extent = MayorPulseRadius * mayorWarning / MayorWarningDuration;
+                renderer.Quad({center.x - extent, center.y, 1}, {center.x, center.y - extent, 1},
+                              {center.x + extent, center.y, 1}, {center.x, center.y + extent, 1},
+                              Color(.65f, .06f, .12f).Glow(.8f));
+            }
+        }
+    }
+    else if (quests.Data().story == QuestJournal::StoryPhase::MayorDefeated)
+    {
+        renderer.Box(p.x - 7, p.y - 15, 0, 14, 25, 7, Color(.22f, .27f, .38f));
+        renderer.Box(p.x - 5, p.y + 10, 1, 10, 8, 7, Color(.78f, .65f, .56f));
+    }
+    if (mayorShotFlash > 0)
+    {
+        const auto from = mayorShotOrigin;
+        const Point hit{p.x, p.y, 24};
+        renderer.Quad(from, {from.x + 1.5, from.y, from.z}, {hit.x + 1.5, hit.y, hit.z}, hit,
+                      Color(.1f, 1, 1).Glow(3));
     }
 }
 

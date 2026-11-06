@@ -51,7 +51,7 @@ AutoWeaponActor::AutoWeaponActor(ActorId ownerId)
 
 void AutoWeaponActor::OnUpdate(float dt, ActorContext& context)
 {
-    if (context.world.Indoors())
+    if (context.world.Indoors() && !context.world.MayorFightActive())
     {
         return;
     }
@@ -64,6 +64,14 @@ void AutoWeaponActor::OnUpdate(float dt, ActorContext& context)
     cooldown = (std::max)(0.0f, (std::min)(cooldown, stats.Cooldown()) - dt);
     if (cooldown > 0)
     {
+        return;
+    }
+    if (context.world.Indoors())
+    {
+        if (context.world.FireAtMayor(stats.Range(), stats.Damage()))
+        {
+            cooldown = stats.Cooldown();
+        }
         return;
     }
     if (context.world.Society().Fire(stats.Range(), stats.Damage(),
@@ -160,10 +168,13 @@ void RangeIndicatorActor::OnDraw(RenderContext& context) const
     }
     const auto& stats = player->Stats();
     const Point p = WorldPosition();
-    if (showRange && !context.world.Indoors())
+    if (showRange && (!context.world.Indoors() || context.world.MayorFightActive()))
     {
         ActorDrawing::Ring(context.renderer, p, stats.Range(), Color(.17f, .48f, .58f));
-        ActorDrawing::Ring(context.renderer, p, stats.PickupRange(), Color(.36f, .65f, .35f));
+        if (!context.world.Indoors())
+        {
+            ActorDrawing::Ring(context.renderer, p, stats.PickupRange(), Color(.36f, .65f, .35f));
+        }
     }
     if (stats.invulnerability > 0 || stats.IsDown())
     {

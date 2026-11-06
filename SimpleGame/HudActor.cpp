@@ -53,6 +53,19 @@ void HudActor::OnDraw(RenderContext& context) const
                  cyan);
             Text(20, renderer.Height() - 36, L"WASD 이동 · Esc/Tab 메뉴", white);
         }
+        if (world.MayorFightActive())
+        {
+            Text(20, 102,
+                 L"시장 HP " +
+                     std::to_wstring(static_cast<int>(std::ceil(world.Quests().Data().mayorHealth))) + L"/" +
+                     std::to_wstring(static_cast<int>(QuestJournal::MayorMaxHealth)) +
+                     (world.MayorLocked() ? L" · X 락온 해제" : L" · 좌클릭 락온"),
+                 gold);
+            Text(20, 126,
+                 L"내 HP " + std::to_wstring(static_cast<int>(std::ceil(player.health))) + L"/" +
+                     std::to_wstring(static_cast<int>(player.maxHealth)),
+                 white);
+        }
         return;
     }
     if (door != Interior::Area::Outside)

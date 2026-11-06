@@ -25,6 +25,10 @@ public:
     void SocietyAction(char action);
     bool UseInteriorDoor();
     Interior::Area DoorInReach() const;
+    bool MayorFightActive() const;
+    bool MayorLocked() const;
+    void SetMayorLock(bool locked);
+    bool FireAtMayor(float range, float damage);
 
     Interior::Area CurrentArea() const
     {
@@ -190,6 +194,9 @@ private:
     void RebuildCollisionIndex();
     ActorId BuildInterior(Interior::Area roomArea);
     void SetInterior(Interior::Area roomArea, WorldSociety::Position position);
+    bool UpdateMayorFight(float dt);
+    void DrawMayorFight(Renderer& renderer) const;
+    void ResetMayorFightEffects();
     bool Blocked(double x, double y, double radius = 8) const;
     SceneGraph scene;
     NavigationField navigation;
@@ -219,6 +226,10 @@ private:
     ActorId terrainRoot = 0, combatRoot = 0, workshopRoot = 0, inspectionRoot = 0, passageRoot = 0;
     ActorId facilityRoot = 0, playerId = 0, rangeId = 0;
     Interior::Area area = Interior::Area::Outside;
+    bool mayorLocked = false;
+    float mayorAttackDelay = 0, mayorWarning = 0, mayorPulseFlash = 0, mayorShotFlash = 0;
+    WorldSociety::Position mayorPulseTarget;
+    Point mayorShotOrigin;
     double cameraX = 32, cameraY = 32;
     float zoom = 1.15f;
     bool showChunks = false;

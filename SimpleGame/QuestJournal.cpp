@@ -2,6 +2,8 @@
 #include "QuestJournal.h"
 #include "PlayerStats.h"
 #include "InteriorStage.h"
+#include <algorithm>
+#include <cmath>
 #include <limits>
 
 namespace
@@ -44,9 +46,16 @@ bool QuestJournal::Restore(State saved, const WorldSociety& society)
         return false;
     }
     const int story = static_cast<int>(saved.story);
-    if (story < 0 || story > static_cast<int>(StoryPhase::MayorConfronted) ||
+    if (story < 0 || story > static_cast<int>(StoryPhase::MayorDefeated) ||
         (saved.story >= StoryPhase::ReturnHome && saved.phase != Phase::Completed) ||
         (saved.story == StoryPhase::Work && saved.phase == Phase::Completed))
+    {
+        return false;
+    }
+    if (!std::isfinite(saved.mayorHealth) ||
+        (saved.story == StoryPhase::MayorConfronted
+             ? saved.mayorHealth <= 0 || saved.mayorHealth > MayorMaxHealth
+             : saved.mayorHealth != 0))
     {
         return false;
     }
@@ -230,7 +239,7 @@ bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Positi
             return true;
         }
         if (area == Interior::Area::Passage && state.story >= StoryPhase::PassageOpen &&
-            state.story < StoryPhase::MayorConfronted)
+            state.story <= StoryPhase::MayorConfronted)
         {
             target = Interior::FacilityApproach();
             return true;
@@ -252,6 +261,7 @@ bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Positi
         case StoryPhase::PassageOpen:
         case StoryPhase::FacilityArrived:
         case StoryPhase::FacilityEntered:
+        case StoryPhase::MayorConfronted:
             target = Interior::Passage().entrance;
             return true;
         case StoryPhase::FollowSound:
@@ -327,7 +337,7 @@ bool QuestJournal::ObjectVisible(Object object) const
         case Object::PassagePanel:
             return state.story >= StoryPhase::PassageSearch;
         case Object::Mayor:
-            return state.story >= StoryPhase::FacilityEntered;
+            return state.story == StoryPhase::FacilityEntered || state.story == StoryPhase::MayorConfronted;
         default:
             return false;
     }
@@ -534,6 +544,7 @@ bool QuestJournal::UseInteriorObject(const WorldSociety& society, Interior::Area
     else
     {
         state.story = StoryPhase::MayorConfronted;
+        state.mayorHealth = MayorMaxHealth;
         message = L"중앙 시설에서 시장과 대치했다.";
     }
     return true;
@@ -552,6 +563,21 @@ bool QuestJournal::ReachFacility(WorldSociety::Position player)
         return false;
     }
     state.story = StoryPhase::FacilityArrived;
+    return true;
+}
+
+bool QuestJournal::DamageMayor(float damage)
+{
+    if (state.story != StoryPhase::MayorConfronted || !std::isfinite(damage) || damage <= 0)
+    {
+        return false;
+    }
+    state.mayorHealth = (std::max)(0.0f, state.mayorHealth - damage);
+    if (state.mayorHealth == 0)
+    {
+        state.story = StoryPhase::MayorDefeated;
+        message = L"시장이 쓰러졌다. 코어의 진동이 잦아들었다.";
+    }
     return true;
 }
 
@@ -601,7 +627,11 @@ std::wstring QuestJournal::Objective(const WorldSociety& society, Interior::Area
                    : area == Interior::Area::Facility ? L"코어 앞에 시장이 있다. 우클릭해 말을 걸자."
                                                       : L"연구촌 북쪽 정비 통로를 지나 중앙 시설로 들어가자.";
         case StoryPhase::MayorConfronted:
-            return L"중앙 시설에서 시장과 대치했다.";
+            return area == Interior::Area::Facility
+                       ? L"시장을 좌클릭해 드론 표적으로 지정하고, 바닥의 붉은 경고 범위를 피하자."
+                       : L"중앙 시설로 돌아가 시장과의 전투를 이어가자.";
+        case StoryPhase::MayorDefeated:
+            return L"시장이 쓰러졌다. 코어가 잠시 안정되었다.";
         case StoryPhase::Work:
             break;
     }

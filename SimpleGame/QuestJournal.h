@@ -37,7 +37,8 @@ public:
         PassageOpen,
         FacilityArrived,
         FacilityEntered,
-        MayorConfronted
+        MayorConfronted,
+        MayorDefeated
     };
 
     enum class Object
@@ -60,7 +61,10 @@ public:
         int house = -1, escrow = 0;
         bool rewardGranted = false;
         StoryPhase story = StoryPhase::Awakening;
+        float mayorHealth = 0;
     };
+
+    static constexpr float MayorMaxHealth = 210;
 
     void Reset(const WorldSociety& society);
     void Update(const WorldSociety& society);
@@ -87,6 +91,7 @@ public:
     void Enter(Interior::Area area);
     bool PassageOpen() const;
     bool ReachFacility(WorldSociety::Position player);
+    bool DamageMayor(float damage);
     bool UseInteriorObject(const WorldSociety& society, Interior::Area area, Object object,
                            WorldSociety::Position player, bool clear);
     static Object InteriorObject(Interior::Area area);

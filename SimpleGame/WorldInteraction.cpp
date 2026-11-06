@@ -68,8 +68,9 @@ WorldInteraction::Hit WorldInteraction::Pick(const PrototypeWorld& world, int wi
         const auto object = QuestJournal::InteriorObject(world.CurrentArea());
         const auto p = journal.ObjectPosition(world.Society(), object);
         double depth = 0;
-        return journal.ObjectInteractable(object) && RayBox(ray, p.x - 9, p.y - 7, 0, p.x + 9, p.y + 7,
-                                                            QuestJournal::ObjectHeight(object), depth)
+        return (journal.ObjectInteractable(object) || world.MayorFightActive()) &&
+                       RayBox(ray, p.x - 9, p.y - 7, 0, p.x + 9, p.y + 7, QuestJournal::ObjectHeight(object),
+                              depth)
                    ? Hit{0, object}
                    : Hit{};
     }
@@ -221,6 +222,16 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
         }
     }
     contextOpen = false;
+    if (hoveredObject == Object::Mayor && world.MayorFightActive())
+    {
+        if (!right)
+        {
+            CancelMovement();
+            world.SetMayorLock(true);
+            Notice(L"시장 · 드론 공격 대상 지정 (X 해제)");
+        }
+        return;
+    }
     if (right && hoveredObject != Object::None)
     {
         menuObject = hoveredObject;
@@ -483,6 +494,12 @@ bool WorldInteraction::Key(unsigned char key, PrototypeWorld& world)
     }
     if (world.Indoors())
     {
+        if ((key == 'x' || key == 'X') && world.MayorLocked())
+        {
+            world.SetMayorLock(false);
+            Notice(L"드론 락온 해제");
+            return true;
+        }
         return false;
     }
     if (!trading)

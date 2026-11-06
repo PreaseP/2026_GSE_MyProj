@@ -370,6 +370,10 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
                                    {"escrow", quest.escrow},
                                    {"rewardGranted", quest.rewardGranted},
                                    {"storyPhase", static_cast<int>(quest.story)}}});
+    if (quest.story == QuestJournal::StoryPhase::MayorConfronted)
+    {
+        data["quests"][0]["mayorHealth"] = quest.mayorHealth;
+    }
     Require(ValidStage(snapshot));
     const auto room = Interior::Find(snapshot.area);
     data["stage"] = {{"id", room ? room->id : "open_world"}};
@@ -694,6 +698,14 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
             int storyPhase = 0;
             Scalar(row.at("storyPhase"), storyPhase);
             saved.story = static_cast<QuestJournal::StoryPhase>(storyPhase);
+        }
+        if (row.contains("mayorHealth"))
+        {
+            Scalar(row.at("mayorHealth"), saved.mayorHealth);
+        }
+        else if (saved.story == QuestJournal::StoryPhase::MayorConfronted)
+        {
+            saved.mayorHealth = QuestJournal::MayorMaxHealth;
         }
         Require(snapshot.quests.Restore(saved, s));
     }

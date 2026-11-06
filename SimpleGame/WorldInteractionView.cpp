@@ -233,7 +233,7 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                         QuestJournal::ObjectHeight(indoorObject), width, height);
         }
         if (area == Interior::Area::Passage && story >= QuestJournal::StoryPhase::FacilityArrived &&
-            story < QuestJournal::StoryPhase::MayorConfronted)
+            story <= QuestJournal::StoryPhase::MayorConfronted)
         {
             QuestMarker(world, Interior::FacilityApproach(), 12, width, height);
         }
@@ -273,7 +273,7 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                 QuestMarker(world, Interior::Inspection().entrance, 12, width, height);
             }
             if (story >= QuestJournal::StoryPhase::InspectionComplete &&
-                story < QuestJournal::StoryPhase::MayorConfronted)
+                story <= QuestJournal::StoryPhase::MayorConfronted)
             {
                 QuestMarker(world, Interior::Passage().entrance, 12, width, height);
             }
@@ -346,14 +346,27 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
             (std::max)(8, (std::min)(static_cast<int>(top.x) - labelWidth / 2, width - labelWidth - 8));
         font.Draw(x, (std::max)(20, static_cast<int>(top.y)), height, label, Yellow);
     }
-    if (hoveredObject != Object::None)
+    if (world.MayorLocked())
+    {
+        const auto p = Interior::Mayor();
+        const auto body = QuestJournal::ObjectHeight(Object::Mayor);
+        OutlineAt(world, p, width, height, body, TargetColor);
+        const auto top = InteractionGeometry::Project(p.x, p.y, body + 30, world.CameraX(), world.CameraY(),
+                                                      world.Scale(), width, height);
+        if (top.x >= 0 && top.x < width && top.y >= 20 && top.y < height)
+        {
+            font.Draw(static_cast<int>(top.x) - 30, static_cast<int>(top.y), height, L"LOCK ON", TargetColor);
+        }
+    }
+    if (hoveredObject != Object::None && !(hoveredObject == Object::Mayor && world.MayorLocked()))
     {
         const auto p = world.Quests().ObjectPosition(world.Society(), hoveredObject);
         const auto body = QuestJournal::ObjectHeight(hoveredObject);
         OutlineAt(world, p, width, height, body, Yellow);
         const auto top = InteractionGeometry::Project(p.x, p.y, body + 14, world.CameraX(), world.CameraY(),
                                                       world.Scale(), width, height);
-        const std::wstring label = std::wstring(QuestJournal::ObjectName(hoveredObject)) + L" · 우클릭";
+        const std::wstring label = std::wstring(QuestJournal::ObjectName(hoveredObject)) +
+                                   (world.MayorFightActive() ? L" · 좌클릭 락온" : L" · 우클릭");
         font.Draw((std::max)(8, static_cast<int>(top.x) - font.MeasureWidth(label) / 2),
                   (std::max)(20, static_cast<int>(top.y)), height, label, Yellow);
     }

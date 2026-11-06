@@ -113,6 +113,7 @@ public:
 
     void Reset(unsigned seed);
     void Update(float dt, bool playerOutside = true);
+    void RevivePlayer();
     Position RenderPosition(const Person& person) const;
     bool Fire(double range, float damage, const std::function<bool(Position, Position)>& clearShot);
     bool CanAttack(std::uint64_t id) const;

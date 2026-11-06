@@ -62,6 +62,7 @@ namespace
         assert(loaded.quests.Data().client == snapshot.quests.Data().client);
         assert(loaded.quests.Data().house == snapshot.quests.Data().house);
         assert(loaded.quests.Data().story == snapshot.quests.Data().story);
+        assert(loaded.quests.Data().mayorHealth == snapshot.quests.Data().mayorHealth);
         assert(loaded.area == snapshot.area);
         if (snapshot.area != Interior::Area::Outside)
         {
@@ -389,6 +390,7 @@ namespace
                                                  clear);
         };
         assert(!confront(Area::Facility, true));
+        assert(!game.quests.DamageMayor(14));
         game.interiorPosition = {160, 158};
         assert(!confront(Area::Passage, true));
         assert(!confront(Area::Facility, false));
@@ -396,13 +398,47 @@ namespace
         game = RoundTrip(saves, game);
         assert(game.quests.Data().story == Story::MayorConfronted &&
                game.quests.ObjectVisible(Object::Mayor));
+        assert(game.quests.Data().mayorHealth == QuestJournal::MayorMaxHealth);
+        auto legacyEncounter = Json::parse(Read(first));
+        legacyEncounter["quests"][0].erase("mayorHealth");
+        Write(third, legacyEncounter.dump());
+        SaveGame::Snapshot legacy;
+        std::wstring error;
+        assert(saves.Load(2, legacy, error) &&
+               legacy.quests.Data().mayorHealth == QuestJournal::MayorMaxHealth);
         assert(!confront(Area::Facility, true));
+        assert(!game.quests.DamageMayor(-14));
+        assert(game.quests.DamageMayor(14));
+        game = RoundTrip(saves, game);
+        assert(game.quests.Data().mayorHealth == QuestJournal::MayorMaxHealth - 14);
+        bad = Json::parse(Read(first));
+        bad["quests"][0]["mayorHealth"] = 0;
+        Reject(saves, third, bad);
+        bad["quests"][0]["mayorHealth"] = 211;
+        Reject(saves, third, bad);
+
+        auto defeatedPlayer = game.society;
+        const auto incarnation = defeatedPlayer.Player().incarnation;
+        defeatedPlayer.Player().health = 0;
+        defeatedPlayer.RevivePlayer();
+        assert(defeatedPlayer.Player().health == defeatedPlayer.Player().maxHealth &&
+               defeatedPlayer.Player().incarnation == incarnation + 1);
+        assert(WorldSociety::Distance(defeatedPlayer.Player().position,
+                                      defeatedPlayer.HomePosition(defeatedPlayer.Player())) == 0);
         game.area = Area::Passage;
         game.interiorPosition = Interior::FacilityApproach();
         game = RoundTrip(saves, game);
         assert(game.quests.PassageOpen() && game.quests.CanEnter(Area::Facility));
         game.quests.Enter(Area::Facility);
         assert(game.quests.Data().story == Story::MayorConfronted);
+        assert(game.quests.Data().mayorHealth == QuestJournal::MayorMaxHealth - 14);
+        game.area = Area::Facility;
+        game.interiorPosition = facility.spawn;
+        assert(game.quests.DamageMayor(QuestJournal::MayorMaxHealth));
+        assert(!game.quests.DamageMayor(14));
+        game = RoundTrip(saves, game);
+        assert(game.quests.Data().story == Story::MayorDefeated && game.quests.Data().mayorHealth == 0);
+        assert(!game.quests.ObjectVisible(Object::Mayor) && !game.quests.GuideTarget(game.society, guide));
 
         QuestJournal invalid;
         auto state = game.quests.Data();

@@ -1096,6 +1096,11 @@ void WorldSociety::Hit(Person& attacker, Person& target, float damage)
     }
 }
 
+void WorldSociety::RevivePlayer()
+{
+    Revive(Player());
+}
+
 void WorldSociety::Revive(Person& person)
 {
     person.behavior = {};
