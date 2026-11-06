@@ -562,7 +562,7 @@ ActorId PrototypeWorld::BuildInterior(Interior::Area roomArea)
         room.AddBox(f.x + 2, f.y + 2, f.height, f.width - 4, f.depth - 4, 1, wall);
         room.AddBox(f.x + 3, f.y + f.depth - 1, f.height - 5, f.width - 6, 1.5, 2, light.Glow(.7f));
     }
-    const auto object = QuestJournal::InteriorObject(roomArea);
+    const auto object = facility ? QuestJournal::Object::CoreTerminal : quests.InteriorObject(roomArea);
     if (facility)
     {
         const auto& base = layout.fixtures.front();
@@ -575,7 +575,7 @@ ActorId PrototypeWorld::BuildInterior(Interior::Area roomArea)
         }
         room.AddBox(center - 24, base.y + 47, base.height + 50, 48, 3, 4, light.Glow(1.5f));
     }
-    else if (object != QuestJournal::Object::None)
+    if (object != QuestJournal::Object::None)
     {
         const auto p = quests.ObjectPosition(society, object);
         room.AddBox(p.x - 9, p.y - 7, 0, 18, 14, 24, metal);
@@ -774,9 +774,11 @@ void PrototypeWorld::Draw(Renderer& renderer) const
         {
             if (quests.ObjectVisible(QuestJournal::Object::Mayor))
             {
-                const auto p = Interior::Mayor();
+                const auto p = quests.ObjectPosition(society, QuestJournal::Object::Mayor);
+                const std::uint64_t incarnation =
+                    quests.Data().story >= QuestJournal::StoryPhase::MayorReturned ? 1 : 0;
                 if (!renderer.DrawCharacter(1000003, static_cast<int>(WorldSociety::Job::Merchant),
-                                            {p.x, p.y, 0}, visualTime, 0))
+                                            {p.x, p.y, 0}, visualTime, incarnation))
                 {
                     renderer.Box(p.x - 8, p.y - 5, 0, 16, 10, 28, Color(.22f, .27f, .38f));
                     renderer.Box(p.x - 5, p.y - 4, 28, 10, 8, 11, Color(.78f, .65f, .56f));

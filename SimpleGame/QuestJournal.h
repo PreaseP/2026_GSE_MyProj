@@ -38,7 +38,9 @@ public:
         FacilityArrived,
         FacilityEntered,
         MayorConfronted,
-        MayorDefeated
+        MayorDefeated,
+        MayorReturned,
+        GirlRevealed
     };
 
     enum class Object
@@ -51,7 +53,8 @@ public:
         Receiver,
         InspectionConsole,
         PassagePanel,
-        Mayor
+        Mayor,
+        CoreTerminal
     };
 
     struct State
@@ -94,7 +97,7 @@ public:
     bool DamageMayor(float damage);
     bool UseInteriorObject(const WorldSociety& society, Interior::Area area, Object object,
                            WorldSociety::Position player, bool clear);
-    static Object InteriorObject(Interior::Area area);
+    Object InteriorObject(Interior::Area area) const;
     static const wchar_t* ObjectName(Object object);
     static double ObjectHeight(Object object);
     bool Accept(WorldSociety& society, std::uint64_t client, bool clear);

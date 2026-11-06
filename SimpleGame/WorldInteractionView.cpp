@@ -226,14 +226,14 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
             font.Draw(left + 12, 64 + row * 22, height, lines[row], TextColor);
         }
         WorldSociety::Position goal;
-        const auto indoorObject = QuestJournal::InteriorObject(area);
+        const auto indoorObject = journal.InteriorObject(area);
         if (journal.ObjectInteractable(indoorObject))
         {
             QuestMarker(world, journal.ObjectPosition(world.Society(), indoorObject),
                         QuestJournal::ObjectHeight(indoorObject), width, height);
         }
         if (area == Interior::Area::Passage && story >= QuestJournal::StoryPhase::FacilityArrived &&
-            story <= QuestJournal::StoryPhase::MayorConfronted)
+            story <= QuestJournal::StoryPhase::MayorReturned)
         {
             QuestMarker(world, Interior::FacilityApproach(), 12, width, height);
         }
@@ -273,7 +273,7 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                 QuestMarker(world, Interior::Inspection().entrance, 12, width, height);
             }
             if (story >= QuestJournal::StoryPhase::InspectionComplete &&
-                story <= QuestJournal::StoryPhase::MayorConfronted)
+                story <= QuestJournal::StoryPhase::MayorReturned)
             {
                 QuestMarker(world, Interior::Passage().entrance, 12, width, height);
             }
@@ -461,7 +461,8 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                 const auto phase = world.Quests().Data().phase;
                 const auto story = world.Quests().Data().story;
                 const auto encounterLabel =
-                    targetObject == Object::Mayor                       ? L"물러서지 않는다"
+                    story == QuestJournal::StoryPhase::MayorReturned    ? L"소녀의 이야기를 듣는다"
+                    : targetObject == Object::Mayor                     ? L"물러서지 않는다"
                     : story == QuestJournal::StoryPhase::ResearchReport ? L"수신 기록 확인"
                     : story == QuestJournal::StoryPhase::ReportTrace    ? L"중계 기록 확인"
                                                                         : L"함께 조사하겠다고 답한다";

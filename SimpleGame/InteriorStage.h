@@ -127,6 +127,16 @@ namespace Interior
         return {160, 122};
     }
 
+    inline Position ReturnedMayor()
+    {
+        return {154, 218};
+    }
+
+    inline Position CoreTerminal()
+    {
+        return {209, 109};
+    }
+
     inline Position FacilityCompanion()
     {
         return {108, 170};

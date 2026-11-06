@@ -398,6 +398,7 @@ namespace
         game = RoundTrip(saves, game);
         assert(game.quests.Data().story == Story::MayorConfronted &&
                game.quests.ObjectVisible(Object::Mayor));
+        assert(!game.quests.ObjectInteractable(Object::CoreTerminal));
         assert(game.quests.Data().mayorHealth == QuestJournal::MayorMaxHealth);
         auto legacyEncounter = Json::parse(Read(first));
         legacyEncounter["quests"][0].erase("mayorHealth");
@@ -438,7 +439,39 @@ namespace
         assert(!game.quests.DamageMayor(14));
         game = RoundTrip(saves, game);
         assert(game.quests.Data().story == Story::MayorDefeated && game.quests.Data().mayorHealth == 0);
-        assert(!game.quests.ObjectVisible(Object::Mayor) && !game.quests.GuideTarget(game.society, guide));
+        assert(!game.quests.ObjectVisible(Object::Mayor) && game.quests.GuideTarget(game.society, guide));
+        assert(passage.ValidReturn(guide));
+        assert(game.quests.InteriorObject(game.area) == Object::CoreTerminal &&
+               game.quests.GuideTarget(game.society, guide, game.area));
+        assert(WorldSociety::Distance(guide, Interior::CoreTerminal()) == 0);
+        const auto inspectCore = [&](bool clear)
+        {
+            return game.quests.UseInteriorObject(game.society, game.area, Object::CoreTerminal,
+                                                 game.interiorPosition, clear);
+        };
+        assert(!inspectCore(true));
+        game.interiorPosition = {209, 132};
+        assert(!confront(Area::Facility, true) && !inspectCore(false));
+        assert(inspectCore(true));
+        game = RoundTrip(saves, game);
+        assert(game.quests.Data().story == Story::MayorReturned && !inspectCore(true));
+        assert(game.quests.ObjectVisible(Object::Mayor) && game.quests.ObjectInteractable(Object::Mayor));
+        assert(game.quests.GuideTarget(game.society, guide, game.area) &&
+               WorldSociety::Distance(guide, Interior::ReturnedMayor()) == 0);
+        game.area = Area::Passage;
+        game.interiorPosition = Interior::FacilityApproach();
+        game = RoundTrip(saves, game);
+        assert(game.quests.GuideTarget(game.society, guide, game.area));
+        assert(WorldSociety::Distance(guide, Interior::FacilityApproach()) == 0);
+        game.quests.Enter(Area::Facility);
+        game.area = Area::Facility;
+        game.interiorPosition = {154, 248};
+        assert(confront(game.area, true));
+        game = RoundTrip(saves, game);
+        assert(game.quests.Data().story == Story::GirlRevealed && game.quests.Data().mayorHealth == 0);
+        assert(game.quests.ObjectVisible(Object::Mayor) && !game.quests.ObjectInteractable(Object::Mayor));
+        assert(!confront(game.area, true) && !game.quests.DamageMayor(14));
+        assert(!game.quests.GuideTarget(game.society, guide, game.area));
 
         QuestJournal invalid;
         auto state = game.quests.Data();

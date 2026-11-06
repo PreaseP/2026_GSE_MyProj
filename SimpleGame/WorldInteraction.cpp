@@ -65,7 +65,7 @@ WorldInteraction::Hit WorldInteraction::Pick(const PrototypeWorld& world, int wi
     const auto& journal = world.Quests();
     if (world.Indoors())
     {
-        const auto object = QuestJournal::InteriorObject(world.CurrentArea());
+        const auto object = journal.InteriorObject(world.CurrentArea());
         const auto p = journal.ObjectPosition(world.Society(), object);
         double depth = 0;
         return (journal.ObjectInteractable(object) || world.MayorFightActive()) &&
@@ -284,7 +284,7 @@ bool WorldInteraction::Reachable(const PrototypeWorld& world) const
     const auto person = object ? nullptr : Target(world.Society());
     if (!world.Society().Player().alive ||
         (world.Indoors() && (targetObject == Object::None ||
-                             targetObject != QuestJournal::InteriorObject(world.CurrentArea()))) ||
+                             targetObject != world.Quests().InteriorObject(world.CurrentArea()))) ||
         (object ? !world.Quests().ObjectInteractable(targetObject) : !person))
     {
         return false;
@@ -320,6 +320,13 @@ void WorldInteraction::StartAction(PrototypeWorld& world)
                 hoveredObject = Object::None;
                 switch (journal.Data().story)
                 {
+                    case QuestJournal::StoryPhase::MayorReturned:
+                        dialogueText =
+                            L"시장: 눈을 뜨자마자 돌아왔네. 자네 옆에… 왜 그 사람의 얼굴이 보이지? "
+                            L"소녀: 프로젝트가 이어지는 동안 그 사람의 존재가 흩어졌고, 나는 거기서 떨어져 "
+                            L"나왔어. "
+                            L"네 곁에 남은 건 이제 내가 아니야. 그 존재를 놓아주고 네 삶을 살아.";
+                        break;
                     case QuestJournal::StoryPhase::FacilityEntered:
                         dialogueText = L"소녀: 저게 도시의 순환을 유지하는 코어야. "
                                        L"주인공: 시장님. 이 시설에서 무슨 일을 하고 있습니까? "
