@@ -1,6 +1,7 @@
 #pragma once
 #include "InteractionPath.h"
 #include "NpcInteraction.h"
+#include "QuestJournal.h"
 #include <string>
 
 class PrototypeWorld;
@@ -26,6 +27,8 @@ public:
     bool PointerRay(const PrototypeWorld& world, int width, int height, double& x, double& y) const;
 
 private:
+    using Object = QuestJournal::Object;
+
     struct Panel
     {
         int x, y, width, height;
@@ -34,7 +37,7 @@ private:
     struct Hit
     {
         std::uint64_t person = 0;
-        bool drone = false;
+        Object object = Object::None;
     };
 
     Panel ContextPanel(int x, int y, int width, int height) const;
@@ -47,6 +50,7 @@ private:
     void SelectTopic(int topic, const WorldSociety& society);
     void Exchange(PrototypeWorld& world);
     void QuestAction(PrototypeWorld& world);
+    void ConfirmEncounter(PrototypeWorld& world);
     void Notice(std::wstring text);
     InteractionPath route;
     size_t waypoint = 0;
@@ -55,7 +59,8 @@ private:
     int pointerX = 0, pointerY = 0, menuX = 0, menuY = 0, offer = 0;
     int topic = 0;
     int topicCount = 3;
-    bool hoveredDrone = false, menuDrone = false, targetDrone = false, questPresented = false;
+    Object hoveredObject = Object::None, menuObject = Object::None, targetObject = Object::None;
+    bool questPresented = false;
     NpcInteraction::Action action = NpcInteraction::Action::Talk;
     std::vector<NpcInteraction::Definition> menuActions;
     std::wstring dialogueText;

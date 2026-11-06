@@ -263,7 +263,7 @@ namespace
         {
             koreanText->BeginFrame();
             world->DrawOverlay(*renderer, *koreanText, help, paused);
-            if (!paused)
+            if (!paused && !world->InWorkshop())
             {
                 world->Interaction().Draw(*renderer, *koreanText, *world);
             }
@@ -392,6 +392,12 @@ namespace
             {
                 ClearInput();
             }
+            return;
+        }
+        if ((key == 'e' || key == 'E') && world->UseWorkshopDoor())
+        {
+            ClearInput();
+            world->Update(0, 0, 0, false, renderer->Width(), renderer->Height());
             return;
         }
         if (key == 'w' || key == 'W' || key == 'a' || key == 'A' || key == 's' || key == 'S' || key == 'd' ||
@@ -837,7 +843,7 @@ int main()
     std::cout << u8"이동: WASD/방향키 | 달리기: 스페이스 | 확대·축소: 휠 | 청크 경계: C | 훈련 재시작: R | "
                  u8"도움말: H | 정지 메뉴: Esc\n";
     std::cout << u8"후처리: P | 빛 번짐: B | 비넷: V | 가장자리 흐림: F | 노출 감소/증가: [ / ]\n";
-    std::cout << u8"드론 자동 공격 | E: 부품 판매 | T: 치료 | Y: 강화 | K: PK | N: NPC 선택\n";
+    std::cout << u8"드론 자동 공격 | E: 정비소 출입/부품 판매 | T: 치료 | Y: 강화 | K: PK | N: NPC 선택\n";
     std::cout << u8"시작 화면: 새 게임 / 이어하기 / 불러오기 / 게임 종료\n";
     std::cout << u8"세이브 슬롯 3개 | Esc: 게임 재개 / 저장 / 메인 메뉴 이동 / 게임 종료\n";
     std::cout

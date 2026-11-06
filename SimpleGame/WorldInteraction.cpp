@@ -16,7 +16,8 @@ void WorldInteraction::Reset()
     dialogueText.clear();
     topic = 0;
     topicCount = 3;
-    hoveredDrone = menuDrone = targetDrone = questPresented = false;
+    hoveredObject = menuObject = targetObject = Object::None;
+    questPresented = false;
     action = NpcInteraction::Action::Talk;
     waypoint = 0;
     replan = approachTime = noticeTime = 0;
@@ -36,7 +37,7 @@ void WorldInteraction::Leave()
 {
     inside = false;
     hovered = 0;
-    hoveredDrone = false;
+    hoveredObject = Object::None;
     contextOpen = false;
 }
 
@@ -54,6 +55,10 @@ bool WorldInteraction::Contains(const Panel& panel, int x, int y)
 
 WorldInteraction::Hit WorldInteraction::Pick(const PrototypeWorld& world, int width, int height) const
 {
+    if (world.InWorkshop())
+    {
+        return {};
+    }
     using namespace InteractionGeometry;
     const auto ray =
         GroundRay(pointerX, pointerY, world.CameraX(), world.CameraY(), world.Scale(), width, height);
@@ -74,25 +79,32 @@ WorldInteraction::Hit WorldInteraction::Pick(const PrototypeWorld& world, int wi
             hit = &person;
         }
     }
-    bool drone = false;
-    if (world.Quests().HasSite())
+    Object picked = Object::None;
+    const auto& journal = world.Quests();
+    for (const auto object : {Object::RepairDrone, Object::Wreck, Object::Girl})
     {
-        const auto p = world.Quests().DronePosition(world.Society());
+        if (!journal.ObjectVisible(object))
+        {
+            continue;
+        }
+        const auto p = journal.ObjectPosition(world.Society(), object);
         double depth = 0;
-        if (RayBox(ray, p.x - 10, p.y - 8, 0, p.x + 10, p.y + 8, 24, depth) && depth > nearest)
+        if (RayBox(ray, p.x - 10, p.y - 8, 0, p.x + 10, p.y + 8, QuestJournal::ObjectHeight(object), depth) &&
+            depth > nearest)
         {
             nearest = depth;
-            drone = true;
+            picked = object;
         }
     }
-    if (drone ? !world.Quests().DroneInteractable()
-              : (!hit || (!world.Society().CanTalk(hit->id) && !world.Society().CanAttack(hit->id))))
+    if (picked != Object::None)
     {
-        return {};
+        return journal.ObjectInteractable(picked) ? Hit{0, picked} : Hit{};
     }
     // Every tagged building intersecting this pointer ray is revealed by both rendering paths.
     // Actor bodies still occlude other actors; world collision/attack line-of-sight is unchanged.
-    return {drone ? 0 : hit->id, drone};
+    return hit && (world.Society().CanTalk(hit->id) || world.Society().CanAttack(hit->id))
+               ? Hit{hit->id, Object::None}
+               : Hit{};
 }
 
 void WorldInteraction::RefreshHover(const PrototypeWorld& world, int width, int height)
@@ -103,11 +115,15 @@ void WorldInteraction::RefreshHover(const PrototypeWorld& world, int width, int 
             ? Pick(world, width, height)
             : Hit{};
     hovered = hit.person;
-    hoveredDrone = hit.drone;
+    hoveredObject = hit.object;
 }
 
 void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, int width, int height)
 {
+    if (world.InWorkshop())
+    {
+        return;
+    }
     Pointer(x, y, world, width, height);
     if (talking)
     {
@@ -119,6 +135,13 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
         if (InteractionGeometry::DialogueClose.Contains(p.x, p.y))
         {
             ClosePanel(world.Society());
+        }
+        else if (targetObject == Object::Girl)
+        {
+            if (InteractionGeometry::QuestButton.Contains(p.x, p.y))
+            {
+                ConfirmEncounter(world);
+            }
         }
         else if (world.Quests().IsClient(target) && InteractionGeometry::QuestButton.Contains(p.x, p.y))
         {
@@ -177,7 +200,7 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
                     target = menuTarget;
                     incarnation = menuIncarnation;
                     action = menuActions[row].action;
-                    targetDrone = menuDrone;
+                    targetObject = menuObject;
                     contextOpen = false;
                     StartAction(world);
                     break;
@@ -187,11 +210,14 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
         }
     }
     contextOpen = false;
-    if (right && hoveredDrone)
+    if (right && hoveredObject != Object::None)
     {
-        menuDrone = true;
+        menuObject = hoveredObject;
         menuTarget = 0;
-        menuActions = {NpcInteraction::Describe(NpcInteraction::Action::Repair)};
+        const auto objectAction = menuObject == Object::RepairDrone ? NpcInteraction::Action::Repair
+                                  : menuObject == Object::Wreck     ? NpcInteraction::Action::Inspect
+                                                                    : NpcInteraction::Action::Talk;
+        menuActions = {NpcInteraction::Describe(objectAction)};
         menuX = x;
         menuY = y;
         contextOpen = true;
@@ -209,7 +235,7 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
     }
     if (right && person)
     {
-        menuDrone = false;
+        menuObject = Object::None;
         menuActions = NpcInteraction::Actions(world.Society(), person->id);
         if (menuActions.empty())
         {
@@ -231,12 +257,15 @@ const WorldSociety::Person* WorldInteraction::Target(const WorldSociety& society
 
 bool WorldInteraction::Reachable(const PrototypeWorld& world) const
 {
-    const auto person = targetDrone ? nullptr : Target(world.Society());
-    if (targetDrone ? !world.Quests().DroneInteractable() : !person)
+    const bool object = targetObject != Object::None;
+    const auto person = object ? nullptr : Target(world.Society());
+    if (!world.Society().Player().alive ||
+        (object ? !world.Quests().ObjectInteractable(targetObject) : !person))
     {
         return false;
     }
-    const auto position = targetDrone ? world.Quests().DronePosition(world.Society()) : person->position;
+    const auto position =
+        object ? world.Quests().ObjectPosition(world.Society(), targetObject) : person->position;
     const int town = world.Society().TownAt(position);
     const auto definition = NpcInteraction::Describe(action);
     return (!definition.requiresTown ||
@@ -248,23 +277,41 @@ bool WorldInteraction::Reachable(const PrototypeWorld& world) const
 void WorldInteraction::StartAction(PrototypeWorld& world)
 {
     CancelMovement();
-    if (targetDrone)
+    if (targetObject != Object::None)
     {
-        if (!world.Quests().DroneInteractable())
+        auto& journal = world.Quests();
+        if (!journal.ObjectInteractable(targetObject))
         {
-            Notice(L"수리할 드론이 없습니다.");
+            Notice(L"현재 이 대상과 상호작용할 수 없습니다.");
             return;
         }
         if (Reachable(world))
         {
-            world.Quests().RepairDrone(world.Society(), true);
-            Notice(world.Quests().Message());
-            targetDrone = false;
+            if (targetObject == Object::Girl)
+            {
+                talking = true;
+                hovered = 0;
+                hoveredObject = Object::None;
+                dialogueText = L"주인공: 괜찮아? 그 드론은 내가 살펴볼 수 있어. "
+                               L"소녀: 잠깐, 내가 보여? …이 도시의 프로젝트는 위험해. "
+                               L"곧 큰일이 날 거야. 드론을 다룰 줄 안다면, 나와 같이 조사해 줄래?";
+                return;
+            }
+            if (targetObject == Object::RepairDrone)
+            {
+                journal.RepairDrone(world.Society(), true);
+            }
+            else
+            {
+                journal.FinishEncounter(world.Society(), targetObject, true);
+            }
+            Notice(journal.Message());
+            targetObject = Object::None;
             return;
         }
         approaching = true;
         approachTime = replan = 0;
-        Notice(L"수리 대상에게 이동 중 · WASD/방향키 입력으로 취소");
+        Notice(L"대상에게 이동 중 · WASD/방향키 입력으로 취소");
         return;
     }
     const auto person = Target(world.Society());
@@ -284,7 +331,7 @@ void WorldInteraction::StartAction(PrototypeWorld& world)
         talking = action == NpcInteraction::Action::Talk;
         offer = 0;
         hovered = 0;
-        hoveredDrone = false;
+        hoveredObject = Object::None;
         questPresented = false;
         topicCount = world.Quests().IsClient(target) ? 4 : 3;
         notice.clear();
@@ -323,7 +370,7 @@ void WorldInteraction::ClosePanel(WorldSociety& society)
     society.HoldTrader(0);
     society.HoldConversation(0);
     target = 0;
-    targetDrone = false;
+    targetObject = Object::None;
     questPresented = false;
     dialogueText.clear();
 }
@@ -335,7 +382,7 @@ void WorldInteraction::Suspend(WorldSociety& society)
     ClosePanel(society);
     contextOpen = false;
     hovered = 0;
-    hoveredDrone = false;
+    hoveredObject = Object::None;
 }
 
 void WorldInteraction::Notice(std::wstring value)
@@ -348,7 +395,10 @@ void WorldInteraction::SelectOffer(int direction)
 {
     if (talking)
     {
-        topic = (topic + (direction < 0 ? topicCount - 1 : 1)) % topicCount;
+        if (targetObject != Object::Girl)
+        {
+            topic = (topic + (direction < 0 ? topicCount - 1 : 1)) % topicCount;
+        }
         return;
     }
     if (trading)
@@ -360,11 +410,22 @@ void WorldInteraction::SelectOffer(int direction)
 
 bool WorldInteraction::Key(unsigned char key, PrototypeWorld& world)
 {
+    if (world.InWorkshop())
+    {
+        return false;
+    }
     if (talking)
     {
         if (key == 27)
         {
             ClosePanel(world.Society());
+        }
+        else if (targetObject == Object::Girl)
+        {
+            if (key == 13 || key == ' ')
+            {
+                ConfirmEncounter(world);
+            }
         }
         else if (key == 9)
         {
@@ -385,6 +446,10 @@ bool WorldInteraction::Key(unsigned char key, PrototypeWorld& world)
     }
     if (!trading)
     {
+        if ((key == 'j' || key == 'J') && world.Quests().AdvanceOpening())
+        {
+            return true;
+        }
         if (key == 'x' || key == 'X')
         {
             world.Society().ClearLock();
@@ -434,8 +499,8 @@ bool WorldInteraction::Steer(float dt, PrototypeWorld& world, float& horizontal,
     if (contextOpen)
     {
         const auto person = world.Society().FindPerson(menuTarget);
-        if (menuDrone
-                ? !world.Quests().DroneInteractable()
+        if (menuObject != Object::None
+                ? !world.Quests().ObjectInteractable(menuObject)
                 : (!person || !world.Society().CanTalk(person->id) || person->incarnation != menuIncarnation))
         {
             contextOpen = false;
@@ -443,8 +508,7 @@ bool WorldInteraction::Steer(float dt, PrototypeWorld& world, float& horizontal,
     }
     if (Modal())
     {
-        const auto person = Target(world.Society());
-        if (!person || !Reachable(world))
+        if (!Reachable(world))
         {
             ClosePanel(world.Society());
             Notice(L"대상과의 상호작용이 종료되었습니다.");
@@ -461,11 +525,12 @@ bool WorldInteraction::Steer(float dt, PrototypeWorld& world, float& horizontal,
         return false;
     }
     horizontal = vertical = 0;
-    const auto person = targetDrone ? nullptr : Target(world.Society());
-    const auto destination = targetDrone ? world.Quests().DronePosition(world.Society())
-                                         : (person ? person->position : WorldSociety::Position{});
+    const bool object = targetObject != Object::None;
+    const auto person = object ? nullptr : Target(world.Society());
+    const auto destination = object ? world.Quests().ObjectPosition(world.Society(), targetObject)
+                                    : (person ? person->position : WorldSociety::Position{});
     approachTime += dt;
-    if ((targetDrone ? !world.Quests().DroneInteractable() : !person) ||
+    if ((object ? !world.Quests().ObjectInteractable(targetObject) : !person) ||
         (NpcInteraction::Describe(action).requiresTown && world.Society().TownAt(destination) < 0) ||
         approachTime > 45)
     {
@@ -564,7 +629,7 @@ bool WorldInteraction::Modal() const
 bool WorldInteraction::PointerRay(const PrototypeWorld& world, int width, int height, double& x,
                                   double& y) const
 {
-    if (!inside || Modal() ||
+    if (world.InWorkshop() || !inside || Modal() ||
         (contextOpen && Contains(ContextPanel(menuX, menuY, width, height), pointerX, pointerY)))
     {
         return false;
@@ -574,6 +639,15 @@ bool WorldInteraction::PointerRay(const PrototypeWorld& world, int width, int he
     x = ray.x;
     y = ray.y;
     return true;
+}
+
+void WorldInteraction::ConfirmEncounter(PrototypeWorld& world)
+{
+    if (Reachable(world) && world.Quests().FinishEncounter(world.Society(), Object::Girl, true))
+    {
+        ClosePanel(world.Society());
+        Notice(world.Quests().Message());
+    }
 }
 
 void WorldInteraction::QuestAction(PrototypeWorld& world)

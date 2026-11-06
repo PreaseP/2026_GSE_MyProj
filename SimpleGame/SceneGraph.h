@@ -64,6 +64,7 @@ public:
     }
 
     void Destroy(ActorId id);
+    void SetEnabled(ActorId id, bool enabled);
     bool Reparent(ActorId id, ActorId newParent, bool keepWorldPosition = true);
     void Commit();
     void Clear();

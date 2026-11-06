@@ -17,12 +17,32 @@ public:
         Completed
     };
 
+    enum class StoryPhase
+    {
+        Awakening,
+        ReadRecord,
+        Work,
+        ReturnHome,
+        FollowSound,
+        MeetGirl,
+        Joined
+    };
+
+    enum class Object
+    {
+        None,
+        RepairDrone,
+        Wreck,
+        Girl
+    };
+
     struct State
     {
         Phase phase = Phase::Unavailable;
         std::uint64_t client = 0;
         int house = -1, escrow = 0;
         bool rewardGranted = false;
+        StoryPhase story = StoryPhase::Awakening;
     };
 
     void Reset(const WorldSociety& society);
@@ -40,6 +60,13 @@ public:
     bool DroneInteractable() const;
     WorldSociety::Position DronePosition(const WorldSociety& society) const;
     bool GuideTarget(const WorldSociety& society, WorldSociety::Position& target) const;
+    bool AdvanceOpening();
+    bool ObjectVisible(Object object) const;
+    bool ObjectInteractable(Object object) const;
+    WorldSociety::Position ObjectPosition(const WorldSociety& society, Object object) const;
+    bool FinishEncounter(const WorldSociety& society, Object object, bool clear);
+    static const wchar_t* ObjectName(Object object);
+    static double ObjectHeight(Object object);
     bool Accept(WorldSociety& society, std::uint64_t client, bool clear);
     bool RepairDrone(WorldSociety& society, bool clear);
     bool Report(WorldSociety& society, PlayerStats& stats, std::uint64_t client, bool clear);

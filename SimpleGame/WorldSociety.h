@@ -112,7 +112,7 @@ public:
     };
 
     void Reset(unsigned seed);
-    void Update(float dt);
+    void Update(float dt, bool playerOutside = true);
     Position RenderPosition(const Person& person) const;
     bool Fire(double range, float damage, const std::function<bool(Position, Position)>& clearShot);
     bool CanAttack(std::uint64_t id) const;
@@ -164,7 +164,7 @@ private:
     friend class SaveGame;
     friend class QuestJournal;
     static constexpr float StepSeconds = .1f;
-    void Step(float dt);
+    void Step(float dt, bool playerOutside);
     void Decide(Person& person);
     void Move(Person& person, Position target, float dt, bool trackProgress = true);
     void GatherWalkingNeighbors();

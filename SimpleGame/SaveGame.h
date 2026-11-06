@@ -28,6 +28,8 @@ public:
         WorldSociety society;
         PlayerStats stats;
         QuestJournal quests;
+        bool inWorkshop = false;
+        WorldSociety::Position interiorPosition;
         std::uint64_t seed = 0;
         double visualTime = 0;
         float zoom = 1.15f, attackCooldown = 0;

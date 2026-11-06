@@ -47,6 +47,7 @@ class CompanionDroneActor : public Actor
 {
 public:
     explicit CompanionDroneActor(ActorId owner);
+    void ResetFollow();
 
 protected:
     void OnUpdate(float dt, ActorContext& context) override;

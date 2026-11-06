@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "SaveGame.h"
+#include "WorkshopStage.h"
 #include "RuntimeFiles.h"
 #include <Windows.h>
 #include <algorithm>
@@ -329,7 +330,7 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
     random << s.random;
     const auto& p = snapshot.stats;
     Json data = {{"format", "BaseProjectSE.Save"},
-                 {"version", 2},
+                 {"version", 3},
                  {"town", RuntimeFiles::Utf8(snapshot.town)},
                  {"savedAt", RuntimeFiles::Utf8(snapshot.savedAt)},
                  {"timestamp", snapshot.timestamp},
@@ -368,7 +369,14 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
                                    {"client", quest.client},
                                    {"house", quest.house},
                                    {"escrow", quest.escrow},
-                                   {"rewardGranted", quest.rewardGranted}}});
+                                   {"rewardGranted", quest.rewardGranted},
+                                   {"storyPhase", static_cast<int>(quest.story)}}});
+    data["stage"] = {{"id", snapshot.inWorkshop ? WorkshopStage::Id() : "open_world"}};
+    if (snapshot.inWorkshop)
+    {
+        data["stage"]["position"] = Position(snapshot.interiorPosition);
+        data["stage"]["returnPosition"] = Position(s.Player().position);
+    }
     return data.dump();
 }
 
@@ -383,7 +391,7 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
                          });
     int version = 0;
     Scalar(j.at("version"), version);
-    Require(j.at("format") == "BaseProjectSE.Save" && (version == 1 || version == 2));
+    Require(j.at("format") == "BaseProjectSE.Save" && version >= 1 && version <= 3);
     Snapshot snapshot;
     snapshot.town = Wide(j.at("town"));
     snapshot.savedAt = Wide(j.at("savedAt"));
@@ -680,7 +688,28 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
         Scalar(row.at("house"), saved.house);
         Scalar(row.at("escrow"), saved.escrow);
         Scalar(row.at("rewardGranted"), saved.rewardGranted);
+        if (row.contains("storyPhase"))
+        {
+            int storyPhase = 0;
+            Scalar(row.at("storyPhase"), storyPhase);
+            saved.story = static_cast<QuestJournal::StoryPhase>(storyPhase);
+        }
         Require(snapshot.quests.Restore(saved, s));
+    }
+    if (version == 3)
+    {
+        const auto& stage = j.at("stage");
+        const auto id = stage.at("id").get<std::string>();
+        Require(id == "open_world" || id == WorkshopStage::Id());
+        if (id == WorkshopStage::Id())
+        {
+            snapshot.inWorkshop = true;
+            snapshot.interiorPosition = ReadPosition(stage.at("position"));
+            const auto returnPosition = ReadPosition(stage.at("returnPosition"));
+            Require(WorkshopStage::Walkable(snapshot.interiorPosition) &&
+                    WorkshopStage::ValidReturn(returnPosition) &&
+                    WorkshopStage::ValidReturn(s.Player().position) && s.Player().alive && !stats.IsDown());
+        }
     }
     return snapshot;
 }

@@ -23,6 +23,14 @@ void SceneGraph::Destroy(ActorId id)
     }
 }
 
+void SceneGraph::SetEnabled(ActorId id, bool enabled)
+{
+    if (auto actor = Raw(id))
+    {
+        actor->SetEnabled(enabled);
+    }
+}
+
 bool SceneGraph::Reparent(ActorId id, ActorId newParent, bool keepWorldPosition)
 {
     const Actor* actor = Raw(id);

@@ -2,6 +2,7 @@
 #include "SaveGame.h"
 #include "PrototypeWorld.h"
 #include "PlayerActor.h"
+#include "WorkshopStage.h"
 #include <Windows.h>
 #include <chrono>
 #include <cwchar>
@@ -30,6 +31,11 @@ SaveGame::Snapshot SaveGame::Capture(const PrototypeWorld& world)
     snapshot.society.ClearLock();
     snapshot.stats = world.Player()->Stats();
     snapshot.quests = world.quests;
+    snapshot.inWorkshop = world.InWorkshop();
+    if (snapshot.inWorkshop)
+    {
+        snapshot.interiorPosition = {world.PlayerX(), world.PlayerY()};
+    }
     snapshot.seed = world.worldSeed;
     snapshot.zoom = world.zoom;
     snapshot.visualTime = world.visualTime;
@@ -53,7 +59,17 @@ SaveGame::Snapshot SaveGame::Capture(const PrototypeWorld& world)
             }
         }
     }
-    snapshot.town = snapshot.society.towns[town].name + (outside ? L" 외곽" : L"");
+    snapshot.town = snapshot.society.towns[town].name;
+    if (snapshot.inWorkshop)
+    {
+        snapshot.town += world.quests.Data().story >= QuestJournal::StoryPhase::ReturnHome
+                             ? L" · 집 겸 사무실"
+                             : L" · 드론 정비소 실내";
+    }
+    else if (outside)
+    {
+        snapshot.town += L" 외곽";
+    }
     SYSTEMTIME local = {};
     GetLocalTime(&local);
     wchar_t stamp[32] = {};
@@ -72,20 +88,20 @@ void SaveGame::Restore(const Snapshot& snapshot, PrototypeWorld& world, int widt
     Require(world.chunks.empty());
     world.society = snapshot.society;
     Require(world.quests.Restore(snapshot.quests.Data(), world.society));
-    world.society.HoldTrader(0);
-    world.society.HoldConversation(0);
-    world.society.ClearLock();
-    world.interaction.Reset();
     world.worldSeed = snapshot.seed;
     world.zoom = snapshot.zoom;
     world.visualTime = snapshot.visualTime;
     auto player = world.Player();
     Require(player != nullptr);
     player->Stats() = snapshot.stats;
-    const auto p = world.society.Player().position;
-    player->SetWorldPosition({p.x, p.y, 0});
-    world.cameraX = p.x;
-    world.cameraY = p.y;
+    if (snapshot.inWorkshop)
+    {
+        Require(WorkshopStage::Walkable(snapshot.interiorPosition) &&
+                WorkshopStage::ValidReturn(world.society.Player().position) && world.society.Player().alive &&
+                !player->Stats().IsDown());
+    }
+    world.SetWorkshop(snapshot.inWorkshop,
+                      snapshot.inWorkshop ? snapshot.interiorPosition : world.society.Player().position);
     const auto weapons = world.scene.Query<AutoWeaponActor>();
     if (!weapons.empty())
     {

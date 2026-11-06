@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "QuestJournal.h"
 #include "PlayerStats.h"
+#include "WorkshopStage.h"
 #include <limits>
 
 void QuestJournal::Reset(const WorldSociety& society)
@@ -34,6 +35,13 @@ bool QuestJournal::Restore(State saved, const WorldSociety& society)
 {
     const int phase = static_cast<int>(saved.phase);
     if (phase < 0 || phase > static_cast<int>(Phase::Completed))
+    {
+        return false;
+    }
+    const int story = static_cast<int>(saved.story);
+    if (story < 0 || story > static_cast<int>(StoryPhase::Joined) ||
+        (saved.story >= StoryPhase::ReturnHome && saved.phase != Phase::Completed) ||
+        (saved.story == StoryPhase::Work && saved.phase == Phase::Completed))
     {
         return false;
     }
@@ -77,7 +85,8 @@ bool QuestJournal::HasSite() const
 
 bool QuestJournal::ClientMarker(std::uint64_t id) const
 {
-    return IsClient(id) && (state.phase == Phase::Available || state.phase == Phase::Report);
+    return IsClient(id) && ((state.phase == Phase::Available && state.story == StoryPhase::Work) ||
+                            state.phase == Phase::Report);
 }
 
 bool QuestJournal::DroneInteractable() const
@@ -106,6 +115,11 @@ bool QuestJournal::NearClient(const WorldSociety& society, std::uint64_t client,
 bool QuestJournal::Accept(WorldSociety& society, std::uint64_t client, bool clear)
 {
     message = L"가까이서 의뢰인과 대화해야 합니다.";
+    if (state.story != StoryPhase::Work)
+    {
+        message = L"J로 복귀 기록을 확인한 뒤 의뢰를 받을 수 있습니다.";
+        return false;
+    }
     if (state.phase != Phase::Available || !NearClient(society, client, clear))
     {
         return false;
@@ -139,6 +153,11 @@ void QuestJournal::Update(const WorldSociety& society)
         WorldSociety::Distance(society.Player().position, society.Houses()[state.house].entrance) <= 100)
     {
         state.phase = Phase::Repair;
+    }
+    if (state.story == StoryPhase::ReturnHome && society.Player().alive &&
+        WorldSociety::Distance(society.Player().position, WorkshopStage::Entrance()) <= 105)
+    {
+        state.story = StoryPhase::FollowSound;
     }
 }
 
@@ -177,6 +196,10 @@ bool QuestJournal::Report(WorldSociety& society, PlayerStats& stats, std::uint64
     state.escrow = 0;
     state.rewardGranted = true;
     state.phase = Phase::Completed;
+    if (state.story == StoryPhase::Work)
+    {
+        state.story = StoryPhase::ReturnHome;
+    }
     stats.AddExperience(8);
     player.maxHealth = stats.MaxHealth();
     player.health = stats.health;
@@ -186,6 +209,17 @@ bool QuestJournal::Report(WorldSociety& society, PlayerStats& stats, std::uint64
 
 bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Position& target) const
 {
+    if (state.story == StoryPhase::ReturnHome)
+    {
+        target = WorkshopStage::Entrance();
+        return true;
+    }
+    if (state.story == StoryPhase::FollowSound || state.story == StoryPhase::MeetGirl)
+    {
+        target =
+            ObjectPosition(society, state.story == StoryPhase::FollowSound ? Object::Wreck : Object::Girl);
+        return true;
+    }
     if (state.phase == Phase::Visit || state.phase == Phase::Repair)
     {
         target = DronePosition(society);
@@ -202,8 +236,127 @@ bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Positi
     return false;
 }
 
+bool QuestJournal::AdvanceOpening()
+{
+    if (state.story == StoryPhase::Awakening)
+    {
+        state.story = StoryPhase::ReadRecord;
+        return true;
+    }
+    if (state.story == StoryPhase::ReadRecord)
+    {
+        state.story = state.phase == Phase::Completed ? StoryPhase::ReturnHome : StoryPhase::Work;
+        return true;
+    }
+    return false;
+}
+
+bool QuestJournal::ObjectVisible(Object object) const
+{
+    switch (object)
+    {
+        case Object::RepairDrone:
+            return HasSite();
+        case Object::Wreck:
+            return state.story >= StoryPhase::FollowSound;
+        case Object::Girl:
+            return state.story >= StoryPhase::MeetGirl;
+        default:
+            return false;
+    }
+}
+
+bool QuestJournal::ObjectInteractable(Object object) const
+{
+    switch (object)
+    {
+        case Object::RepairDrone:
+            return DroneInteractable();
+        case Object::Wreck:
+            return state.story == StoryPhase::FollowSound;
+        case Object::Girl:
+            return state.story == StoryPhase::MeetGirl;
+        default:
+            return false;
+    }
+}
+
+WorldSociety::Position QuestJournal::ObjectPosition(const WorldSociety& society, Object object) const
+{
+    switch (object)
+    {
+        case Object::RepairDrone:
+            return DronePosition(society);
+        // The east-side service lane of the plaza has a clear strip beyond the building footprints.
+        case Object::Wreck:
+            return {366, 159};
+        case Object::Girl:
+            return {366, 192};
+        default:
+            return {};
+    }
+}
+
+const wchar_t* QuestJournal::ObjectName(Object object)
+{
+    switch (object)
+    {
+        case Object::RepairDrone:
+            return L"고장 드론 · 수리 의뢰";
+        case Object::Wreck:
+            return L"골목의 고장 난 드론";
+        case Object::Girl:
+            return L"낯선 소녀";
+        default:
+            return L"";
+    }
+}
+
+double QuestJournal::ObjectHeight(Object object)
+{
+    return object == Object::Girl ? 40 : 24;
+}
+
+bool QuestJournal::FinishEncounter(const WorldSociety& society, Object object, bool clear)
+{
+    if ((object != Object::Wreck && object != Object::Girl) || !ObjectInteractable(object) ||
+        !society.Player().alive || !clear ||
+        WorldSociety::Distance(society.Player().position, ObjectPosition(society, object)) > 72)
+    {
+        return false;
+    }
+    if (object == Object::Wreck)
+    {
+        state.story = StoryPhase::MeetGirl;
+        message = L"드론 곁에 누군가 있다. 소녀에게 말을 걸어 보자.";
+    }
+    else
+    {
+        state.story = StoryPhase::Joined;
+        message = L"소녀와 함께 도시 프로젝트를 조사하기로 했다.";
+    }
+    return true;
+}
+
 std::wstring QuestJournal::Objective(const WorldSociety& society) const
 {
+    switch (state.story)
+    {
+        case StoryPhase::Awakening:
+            return L"숨이 멎었던 순간이 기억난다. 눈을 뜨자 몸도 기억도 그대로였다. [J] 단말 열기";
+        case StoryPhase::ReadRecord:
+            return L"도시 프로젝트 복귀 기록 · 본인 사망 확인, 동일 신원 복귀 완료. [J] 기록 닫기";
+        case StoryPhase::ReturnHome:
+            return L"수리 일을 마쳤다. 광장 옆 집 겸 사무실로 돌아가자.";
+        case StoryPhase::FollowSound:
+            return L"골목에서 금속이 긁히는 소리가 들렸다. 소리를 따라가 드론을 우클릭해 조사하자.";
+        case StoryPhase::MeetGirl:
+            return L"드론 곁의 소녀에게 우클릭으로 말을 걸자.";
+        case StoryPhase::Joined:
+            return L"첫 만남 완료 · 소녀와 프로젝트를 조사하기로 했다.";
+        case StoryPhase::Work:
+            break;
+    }
     const auto client = society.FindPerson(state.client);
     const auto name = client ? client->name : L"의뢰인";
     switch (state.phase)

@@ -1144,7 +1144,7 @@ void WorldSociety::Revive(Person& person)
     }
 }
 
-void WorldSociety::Step(float dt)
+void WorldSociety::Step(float dt, bool playerOutside)
 {
     GatherWalkingNeighbors();
     time += dt;
@@ -1231,7 +1231,7 @@ void WorldSociety::Step(float dt)
         double nearest = person.job == Job::Machine ? 130 : 220;
         for (auto& other : people)
         {
-            if (!other.alive || other.id == person.id)
+            if (!other.alive || other.id == person.id || (!playerOutside && other.job == Job::Player))
             {
                 continue;
             }
@@ -1430,7 +1430,7 @@ void WorldSociety::Step(float dt)
     }
 }
 
-void WorldSociety::Update(float dt)
+void WorldSociety::Update(float dt, bool playerOutside)
 {
     if (!std::isfinite(dt) || dt <= 0)
     {
@@ -1445,7 +1445,7 @@ void WorldSociety::Update(float dt)
         {
             person.previousPosition = person.position;
         }
-        Step(StepSeconds);
+        Step(StepSeconds, playerOutside);
         if (!LockedTarget())
         {
             ClearLock();

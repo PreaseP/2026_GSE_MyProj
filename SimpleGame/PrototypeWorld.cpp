@@ -6,9 +6,53 @@
 #include "CpuScopeTimer.h"
 #include "SocietyView.h"
 #include "ActorDrawing.h"
+#include "ProjectileActor.h"
+#include "WorkshopStage.h"
+#include <Windows.h>
+#include <mmsystem.h>
 #include <algorithm>
 #include <cmath>
 #include <chrono>
+#include <cstddef>
+
+#pragma comment(lib, "winmm.lib")
+
+namespace
+{
+    constexpr int AlleyCueSampleCount = 4480;
+
+    void PlayAlleyCue()
+    {
+        struct Wave
+        {
+            std::uint32_t riff = 0x46464952, riffSize = 36 + AlleyCueSampleCount * 2, wave = 0x45564157;
+            std::uint32_t format = 0x20746d66, formatSize = 16;
+            std::uint16_t pcm = 1, channels = 1;
+            std::uint32_t rate = 16000, bytesPerSecond = 32000;
+            std::uint16_t block = 2, bits = 16;
+            std::uint32_t data = 0x61746164, dataSize = AlleyCueSampleCount * 2;
+            std::int16_t samples[AlleyCueSampleCount]{};
+        };
+
+        static_assert(offsetof(Wave, samples) == 44, "PCM WAV header layout");
+        static const Wave cue = []() -> Wave
+        {
+            Wave sound{};
+            constexpr double pi = 3.141592653589793;
+            for (int i = 0; i < AlleyCueSampleCount; ++i)
+            {
+                const double t = i / 16000.0;
+                const double envelope = std::sin(pi * i / AlleyCueSampleCount) * std::exp(-8 * t);
+                const double scrape =
+                    std::sin(2 * pi * (680 * t - 900 * t * t)) + .36 * std::sin(2 * pi * 1190 * t);
+                sound.samples[i] = static_cast<std::int16_t>(4200 * envelope * scrape);
+            }
+            return sound;
+        }();
+        PlaySoundW(reinterpret_cast<LPCWSTR>(&cue), nullptr,
+                   SND_MEMORY | SND_ASYNC | SND_NODEFAULT | SND_NOSTOP);
+    }
+} // namespace
 
 PrototypeWorld::PrototypeWorld()
 {
@@ -78,6 +122,12 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
     auto& ground = scene.Spawn<GeometryActor>(cached.Id(), "Terrain");
     AddTerrainGeometry(ground, plaza, seed);
     const Color cyan(.10f, .88f, .95f), pink(.95f, .16f, .53f);
+    if (key == Key{0, 0})
+    {
+        const auto gate = WorkshopStage::Entrance();
+        ground.AddBox(gate.x - 17, gate.y - 5, .4, 34, 10, 1, cyan.Glow(1.5f));
+        ground.AddBox(gate.x - 14, 89, 38, 28, 2, 5, cyan.Glow(1.5f));
+    }
     Point bridgeEnds[2];
     for (int j = 0; j < 2; ++j)
     {
@@ -229,6 +279,10 @@ void PrototypeWorld::RebuildCollisionIndex()
 
 bool PrototypeWorld::Blocked(double x, double y, double radius) const
 {
+    if (inWorkshop)
+    {
+        return !WorkshopStage::Walkable({x, y}, radius);
+    }
     // Only buckets touched by the circle's bounds can contain a collision.
     const auto minX = static_cast<std::int64_t>(std::floor((x - radius) / ChunkSize));
     const auto minY = static_cast<std::int64_t>(std::floor((y - radius) / ChunkSize));
@@ -303,14 +357,17 @@ void PrototypeWorld::MoveActor(double& x, double& y, double dx, double dy, doubl
 void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool running, int width, int height)
 {
     navigation.ResetMetrics();
-    Stream(width, height);
-    RebuildCollisionIndex();
+    if (!inWorkshop)
+    {
+        Stream(width, height);
+        RebuildCollisionIndex();
+    }
     if (dt <= 0)
     {
         return;
     }
     visualTime += dt;
-    const bool automatic = interaction.Steer(dt, *this, horizontal, vertical);
+    const bool automatic = !inWorkshop && interaction.Steer(dt, *this, horizontal, vertical);
     if (auto player = Player())
     {
         player->SetInput(horizontal, vertical, running && !automatic);
@@ -321,20 +378,35 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
     scene.Update(dt, context);
     if (auto player = Player())
     {
-        const Point p = player->WorldPosition();
-        society.Player().position = {p.x, p.y};
-        society.Update(dt);
+        if (!inWorkshop)
+        {
+            const auto p = player->WorldPosition();
+            society.Player().position = {p.x, p.y};
+        }
+        society.Update(dt, !inWorkshop);
         auto& stats = player->Stats();
         stats.health = society.Player().health;
         stats.AddExperience((society.Player().kills - previousKills) * 8);
         society.Player().maxHealth = stats.MaxHealth();
         society.Player().health = stats.health;
         stats.weapon = society.Player().weapon;
-        const auto position = society.Player().position;
-        player->SetWorldPosition({position.x, position.y, 0});
+        if (!inWorkshop)
+        {
+            const auto position = society.Player().position;
+            player->SetWorldPosition({position.x, position.y, 0});
+        }
     }
     events.clear();
-    quests.Update(society);
+    if (!inWorkshop)
+    {
+        const auto before = quests.Data().story;
+        quests.Update(society);
+        if (before == QuestJournal::StoryPhase::ReturnHome &&
+            quests.Data().story == QuestJournal::StoryPhase::FollowSound)
+        {
+            PlayAlleyCue();
+        }
+    }
     if (society.Player().incarnation != previousIncarnation)
     {
         interaction.Suspend(society);
@@ -343,12 +415,104 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
     const double follow = 1 - std::exp(-9 * dt);
     cameraX += (PlayerX() - cameraX) * follow;
     cameraY += (PlayerY() - cameraY) * follow;
-    interaction.RefreshHover(*this, width, height);
+    if (!inWorkshop)
+    {
+        interaction.RefreshHover(*this, width, height);
+    }
+}
+
+void PrototypeWorld::BuildWorkshop()
+{
+    using namespace WorkshopStage;
+    auto& room = scene.Spawn<GeometryActor>(0, "DroneWorkshop");
+    workshopRoot = room.Id();
+    room.SetEnabled(false);
+    const Color wall(.12f, .19f, .24f), metal(.20f, .29f, .36f), light(.12f, .85f, .90f);
+    room.AddBox(0, 0, -5, Width, Depth, 5, Color(.075f, .115f, .15f));
+    room.AddBox(-4, -4, 0, Width + 4, 4, 58, wall);
+    room.AddBox(-4, 0, 0, 4, Depth, 58, wall);
+    room.AddBox(Width, 0, 0, 3, Depth, 5, wall);
+    room.AddBox(0, Depth, 0, 98, 3, 5, wall);
+    room.AddBox(134, Depth, 0, Width - 134, 3, 5, wall);
+    room.AddBox(10, 0, 43, Width - 20, 2, 2, light.Glow(1.2f));
+    room.AddBox(0, 10, 43, 2, Depth - 20, 2, light.Glow(1.2f));
+    for (const auto& f : Fixtures())
+    {
+        room.AddBox(f.x, f.y, 0, f.width, f.depth, f.height, metal);
+        room.AddBox(f.x + 2, f.y + 2, f.height, f.width - 4, f.depth - 4, 1, wall);
+        room.AddBox(f.x + 3, f.y + f.depth - 1, f.height - 5, f.width - 6, 1.5, 2, light.Glow(.7f));
+    }
+    room.AddBox(40, 35, 25, 26, 12, 5, Color(.30f, .37f, .44f));
+    room.AddBox(49, 40, 30, 8, 2, 2, light.Glow(1.5f));
+    const auto exit = Exit();
+    room.AddBox(exit.x - 18, exit.y - 5, .1, 36, 10, 1, light.Glow(1.4f));
+    room.AddBox(98, Depth, 0, 3, 4, 34, light.Glow(.8f));
+    room.AddBox(131, Depth, 0, 3, 4, 34, light.Glow(.8f));
+    room.AddBox(98, Depth, 34, 36, 4, 3, light.Glow(.8f));
+}
+
+bool PrototypeWorld::WorkshopDoorReachable() const
+{
+    if (!Player() || Player()->Stats().IsDown() || !society.Player().alive)
+    {
+        return false;
+    }
+    const auto door = inWorkshop ? WorkshopStage::Exit() : WorkshopStage::Entrance();
+    return WorldSociety::Distance({PlayerX(), PlayerY()}, door) <= WorkshopStage::DoorRange &&
+           CanTravel(PlayerX(), PlayerY(), door.x, door.y, WorkshopStage::PlayerRadius);
+}
+
+bool PrototypeWorld::UseWorkshopDoor()
+{
+    if (!WorkshopDoorReachable())
+    {
+        return false;
+    }
+    if (inWorkshop)
+    {
+        SetWorkshop(false, society.Player().position);
+    }
+    else
+    {
+        const auto entrance = WorkshopStage::Entrance();
+        society.Player().position = society.Player().previousPosition = entrance;
+        SetWorkshop(true, WorkshopStage::Spawn());
+    }
+    return true;
+}
+
+void PrototypeWorld::SetWorkshop(bool inside, WorldSociety::Position position)
+{
+    interaction.Suspend(society);
+    interaction.Reset();
+    society.ClearLock();
+    if (inside)
+    {
+        for (auto* projectile : scene.Query<ProjectileActor>())
+        {
+            projectile->Destroy();
+        }
+    }
+    inWorkshop = inside;
+    scene.SetEnabled(terrainRoot, !inside);
+    scene.SetEnabled(combatRoot, !inside);
+    scene.SetEnabled(workshopRoot, inside);
+    auto player = Player();
+    player->SetInput(0, 0, false);
+    player->SetWorldPosition({position.x, position.y, 0});
+    for (auto* drone : scene.Query<CompanionDroneActor>())
+    {
+        drone->ResetFollow();
+    }
+    cameraX = position.x;
+    cameraY = position.y;
+    scene.Commit();
 }
 
 void PrototypeWorld::Reset()
 {
     interaction.Reset();
+    inWorkshop = false;
     chunks.clear();
     colliders.clear();
     obstacles.clear();
@@ -364,6 +528,7 @@ void PrototypeWorld::Reset()
     terrainRoot = scene.Spawn<Actor>(0, "TerrainRoot").Id();
     scene.Spawn<DecorationActor>(terrainRoot, DecorationType::Rain);
     combatRoot = scene.Spawn<Actor>(0, "CombatRoot").Id();
+    BuildWorkshop();
     playerId = scene.Spawn<PlayerActor>(0).Id();
     scene.Spawn<AutoWeaponActor>(playerId, playerId);
     scene.Spawn<CompanionDroneActor>(playerId, playerId);
@@ -401,6 +566,10 @@ void PrototypeWorld::Draw(Renderer& renderer) const
     }
     RenderContext context{renderer, *this};
     scene.Draw(context, RenderLayer::World);
+    if (inWorkshop)
+    {
+        return;
+    }
     DrawSociety(renderer, *this);
     if (quests.HasSite())
     {
@@ -410,10 +579,33 @@ void PrototypeWorld::Draw(Renderer& renderer) const
         renderer.Box(p.x - 4, p.y + 7, 11, 8, 2, 3, accent.Glow(1.5f));
         ActorDrawing::Ring(renderer, {p.x, p.y, 0}, 17, accent);
     }
+    if (quests.ObjectVisible(QuestJournal::Object::Wreck))
+    {
+        const auto p = quests.ObjectPosition(society, QuestJournal::Object::Wreck);
+        renderer.Box(p.x - 9, p.y - 7, 1, 18, 14, 8, Color(.24f, .28f, .35f));
+        renderer.Box(p.x + 7, p.y - 4, 0, 5, 12, 3, Color(.38f, .42f, .46f));
+        renderer.Box(p.x - 5, p.y + 5, 7, 6, 2, 2, Color(.92f, .32f, .13f).Glow(1.2f));
+    }
+    if (quests.ObjectVisible(QuestJournal::Object::Girl))
+    {
+        const auto p = quests.ObjectPosition(society, QuestJournal::Object::Girl);
+        // Reserved visual identity selects the first Seeker preset without adding a simulated resident.
+        if (!renderer.DrawCharacter(1000002, static_cast<int>(WorldSociety::Job::Seeker), {p.x, p.y, 0},
+                                    visualTime, 0))
+        {
+            renderer.Box(p.x - 6, p.y - 4, 3, 12, 8, 24, Color(.40f, .39f, .66f));
+            renderer.Box(p.x - 5, p.y - 4, 27, 10, 8, 10, Color(.83f, .71f, .65f));
+            renderer.Box(p.x - 6, p.y - 5, 35, 12, 10, 4, Color(.21f, .18f, .28f));
+        }
+    }
 }
 
 void PrototypeWorld::SocietyAction(char action)
 {
+    if (inWorkshop)
+    {
+        return;
+    }
     if (action == 'k')
     {
         society.TogglePK();

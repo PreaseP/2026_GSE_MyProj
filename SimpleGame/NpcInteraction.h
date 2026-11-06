@@ -7,7 +7,8 @@ namespace NpcInteraction
     {
         Talk,
         Trade,
-        Repair
+        Repair,
+        Inspect
     };
 
     struct Definition

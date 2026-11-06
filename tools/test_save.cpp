@@ -1,5 +1,6 @@
 // User-run CPU regression tests. The command places all test saves beside its dedicated executable.
 #include "SaveGame.h"
+#include "WorkshopStage.h"
 #include "RuntimeFiles.h"
 #include <Windows.h>
 #include <cassert>
@@ -61,6 +62,7 @@ namespace
         assert(loaded.quests.Data().rewardGranted == snapshot.quests.Data().rewardGranted);
         assert(loaded.quests.Data().client == snapshot.quests.Data().client);
         assert(loaded.quests.Data().house == snapshot.quests.Data().house);
+        assert(loaded.quests.Data().story == snapshot.quests.Data().story);
         for (size_t i = 0; i < snapshot.society.People().size(); ++i)
         {
             const auto& before = snapshot.society.People()[i].behavior;
@@ -83,9 +85,53 @@ namespace
         return loaded;
     }
 
+    void CheckWorkshop(SaveGame& saves, const std::wstring& first, const std::wstring& third)
+    {
+        SaveGame::Snapshot game;
+        game.society.Reset(123);
+        game.quests.Reset(game.society);
+        game.seed = 123;
+        game.town = L"새벽 정비촌 · 드론 정비소 실내";
+        game.savedAt = L"2026/11/06 14:20";
+        game.timestamp = 1793942400000ll;
+        game.inWorkshop = true;
+        game.interiorPosition = {128, 112};
+        const auto entrance = WorkshopStage::Entrance();
+        game.society.Player().position = entrance;
+        auto& hostile = const_cast<WorldSociety::Person&>(*game.society.FindPerson(2));
+        hostile.position = hostile.destination = {entrance.x + 12, entrance.y};
+        hostile.hostile = 20;
+        hostile.actionTime = 100;
+        auto outside = game.society;
+        outside.Update(.1f);
+        assert(outside.Player().health < game.stats.health);
+        game.society.Update(.1f, false);
+        assert(game.society.Time() > 0 && game.society.Player().health == game.stats.health);
+        const auto loaded = RoundTrip(saves, game);
+        assert(loaded.inWorkshop && loaded.society.Time() == game.society.Time());
+        assert(WorldSociety::Distance(loaded.interiorPosition, game.interiorPosition) == 0);
+        assert(WorkshopStage::ValidReturn(loaded.society.Player().position));
+
+        const Json valid = Json::parse(Read(first));
+        Json invalid = valid;
+        invalid["stage"]["position"] = {40, 40}; // Workbench collision.
+        Reject(saves, third, invalid);
+        invalid = valid;
+        invalid["stage"]["returnPosition"] = {284, 91}; // Building wall.
+        Reject(saves, third, invalid);
+        invalid = valid;
+        invalid["stage"]["id"] = "unknown";
+        Reject(saves, third, invalid);
+        invalid = valid;
+        invalid.erase("stage");
+        Reject(saves, third, invalid);
+    }
+
     void CheckQuest(SaveGame& saves)
     {
         using Phase = QuestJournal::Phase;
+        using Story = QuestJournal::StoryPhase;
+        using Object = QuestJournal::Object;
         SaveGame::Snapshot game;
         game.society.Reset(321);
         game.quests.Reset(game.society);
@@ -94,7 +140,8 @@ namespace
         game.savedAt = L"2026/10/23 14:20";
         game.timestamp = 1792732800000ll;
         assert(game.quests.Data().phase == Phase::Available);
-        assert(game.quests.ClientMarker(game.quests.Data().client));
+        assert(!game.quests.ClientMarker(game.quests.Data().client));
+        assert(!game.quests.ObjectVisible(Object::Girl) && !game.quests.ObjectVisible(Object::Wreck));
         assert(!game.quests.ClientMarker(0) && !game.quests.DroneInteractable());
         WorldSociety::Position guide;
         assert(!game.quests.GuideTarget(game.society, guide));
@@ -109,6 +156,11 @@ namespace
         auto& player = game.society.Player();
         player.position = client.position;
         const auto initial = client.gold;
+        assert(!game.quests.Accept(game.society, clientId, true));
+        assert(game.quests.AdvanceOpening() && game.quests.Data().story == Story::ReadRecord);
+        assert(!game.quests.Accept(game.society, clientId, true));
+        assert(game.quests.AdvanceOpening() && game.quests.Data().story == Story::Work);
+        assert(game.quests.ClientMarker(clientId));
         assert(!game.quests.Accept(game.society, 0, true));
         assert(!game.quests.Accept(game.society, clientId, false));
         client.gold = 0;
@@ -156,11 +208,30 @@ namespace
         assert(game.society.Player().gold == money + 20 && game.stats.experience == 8);
         assert(game.quests.Data().phase == Phase::Completed && !game.quests.DroneInteractable());
         assert(!game.quests.ClientMarker(clientId));
-        assert(!game.quests.GuideTarget(game.society, guide));
+        assert(game.quests.Data().story == Story::ReturnHome && game.quests.GuideTarget(game.society, guide));
+        assert(WorkshopStage::ValidReturn(guide) && !game.quests.ObjectVisible(Object::Girl));
         assert(!game.quests.Report(game.society, game.stats, clientId, true));
         game = RoundTrip(saves, game);
         assert(!game.quests.Report(game.society, game.stats, clientId, true));
         assert(game.society.Player().gold == money + 20 && game.stats.experience == 8);
+        game.quests.Update(game.society);
+        assert(game.quests.Data().story == Story::ReturnHome);
+        assert(!game.quests.FinishEncounter(game.society, Object::Wreck, true));
+        game.society.Player().position = WorkshopStage::Entrance();
+        game.quests.Update(game.society);
+        assert(game.quests.Data().story == Story::FollowSound && !game.quests.ObjectVisible(Object::Girl));
+        game = RoundTrip(saves, game);
+        assert(!game.quests.FinishEncounter(game.society, Object::Wreck, true));
+        game.society.Player().position = game.quests.ObjectPosition(game.society, Object::Wreck);
+        assert(!game.quests.FinishEncounter(game.society, Object::Girl, true));
+        assert(!game.quests.FinishEncounter(game.society, Object::Wreck, false));
+        assert(game.quests.FinishEncounter(game.society, Object::Wreck, true));
+        assert(game.quests.Data().story == Story::MeetGirl && game.quests.ObjectVisible(Object::Girl));
+        game = RoundTrip(saves, game);
+        assert(game.quests.FinishEncounter(game.society, Object::Girl, true));
+        assert(game.quests.Data().story == Story::Joined && !game.quests.GuideTarget(game.society, guide));
+        assert(!game.quests.FinishEncounter(game.society, Object::Girl, true));
+        game = RoundTrip(saves, game);
         QuestJournal invalid;
         auto state = game.quests.Data();
         state.escrow = 20;
@@ -174,6 +245,15 @@ namespace
         state = game.quests.Data();
         state.phase = static_cast<Phase>(999);
         assert(!invalid.Restore(state, game.society));
+        state = game.quests.Data();
+        state.phase = Phase::Available;
+        state.rewardGranted = false;
+        assert(!invalid.Restore(state, game.society));
+        state = game.quests.Data();
+        state.story = Story::Awakening; // A legacy completed quest never grants story facts by itself.
+        assert(invalid.Restore(state, game.society));
+        assert(!invalid.ObjectVisible(Object::Girl) && invalid.AdvanceOpening() && invalid.AdvanceOpening());
+        assert(invalid.Data().story == Story::ReturnHome);
     }
 } // namespace
 
@@ -313,6 +393,9 @@ int main()
         assert(WorldSociety::Distance(person.destination, loaded.society.People()[i].destination) == 0);
     }
     Json priorBehavior = valid;
+    priorBehavior["version"] = 2;
+    priorBehavior.erase("stage");
+    priorBehavior["quests"][0].erase("storyPhase");
     for (auto& person : priorBehavior["society"]["people"])
     {
         person["behavior"].erase("separating");
@@ -321,6 +404,8 @@ int main()
     Write(third, priorBehavior.dump());
     SaveGame::Snapshot priorVersionTwo;
     assert(saves.Load(2, priorVersionTwo, error));
+    assert(!priorVersionTwo.inWorkshop);
+    assert(priorVersionTwo.quests.Data().story == QuestJournal::StoryPhase::Awakening);
     for (const auto& person : priorVersionTwo.society.People())
     {
         assert(person.behavior.active != NpcBehavior::Decision::Separate);
@@ -343,6 +428,7 @@ int main()
     assert(oldSpacing.society.People()[1].behavior.settleTime == 0);
     assert(oldSpacing.society.People()[1].behavior.active != NpcBehavior::Decision::Separate);
     legacy["version"] = 1;
+    legacy.erase("stage");
     legacy.erase("quests");
     for (auto& person : legacy["society"]["people"])
     {
@@ -353,6 +439,7 @@ int main()
     Write(third, legacy.dump());
     SaveGame::Snapshot oldVersionOne;
     assert(saves.Load(2, oldVersionOne, error));
+    assert(!oldVersionOne.inWorkshop);
     assert(oldVersionOne.quests.Data().phase == QuestJournal::Phase::Available);
     assert(!oldVersionOne.quests.Data().rewardGranted && oldVersionOne.quests.Data().escrow == 0);
     for (const auto& person : oldVersionOne.society.People())
@@ -403,6 +490,9 @@ int main()
     broken["quests"][0]["phase"] = 999;
     Reject(saves, third, broken);
     broken = valid;
+    broken["quests"][0]["storyPhase"] = 999;
+    Reject(saves, third, broken);
+    broken = valid;
     broken["society"]["people"][1]["selfDefense"] = 21;
     Reject(saves, third, broken);
     broken = valid;
@@ -433,6 +523,7 @@ int main()
         assert(slot.exists && slot.valid);
     }
     CheckQuest(saves);
+    CheckWorkshop(saves, first, third);
     std::cout
         << "Save snapshot, quest progression, continuation, compatibility and corruption checks passed\n";
 }
