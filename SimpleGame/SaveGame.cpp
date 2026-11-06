@@ -1,6 +1,5 @@
 #include "stdafx.h"
 #include "SaveGame.h"
-#include "WorkshopStage.h"
 #include "RuntimeFiles.h"
 #include <Windows.h>
 #include <algorithm>
@@ -371,8 +370,10 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
                                    {"escrow", quest.escrow},
                                    {"rewardGranted", quest.rewardGranted},
                                    {"storyPhase", static_cast<int>(quest.story)}}});
-    data["stage"] = {{"id", snapshot.inWorkshop ? WorkshopStage::Id() : "open_world"}};
-    if (snapshot.inWorkshop)
+    Require(ValidStage(snapshot));
+    const auto room = Interior::Find(snapshot.area);
+    data["stage"] = {{"id", room ? room->id : "open_world"}};
+    if (room)
     {
         data["stage"]["position"] = Position(snapshot.interiorPosition);
         data["stage"]["returnPosition"] = Position(s.Player().position);
@@ -700,18 +701,31 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
     {
         const auto& stage = j.at("stage");
         const auto id = stage.at("id").get<std::string>();
-        Require(id == "open_world" || id == WorkshopStage::Id());
-        if (id == WorkshopStage::Id())
+        if (id != "open_world")
         {
-            snapshot.inWorkshop = true;
+            snapshot.area =
+                id == Interior::Workshop().id ? Interior::Area::Workshop : Interior::Area::Inspection;
+            const auto room = Interior::Find(snapshot.area);
+            Require(id == room->id);
             snapshot.interiorPosition = ReadPosition(stage.at("position"));
-            const auto returnPosition = ReadPosition(stage.at("returnPosition"));
-            Require(WorkshopStage::Walkable(snapshot.interiorPosition) &&
-                    WorkshopStage::ValidReturn(returnPosition) &&
-                    WorkshopStage::ValidReturn(s.Player().position) && s.Player().alive && !stats.IsDown());
+            Require(room->ValidReturn(ReadPosition(stage.at("returnPosition"))) && ValidStage(snapshot));
         }
     }
     return snapshot;
+}
+
+bool SaveGame::ValidStage(const Snapshot& snapshot)
+{
+    if (snapshot.area == Interior::Area::Outside)
+    {
+        return true;
+    }
+    const auto room = Interior::Find(snapshot.area);
+    const auto& player = snapshot.society.Player();
+    return room && room->Walkable(snapshot.interiorPosition) && room->ValidReturn(player.position) &&
+           player.alive && !snapshot.stats.IsDown() &&
+           (snapshot.area != Interior::Area::Inspection ||
+            snapshot.quests.Data().story >= QuestJournal::StoryPhase::InspectionSearch);
 }
 
 bool SaveGame::Load(int slot, Snapshot& snapshot, std::wstring& error) const

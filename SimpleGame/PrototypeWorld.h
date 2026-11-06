@@ -6,6 +6,7 @@
 #include "WorldSociety.h"
 #include "WorldInteraction.h"
 #include "QuestJournal.h"
+#include "InteriorStage.h"
 #include <map>
 #include <utility>
 class PlayerActor;
@@ -22,12 +23,17 @@ public:
     void Zoom(float delta);
     void ToggleRange();
     void SocietyAction(char action);
-    bool UseWorkshopDoor();
-    bool WorkshopDoorReachable() const;
+    bool UseInteriorDoor();
+    Interior::Area DoorInReach() const;
 
-    bool InWorkshop() const
+    Interior::Area CurrentArea() const
     {
-        return inWorkshop;
+        return area;
+    }
+
+    bool Indoors() const
+    {
+        return area != Interior::Area::Outside;
     }
 
     QuestJournal& Quests()
@@ -182,8 +188,8 @@ private:
     Chunk Generate(Key key);
     void Stream(int width, int height);
     void RebuildCollisionIndex();
-    void BuildWorkshop();
-    void SetWorkshop(bool inside, WorldSociety::Position position);
+    ActorId BuildInterior(Interior::Area roomArea);
+    void SetInterior(Interior::Area roomArea, WorldSociety::Position position);
     bool Blocked(double x, double y, double radius = 8) const;
     SceneGraph scene;
     NavigationField navigation;
@@ -210,8 +216,8 @@ private:
     std::uint64_t collisionRevision = 0;
     double collisionIndexMs = 0;
     std::vector<GameEvent> events;
-    ActorId terrainRoot = 0, combatRoot = 0, workshopRoot = 0, playerId = 0, rangeId = 0;
-    bool inWorkshop = false;
+    ActorId terrainRoot = 0, combatRoot = 0, workshopRoot = 0, inspectionRoot = 0, playerId = 0, rangeId = 0;
+    Interior::Area area = Interior::Area::Outside;
     double cameraX = 32, cameraY = 32;
     float zoom = 1.15f;
     bool showChunks = false;

@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "QuestJournal.h"
 #include "PlayerStats.h"
-#include "WorkshopStage.h"
+#include "InteriorStage.h"
 #include <limits>
 
 namespace
@@ -44,7 +44,7 @@ bool QuestJournal::Restore(State saved, const WorldSociety& society)
         return false;
     }
     const int story = static_cast<int>(saved.story);
-    if (story < 0 || story > static_cast<int>(StoryPhase::ResearchComplete) ||
+    if (story < 0 || story > static_cast<int>(StoryPhase::InspectionComplete) ||
         (saved.story >= StoryPhase::ReturnHome && saved.phase != Phase::Completed) ||
         (saved.story == StoryPhase::Work && saved.phase == Phase::Completed))
     {
@@ -160,7 +160,7 @@ void QuestJournal::Update(const WorldSociety& society)
         state.phase = Phase::Repair;
     }
     if (state.story == StoryPhase::ReturnHome && society.Player().alive &&
-        WorldSociety::Distance(society.Player().position, WorkshopStage::Entrance()) <= 105)
+        WorldSociety::Distance(society.Player().position, Interior::Workshop().entrance) <= 105)
     {
         state.story = StoryPhase::FollowSound;
     }
@@ -224,7 +224,11 @@ bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Positi
     switch (state.story)
     {
         case StoryPhase::ReturnHome:
-            target = WorkshopStage::Entrance();
+            target = Interior::Workshop().entrance;
+            return true;
+        case StoryPhase::ResearchComplete:
+        case StoryPhase::InspectionSearch:
+            target = Interior::Inspection().entrance;
             return true;
         case StoryPhase::FollowSound:
             objective = Object::Wreck;
@@ -294,6 +298,8 @@ bool QuestJournal::ObjectVisible(Object object) const
             return state.story >= StoryPhase::Joined;
         case Object::Receiver:
             return state.story >= StoryPhase::ResearchInspect;
+        case Object::InspectionConsole:
+            return state.story >= StoryPhase::InspectionSearch;
         default:
             return false;
     }
@@ -314,6 +320,8 @@ bool QuestJournal::ObjectInteractable(Object object) const
             return state.story == StoryPhase::Joined;
         case Object::Receiver:
             return state.story == StoryPhase::ResearchInspect;
+        case Object::InspectionConsole:
+            return state.story == StoryPhase::InspectionSearch;
         default:
             return false;
     }
@@ -342,6 +350,8 @@ WorldSociety::Position QuestJournal::ObjectPosition(const WorldSociety& society,
             const auto center = society.Towns()[ResearchTown].position;
             return {center.x + 20, center.y - 116};
         }
+        case Object::InspectionConsole:
+            return Interior::InspectionConsole();
         default:
             return {};
     }
@@ -361,6 +371,8 @@ const wchar_t* QuestJournal::ObjectName(Object object)
             return L"도로 통신 중계기";
         case Object::Receiver:
             return L"연구촌 수신기";
+        case Object::InspectionConsole:
+            return L"점검 장비";
         default:
             return L"";
     }
@@ -373,7 +385,8 @@ double QuestJournal::ObjectHeight(Object object)
 
 bool QuestJournal::AdvanceStory(const WorldSociety& society, Object object, bool clear)
 {
-    if (object == Object::RepairDrone || !ObjectInteractable(object) || !society.Player().alive || !clear ||
+    if (object == Object::RepairDrone || object == Object::InspectionConsole || !ObjectInteractable(object) ||
+        !society.Player().alive || !clear ||
         WorldSociety::Distance(society.Player().position, ObjectPosition(society, object)) > 72)
     {
         return false;
@@ -411,7 +424,32 @@ bool QuestJournal::AdvanceStory(const WorldSociety& society, Object object, bool
     return true;
 }
 
-std::wstring QuestJournal::Objective(const WorldSociety& society) const
+bool QuestJournal::CanEnterInspection() const
+{
+    return state.story >= StoryPhase::ResearchComplete;
+}
+
+void QuestJournal::BeginInspection()
+{
+    if (state.story == StoryPhase::ResearchComplete)
+    {
+        state.story = StoryPhase::InspectionSearch;
+    }
+}
+
+bool QuestJournal::InspectEquipment(const WorldSociety& society, WorldSociety::Position player, bool clear)
+{
+    if (!ObjectInteractable(Object::InspectionConsole) || !society.Player().alive || !clear ||
+        WorldSociety::Distance(player, Interior::InspectionConsole()) > 72)
+    {
+        return false;
+    }
+    state.story = StoryPhase::InspectionComplete;
+    message = L"점검 기록 확보 · 신호가 중앙 시설로 향하는 정비 통로를 거쳤다.";
+    return true;
+}
+
+std::wstring QuestJournal::Objective(const WorldSociety& society, bool insideInspection) const
 {
     switch (state.story)
     {
@@ -436,7 +474,12 @@ std::wstring QuestJournal::Objective(const WorldSociety& society) const
         case StoryPhase::ResearchReport:
             return L"수신 기록을 찾았다. 연구촌 광장 앞에서 기다리는 소녀와 함께 확인하자.";
         case StoryPhase::ResearchComplete:
-            return L"연구촌 조사 완료 · 신호의 다음 목적지는 폐쇄된 점검 구역이다.";
+        case StoryPhase::InspectionSearch:
+            return insideInspection ? L"점검 장비를 우클릭해 기록을 조사하자."
+                                    : L"연구촌 광장 옆 폐쇄된 점검 구역 입구에서 [E]로 들어가자.";
+        case StoryPhase::InspectionComplete:
+            return insideInspection ? L"정비 통로의 기록을 확보했다. 출구에서 [E]로 광장으로 돌아가자."
+                                    : L"점검 기록 확보 · 다음 단서는 중앙 시설로 향하는 정비 통로다.";
         case StoryPhase::Work:
             break;
     }

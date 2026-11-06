@@ -30,7 +30,9 @@ public:
         FirstLead,
         ResearchInspect,
         ResearchReport,
-        ResearchComplete
+        ResearchComplete,
+        InspectionSearch,
+        InspectionComplete
     };
 
     enum class Object
@@ -40,7 +42,8 @@ public:
         Wreck,
         Girl,
         Relay,
-        Receiver
+        Receiver,
+        InspectionConsole
     };
 
     struct State
@@ -72,12 +75,15 @@ public:
     bool ObjectInteractable(Object object) const;
     WorldSociety::Position ObjectPosition(const WorldSociety& society, Object object) const;
     bool AdvanceStory(const WorldSociety& society, Object object, bool clear);
+    bool CanEnterInspection() const;
+    void BeginInspection();
+    bool InspectEquipment(const WorldSociety& society, WorldSociety::Position player, bool clear);
     static const wchar_t* ObjectName(Object object);
     static double ObjectHeight(Object object);
     bool Accept(WorldSociety& society, std::uint64_t client, bool clear);
     bool RepairDrone(WorldSociety& society, bool clear);
     bool Report(WorldSociety& society, PlayerStats& stats, std::uint64_t client, bool clear);
-    std::wstring Objective(const WorldSociety& society) const;
+    std::wstring Objective(const WorldSociety& society, bool insideInspection = false) const;
     std::wstring Details(const WorldSociety& society) const;
 
     const std::wstring& Message() const

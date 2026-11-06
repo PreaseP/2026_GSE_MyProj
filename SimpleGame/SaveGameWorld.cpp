@@ -2,7 +2,6 @@
 #include "SaveGame.h"
 #include "PrototypeWorld.h"
 #include "PlayerActor.h"
-#include "WorkshopStage.h"
 #include <Windows.h>
 #include <chrono>
 #include <cwchar>
@@ -31,8 +30,8 @@ SaveGame::Snapshot SaveGame::Capture(const PrototypeWorld& world)
     snapshot.society.ClearLock();
     snapshot.stats = world.Player()->Stats();
     snapshot.quests = world.quests;
-    snapshot.inWorkshop = world.InWorkshop();
-    if (snapshot.inWorkshop)
+    snapshot.area = world.CurrentArea();
+    if (world.Indoors())
     {
         snapshot.interiorPosition = {world.PlayerX(), world.PlayerY()};
     }
@@ -60,7 +59,11 @@ SaveGame::Snapshot SaveGame::Capture(const PrototypeWorld& world)
         }
     }
     snapshot.town = snapshot.society.towns[town].name;
-    if (snapshot.inWorkshop)
+    if (snapshot.area == Interior::Area::Inspection)
+    {
+        snapshot.town += L" · 폐쇄된 점검 구역";
+    }
+    else if (snapshot.area == Interior::Area::Workshop)
     {
         snapshot.town += world.quests.Data().story >= QuestJournal::StoryPhase::ReturnHome
                              ? L" · 집 겸 사무실"
@@ -86,6 +89,7 @@ void SaveGame::Restore(const Snapshot& snapshot, PrototypeWorld& world, int widt
 {
     // Call only on a new candidate world; publish it to gameplay after restoration succeeds.
     Require(world.chunks.empty());
+    Require(ValidStage(snapshot));
     world.society = snapshot.society;
     Require(world.quests.Restore(snapshot.quests.Data(), world.society));
     world.worldSeed = snapshot.seed;
@@ -94,14 +98,9 @@ void SaveGame::Restore(const Snapshot& snapshot, PrototypeWorld& world, int widt
     auto player = world.Player();
     Require(player != nullptr);
     player->Stats() = snapshot.stats;
-    if (snapshot.inWorkshop)
-    {
-        Require(WorkshopStage::Walkable(snapshot.interiorPosition) &&
-                WorkshopStage::ValidReturn(world.society.Player().position) && world.society.Player().alive &&
-                !player->Stats().IsDown());
-    }
-    world.SetWorkshop(snapshot.inWorkshop,
-                      snapshot.inWorkshop ? snapshot.interiorPosition : world.society.Player().position);
+    const auto position = snapshot.area == Interior::Area::Outside ? world.society.Player().position
+                                                                   : snapshot.interiorPosition;
+    world.SetInterior(snapshot.area, position);
     const auto weapons = world.scene.Query<AutoWeaponActor>();
     if (!weapons.empty())
     {

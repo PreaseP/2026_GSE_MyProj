@@ -36,7 +36,7 @@ void PlayerActor::OnUpdate(float dt, ActorContext& context)
         context.world.MoveActor(position.x, position.y, dx / length * travel, dy / length * travel, 8);
         SetWorldPosition(position);
     }
-    if (!context.world.InWorkshop())
+    if (!context.world.Indoors())
     {
         const auto position = WorldPosition();
         context.world.Society().Player().position = {position.x, position.y};
@@ -51,7 +51,7 @@ AutoWeaponActor::AutoWeaponActor(ActorId ownerId)
 
 void AutoWeaponActor::OnUpdate(float dt, ActorContext& context)
 {
-    if (context.world.InWorkshop())
+    if (context.world.Indoors())
     {
         return;
     }
@@ -160,7 +160,7 @@ void RangeIndicatorActor::OnDraw(RenderContext& context) const
     }
     const auto& stats = player->Stats();
     const Point p = WorldPosition();
-    if (showRange && !context.world.InWorkshop())
+    if (showRange && !context.world.Indoors())
     {
         ActorDrawing::Ring(context.renderer, p, stats.Range(), Color(.17f, .48f, .58f));
         ActorDrawing::Ring(context.renderer, p, stats.PickupRange(), Color(.36f, .65f, .35f));

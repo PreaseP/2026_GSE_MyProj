@@ -55,13 +55,24 @@ bool WorldInteraction::Contains(const Panel& panel, int x, int y)
 
 WorldInteraction::Hit WorldInteraction::Pick(const PrototypeWorld& world, int width, int height) const
 {
-    if (world.InWorkshop())
+    if (world.CurrentArea() == Interior::Area::Workshop)
     {
         return {};
     }
     using namespace InteractionGeometry;
     const auto ray =
         GroundRay(pointerX, pointerY, world.CameraX(), world.CameraY(), world.Scale(), width, height);
+    const auto& journal = world.Quests();
+    if (world.CurrentArea() == Interior::Area::Inspection)
+    {
+        const auto object = Object::InspectionConsole;
+        const auto p = Interior::InspectionConsole();
+        double depth = 0;
+        return journal.ObjectInteractable(object) && RayBox(ray, p.x - 9, p.y - 7, 0, p.x + 9, p.y + 7,
+                                                            QuestJournal::ObjectHeight(object), depth)
+                   ? Hit{0, object}
+                   : Hit{};
+    }
     const WorldSociety::Person* hit = nullptr;
     double nearest = -1;
     // Test the interpolated bodies that are actually displayed, including non-interactable occluders.
@@ -80,7 +91,6 @@ WorldInteraction::Hit WorldInteraction::Pick(const PrototypeWorld& world, int wi
         }
     }
     Object picked = Object::None;
-    const auto& journal = world.Quests();
     for (const auto object :
          {Object::RepairDrone, Object::Wreck, Object::Girl, Object::Relay, Object::Receiver})
     {
@@ -121,7 +131,7 @@ void WorldInteraction::RefreshHover(const PrototypeWorld& world, int width, int 
 
 void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, int width, int height)
 {
-    if (world.InWorkshop())
+    if (world.CurrentArea() == Interior::Area::Workshop)
     {
         return;
     }
@@ -260,7 +270,7 @@ bool WorldInteraction::Reachable(const PrototypeWorld& world) const
 {
     const bool object = targetObject != Object::None;
     const auto person = object ? nullptr : Target(world.Society());
-    if (!world.Society().Player().alive ||
+    if (!world.Society().Player().alive || (world.Indoors() != (targetObject == Object::InspectionConsole)) ||
         (object ? !world.Quests().ObjectInteractable(targetObject) : !person))
     {
         return false;
@@ -269,10 +279,11 @@ bool WorldInteraction::Reachable(const PrototypeWorld& world) const
         object ? world.Quests().ObjectPosition(world.Society(), targetObject) : person->position;
     const int town = world.Society().TownAt(position);
     const auto definition = NpcInteraction::Describe(action);
+    const WorldSociety::Position player{world.PlayerX(), world.PlayerY()};
     return (!definition.requiresTown ||
             (town >= 0 && world.Society().TownAt(world.Society().Player().position) == town)) &&
-           WorldSociety::Distance(world.Society().Player().position, position) <= definition.range &&
-           world.CanTravel(world.PlayerX(), world.PlayerY(), position.x, position.y, 2);
+           WorldSociety::Distance(player, position) <= definition.range &&
+           world.CanTravel(player.x, player.y, position.x, position.y, 2);
 }
 
 void WorldInteraction::StartAction(PrototypeWorld& world)
@@ -317,6 +328,10 @@ void WorldInteraction::StartAction(PrototypeWorld& world)
             if (targetObject == Object::RepairDrone)
             {
                 journal.RepairDrone(world.Society(), true);
+            }
+            else if (targetObject == Object::InspectionConsole)
+            {
+                journal.InspectEquipment(world.Society(), {world.PlayerX(), world.PlayerY()}, true);
             }
             else
             {
@@ -427,7 +442,7 @@ void WorldInteraction::SelectOffer(int direction)
 
 bool WorldInteraction::Key(unsigned char key, PrototypeWorld& world)
 {
-    if (world.InWorkshop())
+    if (world.Indoors())
     {
         return false;
     }
@@ -570,11 +585,12 @@ bool WorldInteraction::Steer(float dt, PrototypeWorld& world, float& horizontal,
         return world.CanTravel(a.x, a.y, b.x, b.y, radius);
     };
     replan -= dt;
+    const WorldSociety::Position p{world.PlayerX(), world.PlayerY()};
     if (route.Status() == InteractionPath::State::Idle ||
         (route.Status() == InteractionPath::State::Ready && replan <= 0 &&
          WorldSociety::Distance(route.Target(), destination) > 40))
     {
-        route.Begin(world.Society().Player().position, destination, clear);
+        route.Begin(p, destination, clear);
         replan = .6f;
     }
     const auto oldStatus = route.Status();
@@ -582,11 +598,10 @@ bool WorldInteraction::Steer(float dt, PrototypeWorld& world, float& horizontal,
     if (oldStatus == InteractionPath::State::Searching && route.Status() == InteractionPath::State::Ready)
     {
         waypoint = 0;
-        const auto current = world.Society().Player().position;
         const auto& ready = route.Points();
         for (size_t i = ready.size(); i > 0; --i)
         {
-            if (clear(current, ready[i - 1], 8))
+            if (clear(p, ready[i - 1], 8))
             {
                 waypoint = i - 1;
                 break;
@@ -600,7 +615,6 @@ bool WorldInteraction::Steer(float dt, PrototypeWorld& world, float& horizontal,
         return true;
     }
     const auto& points = route.Points();
-    const auto p = world.Society().Player().position;
     while (waypoint < points.size() && WorldSociety::Distance(p, points[waypoint]) < 2)
     {
         ++waypoint;
@@ -646,7 +660,7 @@ bool WorldInteraction::Modal() const
 bool WorldInteraction::PointerRay(const PrototypeWorld& world, int width, int height, double& x,
                                   double& y) const
 {
-    if (world.InWorkshop() || !inside || Modal() ||
+    if (world.Indoors() || !inside || Modal() ||
         (contextOpen && Contains(ContextPanel(menuX, menuY, width, height), pointerX, pointerY)))
     {
         return false;

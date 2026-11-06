@@ -1,4 +1,4 @@
-#include "stdafx.h"
+﻿#include "stdafx.h"
 #include "PrototypeWorld.h"
 #include "PlayerActor.h"
 #include "EnvironmentActors.h"
@@ -7,7 +7,6 @@
 #include "SocietyView.h"
 #include "ActorDrawing.h"
 #include "ProjectileActor.h"
-#include "WorkshopStage.h"
 #include <Windows.h>
 #include <mmsystem.h>
 #include <algorithm>
@@ -124,7 +123,7 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
     const Color cyan(.10f, .88f, .95f), pink(.95f, .16f, .53f);
     if (key == Key{0, 0})
     {
-        const auto gate = WorkshopStage::Entrance();
+        const auto gate = Interior::Workshop().entrance;
         ground.AddBox(gate.x - 17, gate.y - 5, .4, 34, 10, 1, cyan.Glow(1.5f));
         ground.AddBox(gate.x - 14, 89, 38, 28, 2, 5, cyan.Glow(1.5f));
     }
@@ -279,9 +278,9 @@ void PrototypeWorld::RebuildCollisionIndex()
 
 bool PrototypeWorld::Blocked(double x, double y, double radius) const
 {
-    if (inWorkshop)
+    if (const auto room = Interior::Find(area))
     {
-        return !WorkshopStage::Walkable({x, y}, radius);
+        return !room->Walkable({x, y}, radius);
     }
     // Only buckets touched by the circle's bounds can contain a collision.
     const auto minX = static_cast<std::int64_t>(std::floor((x - radius) / ChunkSize));
@@ -357,7 +356,7 @@ void PrototypeWorld::MoveActor(double& x, double& y, double dx, double dy, doubl
 void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool running, int width, int height)
 {
     navigation.ResetMetrics();
-    if (!inWorkshop)
+    if (!Indoors())
     {
         Stream(width, height);
         RebuildCollisionIndex();
@@ -367,7 +366,8 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
         return;
     }
     visualTime += dt;
-    const bool automatic = !inWorkshop && interaction.Steer(dt, *this, horizontal, vertical);
+    const bool automatic =
+        area != Interior::Area::Workshop && interaction.Steer(dt, *this, horizontal, vertical);
     if (auto player = Player())
     {
         player->SetInput(horizontal, vertical, running && !automatic);
@@ -378,26 +378,26 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
     scene.Update(dt, context);
     if (auto player = Player())
     {
-        if (!inWorkshop)
+        if (!Indoors())
         {
             const auto p = player->WorldPosition();
             society.Player().position = {p.x, p.y};
         }
-        society.Update(dt, !inWorkshop);
+        society.Update(dt, !Indoors());
         auto& stats = player->Stats();
         stats.health = society.Player().health;
         stats.AddExperience((society.Player().kills - previousKills) * 8);
         society.Player().maxHealth = stats.MaxHealth();
         society.Player().health = stats.health;
         stats.weapon = society.Player().weapon;
-        if (!inWorkshop)
+        if (!Indoors())
         {
             const auto position = society.Player().position;
             player->SetWorldPosition({position.x, position.y, 0});
         }
     }
     events.clear();
-    if (!inWorkshop)
+    if (!Indoors())
     {
         const auto before = quests.Data().story;
         quests.Update(society);
@@ -415,74 +415,109 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
     const double follow = 1 - std::exp(-9 * dt);
     cameraX += (PlayerX() - cameraX) * follow;
     cameraY += (PlayerY() - cameraY) * follow;
-    if (!inWorkshop)
+    if (area != Interior::Area::Workshop)
     {
         interaction.RefreshHover(*this, width, height);
     }
 }
 
-void PrototypeWorld::BuildWorkshop()
+ActorId PrototypeWorld::BuildInterior(Interior::Area roomArea)
 {
-    using namespace WorkshopStage;
-    auto& room = scene.Spawn<GeometryActor>(0, "DroneWorkshop");
-    workshopRoot = room.Id();
+    const auto& layout = *Interior::Find(roomArea);
+    const bool inspection = roomArea == Interior::Area::Inspection;
+    auto& room = scene.Spawn<GeometryActor>(0, layout.id);
     room.SetEnabled(false);
-    const Color wall(.12f, .19f, .24f), metal(.20f, .29f, .36f), light(.12f, .85f, .90f);
-    room.AddBox(0, 0, -5, Width, Depth, 5, Color(.075f, .115f, .15f));
-    room.AddBox(-4, -4, 0, Width + 4, 4, 58, wall);
-    room.AddBox(-4, 0, 0, 4, Depth, 58, wall);
-    room.AddBox(Width, 0, 0, 3, Depth, 5, wall);
-    room.AddBox(0, Depth, 0, 98, 3, 5, wall);
-    room.AddBox(134, Depth, 0, Width - 134, 3, 5, wall);
-    room.AddBox(10, 0, 43, Width - 20, 2, 2, light.Glow(1.2f));
-    room.AddBox(0, 10, 43, 2, Depth - 20, 2, light.Glow(1.2f));
-    for (const auto& f : Fixtures())
+    const double width = layout.width, depth = layout.depth;
+    const auto exit = layout.exit;
+    const double left = exit.x - 18, right = exit.x + 18;
+    const Color wall(.12f, .19f, .24f), metal(.20f, .29f, .36f), cyan(.12f, .85f, .90f);
+    const Color light = inspection ? Color(1, .60f, .18f) : cyan;
+    room.AddBox(0, 0, -5, width, depth, 5, Color(.075f, .115f, .15f));
+    room.AddBox(-4, -4, 0, width + 4, 4, 58, wall);
+    room.AddBox(-4, 0, 0, 4, depth, 58, wall);
+    room.AddBox(width, 0, 0, 3, depth, 5, wall);
+    room.AddBox(0, depth, 0, left, 3, 5, wall);
+    room.AddBox(right, depth, 0, width - right, 3, 5, wall);
+    room.AddBox(10, 0, 43, width - 20, 2, 2, light.Glow(1.2f));
+    room.AddBox(0, 10, 43, 2, depth - 20, 2, light.Glow(1.2f));
+    for (const auto& f : layout.fixtures)
     {
         room.AddBox(f.x, f.y, 0, f.width, f.depth, f.height, metal);
         room.AddBox(f.x + 2, f.y + 2, f.height, f.width - 4, f.depth - 4, 1, wall);
         room.AddBox(f.x + 3, f.y + f.depth - 1, f.height - 5, f.width - 6, 1.5, 2, light.Glow(.7f));
     }
-    room.AddBox(40, 35, 25, 26, 12, 5, Color(.30f, .37f, .44f));
-    room.AddBox(49, 40, 30, 8, 2, 2, light.Glow(1.5f));
-    const auto exit = Exit();
-    room.AddBox(exit.x - 18, exit.y - 5, .1, 36, 10, 1, light.Glow(1.4f));
-    room.AddBox(98, Depth, 0, 3, 4, 34, light.Glow(.8f));
-    room.AddBox(131, Depth, 0, 3, 4, 34, light.Glow(.8f));
-    room.AddBox(98, Depth, 34, 36, 4, 3, light.Glow(.8f));
-}
-
-bool PrototypeWorld::WorkshopDoorReachable() const
-{
-    if (!Player() || Player()->Stats().IsDown() || !society.Player().alive)
+    if (inspection)
     {
-        return false;
-    }
-    const auto door = inWorkshop ? WorkshopStage::Exit() : WorkshopStage::Entrance();
-    return WorldSociety::Distance({PlayerX(), PlayerY()}, door) <= WorkshopStage::DoorRange &&
-           CanTravel(PlayerX(), PlayerY(), door.x, door.y, WorkshopStage::PlayerRadius);
-}
-
-bool PrototypeWorld::UseWorkshopDoor()
-{
-    if (!WorkshopDoorReachable())
-    {
-        return false;
-    }
-    if (inWorkshop)
-    {
-        SetWorkshop(false, society.Player().position);
+        const auto p = Interior::InspectionConsole();
+        room.AddBox(p.x - 9, p.y - 7, 0, 18, 14, 24, metal);
+        room.AddBox(p.x - 6, p.y + 6, 15, 12, 2, 6, light.Glow(1.5f));
     }
     else
     {
-        const auto entrance = WorkshopStage::Entrance();
-        society.Player().position = society.Player().previousPosition = entrance;
-        SetWorkshop(true, WorkshopStage::Spawn());
+        room.AddBox(40, 35, 25, 26, 12, 5, Color(.30f, .37f, .44f));
+        room.AddBox(49, 40, 30, 8, 2, 2, light.Glow(1.5f));
+    }
+    room.AddBox(left, exit.y - 5, .1, 36, 10, 1, cyan.Glow(1.4f));
+    room.AddBox(left, depth, 0, 3, 4, 34, cyan.Glow(.8f));
+    room.AddBox(right - 3, depth, 0, 3, 4, 34, cyan.Glow(.8f));
+    room.AddBox(left, depth, 34, 36, 4, 3, cyan.Glow(.8f));
+    return room.Id();
+}
+
+Interior::Area PrototypeWorld::DoorInReach() const
+{
+    using Interior::Area;
+    if (!Player() || Player()->Stats().IsDown() || !society.Player().alive)
+    {
+        return Area::Outside;
+    }
+    const auto reachable = [&](WorldSociety::Position door)
+    {
+        return WorldSociety::Distance({PlayerX(), PlayerY()}, door) <= Interior::DoorRange &&
+               CanTravel(PlayerX(), PlayerY(), door.x, door.y, Interior::PlayerRadius);
+    };
+    if (const auto room = Interior::Find(area))
+    {
+        return reachable(room->exit) ? area : Area::Outside;
+    }
+    if (reachable(Interior::Workshop().entrance))
+    {
+        return Area::Workshop;
+    }
+    if (quests.CanEnterInspection() && reachable(Interior::Inspection().entrance))
+    {
+        return Area::Inspection;
+    }
+    return Area::Outside;
+}
+
+bool PrototypeWorld::UseInteriorDoor()
+{
+    const auto door = DoorInReach();
+    const auto room = Interior::Find(door);
+    if (!room)
+    {
+        return false;
+    }
+    if (Indoors())
+    {
+        SetInterior(Interior::Area::Outside, society.Player().position);
+    }
+    else
+    {
+        society.Player().position = society.Player().previousPosition = room->entrance;
+        if (door == Interior::Area::Inspection)
+        {
+            quests.BeginInspection();
+        }
+        SetInterior(door, room->spawn);
     }
     return true;
 }
 
-void PrototypeWorld::SetWorkshop(bool inside, WorldSociety::Position position)
+void PrototypeWorld::SetInterior(Interior::Area nextArea, WorldSociety::Position position)
 {
+    const bool inside = nextArea != Interior::Area::Outside;
     interaction.Suspend(society);
     interaction.Reset();
     society.ClearLock();
@@ -493,10 +528,11 @@ void PrototypeWorld::SetWorkshop(bool inside, WorldSociety::Position position)
             projectile->Destroy();
         }
     }
-    inWorkshop = inside;
+    area = nextArea;
     scene.SetEnabled(terrainRoot, !inside);
     scene.SetEnabled(combatRoot, !inside);
-    scene.SetEnabled(workshopRoot, inside);
+    scene.SetEnabled(workshopRoot, area == Interior::Area::Workshop);
+    scene.SetEnabled(inspectionRoot, area == Interior::Area::Inspection);
     auto player = Player();
     player->SetInput(0, 0, false);
     player->SetWorldPosition({position.x, position.y, 0});
@@ -512,7 +548,7 @@ void PrototypeWorld::SetWorkshop(bool inside, WorldSociety::Position position)
 void PrototypeWorld::Reset()
 {
     interaction.Reset();
-    inWorkshop = false;
+    area = Interior::Area::Outside;
     chunks.clear();
     colliders.clear();
     obstacles.clear();
@@ -528,7 +564,8 @@ void PrototypeWorld::Reset()
     terrainRoot = scene.Spawn<Actor>(0, "TerrainRoot").Id();
     scene.Spawn<DecorationActor>(terrainRoot, DecorationType::Rain);
     combatRoot = scene.Spawn<Actor>(0, "CombatRoot").Id();
-    BuildWorkshop();
+    workshopRoot = BuildInterior(Interior::Area::Workshop);
+    inspectionRoot = BuildInterior(Interior::Area::Inspection);
     playerId = scene.Spawn<PlayerActor>(0).Id();
     scene.Spawn<AutoWeaponActor>(playerId, playerId);
     scene.Spawn<CompanionDroneActor>(playerId, playerId);
@@ -566,11 +603,16 @@ void PrototypeWorld::Draw(Renderer& renderer) const
     }
     RenderContext context{renderer, *this};
     scene.Draw(context, RenderLayer::World);
-    if (inWorkshop)
+    if (Indoors())
     {
         return;
     }
     DrawSociety(renderer, *this);
+    if (quests.CanEnterInspection())
+    {
+        const auto gate = Interior::Inspection().entrance;
+        renderer.Box(gate.x - 17, gate.y - 5, .4, 34, 10, 1, Color(1, .60f, .18f).Glow(1.5f));
+    }
     if (quests.HasSite())
     {
         const auto p = quests.DronePosition(society);
@@ -615,7 +657,7 @@ void PrototypeWorld::Draw(Renderer& renderer) const
 
 void PrototypeWorld::SocietyAction(char action)
 {
-    if (inWorkshop)
+    if (Indoors())
     {
         return;
     }

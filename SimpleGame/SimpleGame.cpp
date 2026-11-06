@@ -263,7 +263,7 @@ namespace
         {
             koreanText->BeginFrame();
             world->DrawOverlay(*renderer, *koreanText, help, paused);
-            if (!paused && !world->InWorkshop())
+            if (!paused && world->CurrentArea() != Interior::Area::Workshop)
             {
                 world->Interaction().Draw(*renderer, *koreanText, *world);
             }
@@ -394,7 +394,7 @@ namespace
             }
             return;
         }
-        if ((key == 'e' || key == 'E') && world->UseWorkshopDoor())
+        if ((key == 'e' || key == 'E') && world->UseInteriorDoor())
         {
             ClearInput();
             world->Update(0, 0, 0, false, renderer->Width(), renderer->Height());

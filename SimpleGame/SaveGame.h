@@ -2,6 +2,7 @@
 #include "WorldSociety.h"
 #include "PlayerStats.h"
 #include "QuestJournal.h"
+#include "InteriorStage.h"
 #include <array>
 #include <atomic>
 #include <mutex>
@@ -28,7 +29,7 @@ public:
         WorldSociety society;
         PlayerStats stats;
         QuestJournal quests;
-        bool inWorkshop = false;
+        Interior::Area area = Interior::Area::Outside;
         WorldSociety::Position interiorPosition;
         std::uint64_t seed = 0;
         double visualTime = 0;
@@ -58,6 +59,7 @@ public:
     void Wait();
 
 private:
+    static bool ValidStage(const Snapshot& snapshot);
     static std::string Encode(const Snapshot& snapshot);
     static Snapshot Decode(const std::string& bytes);
     std::wstring Path(int slot) const;

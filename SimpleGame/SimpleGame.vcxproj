@@ -173,7 +173,7 @@
     <ClInclude Include="InteractionGeometry.h" />
     <ClInclude Include="NpcInteraction.h" />
     <ClInclude Include="QuestJournal.h" />
-    <ClInclude Include="WorkshopStage.h" />
+    <ClInclude Include="InteriorStage.h" />
     <ClInclude Include="BehaviorTree.h" />
     <ClInclude Include="NpcBehavior.h" />
     <ClInclude Include="stdafx.h" />

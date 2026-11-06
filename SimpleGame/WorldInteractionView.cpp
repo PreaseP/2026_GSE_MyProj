@@ -202,28 +202,41 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
     if (!Modal())
     {
         const auto& journal = world.Quests();
+        const bool inspection = world.CurrentArea() == Interior::Area::Inspection;
         const int panelWidth = (std::max)(1, (std::min)(440, width - 32));
         const int left = width - panelWidth - 16;
-        const auto lines = Wrap(font, journal.Objective(world.Society()), panelWidth - 24);
+        const auto lines = Wrap(font, journal.Objective(world.Society(), inspection), panelWidth - 24);
         const int rows = static_cast<int>((std::min)(lines.size(), size_t(5)));
         const int panelHeight = (std::max)(88, 52 + 22 * rows);
         Rect(left, 16, panelWidth, panelHeight, Color(.018f, .04f, .06f), .95f);
         Border(left, 16, panelWidth, panelHeight, Cyan);
         const auto story = journal.Data().story;
-        const auto title = story >= QuestJournal::StoryPhase::FirstLead ? L"경계 연구촌 · 수신 기록"
-                           : story >= QuestJournal::StoryPhase::Joined  ? L"첫 조사 · 끊긴 신호"
-                           : story == QuestJournal::StoryPhase::Work    ? L"의뢰 · 드론 수리"
-                                                                        : L"프롤로그";
+        const auto title = story >= QuestJournal::StoryPhase::ResearchComplete ? L"폐쇄된 점검 구역"
+                           : story >= QuestJournal::StoryPhase::FirstLead      ? L"경계 연구촌 · 수신 기록"
+                           : story >= QuestJournal::StoryPhase::Joined         ? L"첫 조사 · 끊긴 신호"
+                           : story == QuestJournal::StoryPhase::Work           ? L"의뢰 · 드론 수리"
+                                                                               : L"프롤로그";
         font.Draw(left + 12, 40, height, title, Cyan);
         for (int row = 0; row < rows; ++row)
         {
             font.Draw(left + 12, 64 + row * 22, height, lines[row], TextColor);
         }
-        const auto client = world.Society().FindPerson(journal.Data().client);
         WorldSociety::Position goal;
-        if (journal.GuideTarget(world.Society(), goal))
+        const bool inspect = journal.ObjectInteractable(Object::InspectionConsole);
+        if (inspection)
         {
-            const auto player = world.Society().RenderPosition(world.Society().Player());
+            goal = Interior::InspectionConsole();
+            if (inspect)
+            {
+                QuestMarker(world, goal, QuestJournal::ObjectHeight(Object::InspectionConsole), width,
+                            height);
+            }
+        }
+        if (inspection ? inspect : journal.GuideTarget(world.Society(), goal))
+        {
+            const auto& society = world.Society();
+            const auto player = inspection ? WorldSociety::Position{world.PlayerX(), world.PlayerY()}
+                                           : society.RenderPosition(society.Player());
             const auto center = InteractionGeometry::Project(player.x, player.y, 20, world.CameraX(),
                                                              world.CameraY(), world.Scale(), width, height);
             const auto guide = InteractionGeometry::QuestGuide(center, goal.x - player.x, goal.y - player.y);
@@ -247,17 +260,26 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                 glLineWidth(1);
             }
         }
-        if (client && client->alive && journal.ClientMarker(client->id))
+        if (!inspection)
         {
-            QuestMarker(world, world.Society().RenderPosition(*client), 40, width, height);
-        }
-        for (const auto object :
-             {Object::RepairDrone, Object::Wreck, Object::Girl, Object::Relay, Object::Receiver})
-        {
-            if (journal.ObjectInteractable(object))
+            if (story == QuestJournal::StoryPhase::ResearchComplete ||
+                story == QuestJournal::StoryPhase::InspectionSearch)
             {
-                QuestMarker(world, journal.ObjectPosition(world.Society(), object),
-                            QuestJournal::ObjectHeight(object), width, height);
+                QuestMarker(world, Interior::Inspection().entrance, 12, width, height);
+            }
+            const auto client = world.Society().FindPerson(journal.Data().client);
+            if (client && client->alive && journal.ClientMarker(client->id))
+            {
+                QuestMarker(world, world.Society().RenderPosition(*client), 40, width, height);
+            }
+            for (const auto object :
+                 {Object::RepairDrone, Object::Wreck, Object::Girl, Object::Relay, Object::Receiver})
+            {
+                if (journal.ObjectInteractable(object))
+                {
+                    QuestMarker(world, journal.ObjectPosition(world.Society(), object),
+                                QuestJournal::ObjectHeight(object), width, height);
+                }
             }
         }
     }

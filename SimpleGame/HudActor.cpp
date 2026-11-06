@@ -2,7 +2,6 @@
 #include "HudActor.h"
 #include "PrototypeWorld.h"
 #include "KoreanText.h"
-#include "WorkshopStage.h"
 #include <algorithm>
 #include <sstream>
 #include <iomanip>
@@ -27,9 +26,14 @@ void HudActor::OnDraw(RenderContext& context) const
         }
     };
     const bool homeOffice = world.Quests().Data().story >= QuestJournal::StoryPhase::ReturnHome;
-    if (world.InWorkshop())
+    const auto door = context.paused ? Interior::Area::Outside : world.DoorInReach();
+    if (world.Indoors())
     {
-        Text(20, 28, homeOffice ? L"새벽 정비촌 / 집 겸 사무실" : L"새벽 정비촌 / 드론 정비소", cyan);
+        Text(20, 28,
+             world.CurrentArea() == Interior::Area::Inspection ? L"경계 연구촌 / 폐쇄된 점검 구역"
+             : homeOffice                                      ? L"새벽 정비촌 / 집 겸 사무실"
+                                                               : L"새벽 정비촌 / 드론 정비소",
+             cyan);
         Text(20, 52, world.Level().Status(), white);
         Text(20, 76,
              L"세계 시간 " + std::to_wstring(static_cast<int>(society.Time())) + L"초 · 거래 " +
@@ -40,19 +44,22 @@ void HudActor::OnDraw(RenderContext& context) const
         if (!context.paused)
         {
             Text(20, renderer.Height() - 58,
-                 world.WorkshopDoorReachable() ? L"[E] 광장으로 나가기" : L"청록색 출구로 이동", cyan);
+                 door != Interior::Area::Outside ? L"[E] 광장으로 나가기" : L"청록색 출구로 이동", cyan);
             Text(20, renderer.Height() - 36, L"WASD 이동 · Esc/Tab 메뉴", white);
         }
         return;
     }
-    if (!context.paused && world.WorkshopDoorReachable())
+    if (door != Interior::Area::Outside)
     {
         Text((std::max)(20, renderer.Width() / 2 - 105), renderer.Height() - 104,
-             homeOffice ? L"[E] 집 겸 사무실 입장" : L"[E] 드론 정비소 입장", cyan);
+             door == Interior::Area::Inspection ? L"[E] 점검 구역 입장"
+             : homeOffice                       ? L"[E] 집 겸 사무실 입장"
+                                                : L"[E] 드론 정비소 입장",
+             cyan);
     }
     else if (!context.paused && context.help)
     {
-        const auto door = WorkshopStage::Entrance();
+        const auto door = Interior::Workshop().entrance;
         const double x = door.x - world.CameraX(), y = door.y - world.CameraY();
         const int sx = static_cast<int>(renderer.Width() * .5 + (x - y) * world.Scale());
         const int sy = static_cast<int>(renderer.Height() * .5 + (.5 * (x + y) - 18) * world.Scale());
