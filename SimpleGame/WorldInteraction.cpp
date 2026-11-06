@@ -81,7 +81,7 @@ WorldInteraction::Hit WorldInteraction::Pick(const PrototypeWorld& world, int wi
     }
     Object picked = Object::None;
     const auto& journal = world.Quests();
-    for (const auto object : {Object::RepairDrone, Object::Wreck, Object::Girl})
+    for (const auto object : {Object::RepairDrone, Object::Wreck, Object::Girl, Object::Relay})
     {
         if (!journal.ObjectVisible(object))
         {
@@ -215,8 +215,8 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
         menuObject = hoveredObject;
         menuTarget = 0;
         const auto objectAction = menuObject == Object::RepairDrone ? NpcInteraction::Action::Repair
-                                  : menuObject == Object::Wreck     ? NpcInteraction::Action::Inspect
-                                                                    : NpcInteraction::Action::Talk;
+                                  : menuObject == Object::Girl      ? NpcInteraction::Action::Talk
+                                                                    : NpcInteraction::Action::Inspect;
         menuActions = {NpcInteraction::Describe(objectAction)};
         menuX = x;
         menuY = y;
@@ -292,9 +292,13 @@ void WorldInteraction::StartAction(PrototypeWorld& world)
                 talking = true;
                 hovered = 0;
                 hoveredObject = Object::None;
-                dialogueText = L"주인공: 괜찮아? 그 드론은 내가 살펴볼 수 있어. "
-                               L"소녀: 잠깐, 내가 보여? …이 도시의 프로젝트는 위험해. "
-                               L"곧 큰일이 날 거야. 드론을 다룰 줄 안다면, 나와 같이 조사해 줄래?";
+                dialogueText =
+                    journal.Data().story == QuestJournal::StoryPhase::ReportTrace
+                        ? L"주인공: 중계 기록은 경계 연구촌에서 끊겼어. "
+                          L"소녀: 그곳이 마지막 경유지라면 다음 단서도 남아 있을지 몰라. 기록을 챙겨 두자."
+                        : L"주인공: 괜찮아? 그 드론은 내가 살펴볼 수 있어. "
+                          L"소녀: 잠깐, 내가 보여? …이 도시의 프로젝트는 위험해. "
+                          L"같이 조사해 줄래? 우선 이 드론의 신호가 끊기기 전 거친 중계기부터 확인하자.";
                 return;
             }
             if (targetObject == Object::RepairDrone)
@@ -303,7 +307,7 @@ void WorldInteraction::StartAction(PrototypeWorld& world)
             }
             else
             {
-                journal.FinishEncounter(world.Society(), targetObject, true);
+                journal.AdvanceStory(world.Society(), targetObject, true);
             }
             Notice(journal.Message());
             targetObject = Object::None;
@@ -643,7 +647,7 @@ bool WorldInteraction::PointerRay(const PrototypeWorld& world, int width, int he
 
 void WorldInteraction::ConfirmEncounter(PrototypeWorld& world)
 {
-    if (Reachable(world) && world.Quests().FinishEncounter(world.Society(), Object::Girl, true))
+    if (Reachable(world) && world.Quests().AdvanceStory(world.Society(), Object::Girl, true))
     {
         ClosePanel(world.Society());
         Notice(world.Quests().Message());

@@ -39,7 +39,7 @@ bool QuestJournal::Restore(State saved, const WorldSociety& society)
         return false;
     }
     const int story = static_cast<int>(saved.story);
-    if (story < 0 || story > static_cast<int>(StoryPhase::Joined) ||
+    if (story < 0 || story > static_cast<int>(StoryPhase::FirstLead) ||
         (saved.story >= StoryPhase::ReturnHome && saved.phase != Phase::Completed) ||
         (saved.story == StoryPhase::Work && saved.phase == Phase::Completed))
     {
@@ -220,6 +220,11 @@ bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Positi
             ObjectPosition(society, state.story == StoryPhase::FollowSound ? Object::Wreck : Object::Girl);
         return true;
     }
+    if (state.story == StoryPhase::Joined || state.story == StoryPhase::ReportTrace)
+    {
+        target = ObjectPosition(society, state.story == StoryPhase::Joined ? Object::Relay : Object::Girl);
+        return true;
+    }
     if (state.phase == Phase::Visit || state.phase == Phase::Repair)
     {
         target = DronePosition(society);
@@ -261,6 +266,8 @@ bool QuestJournal::ObjectVisible(Object object) const
             return state.story >= StoryPhase::FollowSound;
         case Object::Girl:
             return state.story >= StoryPhase::MeetGirl;
+        case Object::Relay:
+            return state.story >= StoryPhase::Joined;
         default:
             return false;
     }
@@ -275,7 +282,9 @@ bool QuestJournal::ObjectInteractable(Object object) const
         case Object::Wreck:
             return state.story == StoryPhase::FollowSound;
         case Object::Girl:
-            return state.story == StoryPhase::MeetGirl;
+            return state.story == StoryPhase::MeetGirl || state.story == StoryPhase::ReportTrace;
+        case Object::Relay:
+            return state.story == StoryPhase::Joined;
         default:
             return false;
     }
@@ -292,6 +301,8 @@ WorldSociety::Position QuestJournal::ObjectPosition(const WorldSociety& society,
             return {366, 159};
         case Object::Girl:
             return {366, 192};
+        case Object::Relay:
+            return {438, 608};
         default:
             return {};
     }
@@ -307,6 +318,8 @@ const wchar_t* QuestJournal::ObjectName(Object object)
             return L"골목의 고장 난 드론";
         case Object::Girl:
             return L"낯선 소녀";
+        case Object::Relay:
+            return L"도로 통신 중계기";
         default:
             return L"";
     }
@@ -317,10 +330,9 @@ double QuestJournal::ObjectHeight(Object object)
     return object == Object::Girl ? 40 : 24;
 }
 
-bool QuestJournal::FinishEncounter(const WorldSociety& society, Object object, bool clear)
+bool QuestJournal::AdvanceStory(const WorldSociety& society, Object object, bool clear)
 {
-    if ((object != Object::Wreck && object != Object::Girl) || !ObjectInteractable(object) ||
-        !society.Player().alive || !clear ||
+    if (object == Object::RepairDrone || !ObjectInteractable(object) || !society.Player().alive || !clear ||
         WorldSociety::Distance(society.Player().position, ObjectPosition(society, object)) > 72)
     {
         return false;
@@ -330,10 +342,20 @@ bool QuestJournal::FinishEncounter(const WorldSociety& society, Object object, b
         state.story = StoryPhase::MeetGirl;
         message = L"드론 곁에 누군가 있다. 소녀에게 말을 걸어 보자.";
     }
-    else
+    else if (object == Object::Relay)
+    {
+        state.story = StoryPhase::ReportTrace;
+        message = L"중계 기록 확보 · 끊긴 신호의 마지막 경유지는 경계 연구촌이다.";
+    }
+    else if (state.story == StoryPhase::MeetGirl)
     {
         state.story = StoryPhase::Joined;
-        message = L"소녀와 함께 도시 프로젝트를 조사하기로 했다.";
+        message = L"첫 조사 시작 · 골목에서 도로를 따라 중계기를 확인하자.";
+    }
+    else
+    {
+        state.story = StoryPhase::FirstLead;
+        message = L"첫 단서 확보 · 경계 연구촌이 다음 조사 후보로 남았다.";
     }
     return true;
 }
@@ -353,7 +375,11 @@ std::wstring QuestJournal::Objective(const WorldSociety& society) const
         case StoryPhase::MeetGirl:
             return L"드론 곁의 소녀에게 우클릭으로 말을 걸자.";
         case StoryPhase::Joined:
-            return L"첫 만남 완료 · 소녀와 프로젝트를 조사하기로 했다.";
+            return L"골목에서 이어지는 도로의 통신 중계기를 우클릭해 조사하자.";
+        case StoryPhase::ReportTrace:
+            return L"중계 기록을 찾았다. 골목으로 돌아가 소녀에게 알려 주자.";
+        case StoryPhase::FirstLead:
+            return L"첫 조사 완료 · 끊긴 신호가 마지막으로 거친 곳은 경계 연구촌이다.";
         case StoryPhase::Work:
             break;
     }

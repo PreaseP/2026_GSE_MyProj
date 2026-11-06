@@ -25,7 +25,9 @@ public:
         ReturnHome,
         FollowSound,
         MeetGirl,
-        Joined
+        Joined,
+        ReportTrace,
+        FirstLead
     };
 
     enum class Object
@@ -33,7 +35,8 @@ public:
         None,
         RepairDrone,
         Wreck,
-        Girl
+        Girl,
+        Relay
     };
 
     struct State
@@ -64,7 +67,7 @@ public:
     bool ObjectVisible(Object object) const;
     bool ObjectInteractable(Object object) const;
     WorldSociety::Position ObjectPosition(const WorldSociety& society, Object object) const;
-    bool FinishEncounter(const WorldSociety& society, Object object, bool clear);
+    bool AdvanceStory(const WorldSociety& society, Object object, bool clear);
     static const wchar_t* ObjectName(Object object);
     static double ObjectHeight(Object object);
     bool Accept(WorldSociety& society, std::uint64_t client, bool clear);

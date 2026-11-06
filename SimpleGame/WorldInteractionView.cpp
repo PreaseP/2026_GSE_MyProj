@@ -209,9 +209,11 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
         const int panelHeight = (std::max)(88, 52 + 22 * rows);
         Rect(left, 16, panelWidth, panelHeight, Color(.018f, .04f, .06f), .95f);
         Border(left, 16, panelWidth, panelHeight, Cyan);
-        font.Draw(left + 12, 40, height,
-                  journal.Data().story == QuestJournal::StoryPhase::Work ? L"의뢰 · 드론 수리" : L"프롤로그",
-                  Cyan);
+        const auto story = journal.Data().story;
+        const auto title = story >= QuestJournal::StoryPhase::Joined ? L"첫 조사 · 끊긴 신호"
+                           : story == QuestJournal::StoryPhase::Work ? L"의뢰 · 드론 수리"
+                                                                     : L"프롤로그";
+        font.Draw(left + 12, 40, height, title, Cyan);
         for (int row = 0; row < rows; ++row)
         {
             font.Draw(left + 12, 64 + row * 22, height, lines[row], TextColor);
@@ -248,7 +250,7 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
         {
             QuestMarker(world, world.Society().RenderPosition(*client), 40, width, height);
         }
-        for (const auto object : {Object::RepairDrone, Object::Wreck, Object::Girl})
+        for (const auto object : {Object::RepairDrone, Object::Wreck, Object::Girl, Object::Relay})
         {
             if (journal.ObjectInteractable(object))
             {
@@ -410,7 +412,9 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                 const auto button = InteractionGeometry::QuestButton;
                 const auto phase = world.Quests().Data().phase;
                 const std::wstring label =
-                    encounter ? L"함께 조사하겠다고 답한다"
+                    encounter ? (world.Quests().Data().story == QuestJournal::StoryPhase::ReportTrace
+                                     ? L"중계 기록 확인"
+                                     : L"함께 조사하겠다고 답한다")
                     : phase == QuestJournal::Phase::Available
                         ? (questPresented ? L"의뢰 수락 · 보상 20 Cr / 경험치 8" : L"의뢰 이야기")
                     : phase == QuestJournal::Phase::Report    ? L"수리 완료 보고 · 보상 받기"
