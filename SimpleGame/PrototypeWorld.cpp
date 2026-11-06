@@ -586,9 +586,13 @@ void PrototypeWorld::Draw(Renderer& renderer) const
         renderer.Box(p.x + 7, p.y - 4, 0, 5, 12, 3, Color(.38f, .42f, .46f));
         renderer.Box(p.x - 5, p.y + 5, 7, 6, 2, 2, Color(.92f, .32f, .13f).Glow(1.2f));
     }
-    if (quests.ObjectVisible(QuestJournal::Object::Relay))
+    for (const auto object : {QuestJournal::Object::Relay, QuestJournal::Object::Receiver})
     {
-        const auto p = quests.ObjectPosition(society, QuestJournal::Object::Relay);
+        if (!quests.ObjectVisible(object))
+        {
+            continue;
+        }
+        const auto p = quests.ObjectPosition(society, object);
         if (!renderer.FitAsset(renderer.AssetRole("terminals"), {p.x - 9, p.y - 7, 0}, {18, 14, 24}))
         {
             renderer.Box(p.x - 9, p.y - 7, 0, 18, 14, 24, Color(.22f, .29f, .35f));

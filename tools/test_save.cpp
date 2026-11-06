@@ -246,7 +246,31 @@ namespace
         game = RoundTrip(saves, game);
         game.society.Player().position = game.quests.ObjectPosition(game.society, Object::Girl);
         assert(game.quests.AdvanceStory(game.society, Object::Girl, true));
-        assert(game.quests.Data().story == Story::FirstLead && !game.quests.GuideTarget(game.society, guide));
+        assert(game.quests.Data().story == Story::FirstLead && game.quests.GuideTarget(game.society, guide));
+        const auto receiver = game.quests.ObjectPosition(game.society, Object::Receiver);
+        assert(WorldSociety::Distance(guide, receiver) == 0 && !game.quests.ObjectVisible(Object::Receiver));
+        assert(!game.quests.AdvanceStory(game.society, Object::Girl, true));
+        game = RoundTrip(saves, game);
+        game.quests.Update(game.society);
+        assert(game.quests.Data().story == Story::FirstLead);
+        game.society.Player().position = receiver;
+        assert(!game.quests.AdvanceStory(game.society, Object::Receiver, true));
+        game.quests.Update(game.society);
+        assert(game.quests.Data().story == Story::ResearchInspect &&
+               game.quests.ObjectVisible(Object::Receiver));
+        game = RoundTrip(saves, game);
+        assert(!game.quests.AdvanceStory(game.society, Object::Receiver, false));
+        assert(game.quests.AdvanceStory(game.society, Object::Receiver, true));
+        assert(game.quests.Data().story == Story::ResearchReport &&
+               game.quests.GuideTarget(game.society, guide));
+        assert(WorldSociety::Distance(guide, game.quests.ObjectPosition(game.society, Object::Girl)) == 0);
+        assert(!game.quests.AdvanceStory(game.society, Object::Receiver, true));
+        assert(!game.quests.AdvanceStory(game.society, Object::Girl, true));
+        game = RoundTrip(saves, game);
+        game.society.Player().position = game.quests.ObjectPosition(game.society, Object::Girl);
+        assert(game.quests.AdvanceStory(game.society, Object::Girl, true));
+        assert(game.quests.Data().story == Story::ResearchComplete &&
+               !game.quests.GuideTarget(game.society, guide));
         assert(!game.quests.AdvanceStory(game.society, Object::Girl, true));
         assert(game.society.Player().gold == money + 20 && game.stats.experience == 8);
         game = RoundTrip(saves, game);

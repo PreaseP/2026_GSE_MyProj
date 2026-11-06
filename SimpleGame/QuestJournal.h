@@ -27,7 +27,10 @@ public:
         MeetGirl,
         Joined,
         ReportTrace,
-        FirstLead
+        FirstLead,
+        ResearchInspect,
+        ResearchReport,
+        ResearchComplete
     };
 
     enum class Object
@@ -36,7 +39,8 @@ public:
         RepairDrone,
         Wreck,
         Girl,
-        Relay
+        Relay,
+        Receiver
     };
 
     struct State

@@ -81,7 +81,8 @@ WorldInteraction::Hit WorldInteraction::Pick(const PrototypeWorld& world, int wi
     }
     Object picked = Object::None;
     const auto& journal = world.Quests();
-    for (const auto object : {Object::RepairDrone, Object::Wreck, Object::Girl, Object::Relay})
+    for (const auto object :
+         {Object::RepairDrone, Object::Wreck, Object::Girl, Object::Relay, Object::Receiver})
     {
         if (!journal.ObjectVisible(object))
         {
@@ -292,13 +293,25 @@ void WorldInteraction::StartAction(PrototypeWorld& world)
                 talking = true;
                 hovered = 0;
                 hoveredObject = Object::None;
-                dialogueText =
-                    journal.Data().story == QuestJournal::StoryPhase::ReportTrace
-                        ? L"주인공: 중계 기록은 경계 연구촌에서 끊겼어. "
-                          L"소녀: 그곳이 마지막 경유지라면 다음 단서도 남아 있을지 몰라. 기록을 챙겨 두자."
-                        : L"주인공: 괜찮아? 그 드론은 내가 살펴볼 수 있어. "
-                          L"소녀: 잠깐, 내가 보여? …이 도시의 프로젝트는 위험해. "
-                          L"같이 조사해 줄래? 우선 이 드론의 신호가 끊기기 전 거친 중계기부터 확인하자.";
+                switch (journal.Data().story)
+                {
+                    case QuestJournal::StoryPhase::ResearchReport:
+                        dialogueText =
+                            L"주인공: 수신기에 마지막 전송 기록이 남아 있어. 목적지는 폐쇄된 점검 구역이야. "
+                            L"소녀: 드론 기록의 시각과 같아. 그 구역에서 신호를 받던 장비를 찾을 수 있겠어.";
+                        break;
+                    case QuestJournal::StoryPhase::ReportTrace:
+                        dialogueText =
+                            L"주인공: 중계 기록은 경계 연구촌에서 끊겼어. "
+                            L"소녀: 연구촌 입구에 수신기가 있어. 네가 기록을 확인하면 광장 앞에서 만나자.";
+                        break;
+                    default:
+                        dialogueText =
+                            L"주인공: 괜찮아? 그 드론은 내가 살펴볼 수 있어. "
+                            L"소녀: 잠깐, 내가 보여? …이 도시의 프로젝트는 위험해. "
+                            L"같이 조사해 줄래? 우선 이 드론의 신호가 끊기기 전 거친 중계기부터 확인하자.";
+                        break;
+                }
                 return;
             }
             if (targetObject == Object::RepairDrone)

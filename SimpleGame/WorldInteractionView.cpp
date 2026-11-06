@@ -210,9 +210,10 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
         Rect(left, 16, panelWidth, panelHeight, Color(.018f, .04f, .06f), .95f);
         Border(left, 16, panelWidth, panelHeight, Cyan);
         const auto story = journal.Data().story;
-        const auto title = story >= QuestJournal::StoryPhase::Joined ? L"첫 조사 · 끊긴 신호"
-                           : story == QuestJournal::StoryPhase::Work ? L"의뢰 · 드론 수리"
-                                                                     : L"프롤로그";
+        const auto title = story >= QuestJournal::StoryPhase::FirstLead ? L"경계 연구촌 · 수신 기록"
+                           : story >= QuestJournal::StoryPhase::Joined  ? L"첫 조사 · 끊긴 신호"
+                           : story == QuestJournal::StoryPhase::Work    ? L"의뢰 · 드론 수리"
+                                                                        : L"프롤로그";
         font.Draw(left + 12, 40, height, title, Cyan);
         for (int row = 0; row < rows; ++row)
         {
@@ -250,7 +251,8 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
         {
             QuestMarker(world, world.Society().RenderPosition(*client), 40, width, height);
         }
-        for (const auto object : {Object::RepairDrone, Object::Wreck, Object::Girl, Object::Relay})
+        for (const auto object :
+             {Object::RepairDrone, Object::Wreck, Object::Girl, Object::Relay, Object::Receiver})
         {
             if (journal.ObjectInteractable(object))
             {
@@ -411,10 +413,13 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
             {
                 const auto button = InteractionGeometry::QuestButton;
                 const auto phase = world.Quests().Data().phase;
+                const auto story = world.Quests().Data().story;
+                const auto encounterLabel =
+                    story == QuestJournal::StoryPhase::ResearchReport ? L"수신 기록 확인"
+                    : story == QuestJournal::StoryPhase::ReportTrace  ? L"중계 기록 확인"
+                                                                      : L"함께 조사하겠다고 답한다";
                 const std::wstring label =
-                    encounter ? (world.Quests().Data().story == QuestJournal::StoryPhase::ReportTrace
-                                     ? L"중계 기록 확인"
-                                     : L"함께 조사하겠다고 답한다")
+                    encounter ? encounterLabel
                     : phase == QuestJournal::Phase::Available
                         ? (questPresented ? L"의뢰 수락 · 보상 20 Cr / 경험치 8" : L"의뢰 이야기")
                     : phase == QuestJournal::Phase::Report    ? L"수리 완료 보고 · 보상 받기"
