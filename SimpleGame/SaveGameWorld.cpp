@@ -59,7 +59,11 @@ SaveGame::Snapshot SaveGame::Capture(const PrototypeWorld& world)
         }
     }
     snapshot.town = snapshot.society.towns[town].name;
-    if (snapshot.area == Interior::Area::Passage)
+    if (snapshot.area == Interior::Area::Facility)
+    {
+        snapshot.town += L" · 중앙 시설";
+    }
+    else if (snapshot.area == Interior::Area::Passage)
     {
         snapshot.town += L" · 정비 통로";
     }

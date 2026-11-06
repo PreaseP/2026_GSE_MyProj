@@ -348,6 +348,7 @@ namespace
         assert(!open(false) && open(true) && !open(true));
         game = RoundTrip(saves, game);
         assert(game.quests.PassageOpen() && game.quests.GuideTarget(game.society, guide, game.area));
+        assert(!game.quests.CanEnter(Area::Facility));
         assert(WorldSociety::Distance(guide, Interior::FacilityApproach()) == 0);
         assert(!game.quests.ReachFacility(game.interiorPosition));
         game.area = Area::Outside;
@@ -360,7 +361,48 @@ namespace
         game = RoundTrip(saves, game);
         assert(game.quests.Data().story == Story::FacilityArrived && game.quests.PassageOpen());
         assert(!game.quests.ReachFacility(game.interiorPosition));
-        assert(!game.quests.GuideTarget(game.society, guide, game.area));
+        assert(game.quests.CanEnter(Area::Facility) &&
+               game.quests.GuideTarget(game.society, guide, game.area));
+        assert(WorldSociety::Distance(guide, Interior::FacilityApproach()) == 0);
+        assert(!game.quests.ObjectInteractable(Object::Mayor));
+
+        const auto& facility = Interior::Facility();
+        game.quests.Enter(Area::Facility);
+        game.area = Area::Facility;
+        game.interiorPosition = facility.spawn;
+        game = RoundTrip(saves, game);
+        assert(game.quests.Data().story == Story::FacilityEntered);
+        assert(facility.ValidReturn(game.society.Player().position) &&
+               passage.ValidReturn(game.society.Player().position));
+        assert(game.quests.GuideTarget(game.society, guide, game.area) &&
+               WorldSociety::Distance(guide, Interior::Mayor()) == 0);
+        const auto entered = Json::parse(Read(first));
+        bad = entered;
+        bad["quests"][0]["storyPhase"] = static_cast<int>(Story::FacilityArrived);
+        Reject(saves, third, bad);
+        bad = entered;
+        bad["stage"]["returnPosition"] = {132, 82}; // Passage-local portal is never a world anchor.
+        Reject(saves, third, bad);
+        const auto confront = [&](Area area, bool clear)
+        {
+            return game.quests.UseInteriorObject(game.society, area, Object::Mayor, game.interiorPosition,
+                                                 clear);
+        };
+        assert(!confront(Area::Facility, true));
+        game.interiorPosition = {160, 158};
+        assert(!confront(Area::Passage, true));
+        assert(!confront(Area::Facility, false));
+        assert(confront(Area::Facility, true));
+        game = RoundTrip(saves, game);
+        assert(game.quests.Data().story == Story::MayorConfronted &&
+               game.quests.ObjectVisible(Object::Mayor));
+        assert(!confront(Area::Facility, true));
+        game.area = Area::Passage;
+        game.interiorPosition = Interior::FacilityApproach();
+        game = RoundTrip(saves, game);
+        assert(game.quests.PassageOpen() && game.quests.CanEnter(Area::Facility));
+        game.quests.Enter(Area::Facility);
+        assert(game.quests.Data().story == Story::MayorConfronted);
 
         QuestJournal invalid;
         auto state = game.quests.Data();

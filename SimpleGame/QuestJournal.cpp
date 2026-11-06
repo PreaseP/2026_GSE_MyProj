@@ -44,7 +44,7 @@ bool QuestJournal::Restore(State saved, const WorldSociety& society)
         return false;
     }
     const int story = static_cast<int>(saved.story);
-    if (story < 0 || story > static_cast<int>(StoryPhase::FacilityArrived) ||
+    if (story < 0 || story > static_cast<int>(StoryPhase::MayorConfronted) ||
         (saved.story >= StoryPhase::ReturnHome && saved.phase != Phase::Completed) ||
         (saved.story == StoryPhase::Work && saved.phase == Phase::Completed))
     {
@@ -229,7 +229,8 @@ bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Positi
             target = ObjectPosition(society, object);
             return true;
         }
-        if (area == Interior::Area::Passage && state.story == StoryPhase::PassageOpen)
+        if (area == Interior::Area::Passage && state.story >= StoryPhase::PassageOpen &&
+            state.story < StoryPhase::MayorConfronted)
         {
             target = Interior::FacilityApproach();
             return true;
@@ -249,6 +250,8 @@ bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Positi
         case StoryPhase::InspectionComplete:
         case StoryPhase::PassageSearch:
         case StoryPhase::PassageOpen:
+        case StoryPhase::FacilityArrived:
+        case StoryPhase::FacilityEntered:
             target = Interior::Passage().entrance;
             return true;
         case StoryPhase::FollowSound:
@@ -323,6 +326,8 @@ bool QuestJournal::ObjectVisible(Object object) const
             return state.story >= StoryPhase::InspectionSearch;
         case Object::PassagePanel:
             return state.story >= StoryPhase::PassageSearch;
+        case Object::Mayor:
+            return state.story >= StoryPhase::FacilityEntered;
         default:
             return false;
     }
@@ -347,6 +352,8 @@ bool QuestJournal::ObjectInteractable(Object object) const
             return state.story == StoryPhase::InspectionSearch;
         case Object::PassagePanel:
             return state.story == StoryPhase::PassageSearch;
+        case Object::Mayor:
+            return state.story == StoryPhase::FacilityEntered;
         default:
             return false;
     }
@@ -379,6 +386,8 @@ WorldSociety::Position QuestJournal::ObjectPosition(const WorldSociety& society,
             return Interior::InspectionConsole();
         case Object::PassagePanel:
             return Interior::PassagePanel();
+        case Object::Mayor:
+            return Interior::Mayor();
         default:
             return {};
     }
@@ -402,6 +411,8 @@ const wchar_t* QuestJournal::ObjectName(Object object)
             return L"점검 장비";
         case Object::PassagePanel:
             return L"격벽 제어판";
+        case Object::Mayor:
+            return L"시장";
         default:
             return L"";
     }
@@ -409,13 +420,14 @@ const wchar_t* QuestJournal::ObjectName(Object object)
 
 double QuestJournal::ObjectHeight(Object object)
 {
-    return object == Object::Girl ? 40 : 24;
+    return object == Object::Girl || object == Object::Mayor ? 40 : 24;
 }
 
 bool QuestJournal::AdvanceStory(const WorldSociety& society, Object object, bool clear)
 {
     if (object == Object::RepairDrone || object == Object::InspectionConsole ||
-        object == Object::PassagePanel || !ObjectInteractable(object) || !society.Player().alive || !clear ||
+        object == Object::PassagePanel || object == Object::Mayor || !ObjectInteractable(object) ||
+        !society.Player().alive || !clear ||
         WorldSociety::Distance(society.Player().position, ObjectPosition(society, object)) > 72)
     {
         return false;
@@ -463,6 +475,8 @@ bool QuestJournal::CanEnter(Interior::Area area) const
             return state.story >= StoryPhase::ResearchComplete;
         case Interior::Area::Passage:
             return state.story >= StoryPhase::InspectionComplete;
+        case Interior::Area::Facility:
+            return state.story >= StoryPhase::FacilityArrived;
         default:
             return false;
     }
@@ -478,6 +492,10 @@ void QuestJournal::Enter(Interior::Area area)
     {
         state.story = StoryPhase::PassageSearch;
     }
+    else if (area == Interior::Area::Facility && state.story == StoryPhase::FacilityArrived)
+    {
+        state.story = StoryPhase::FacilityEntered;
+    }
 }
 
 QuestJournal::Object QuestJournal::InteriorObject(Interior::Area area)
@@ -488,6 +506,8 @@ QuestJournal::Object QuestJournal::InteriorObject(Interior::Area area)
             return Object::InspectionConsole;
         case Interior::Area::Passage:
             return Object::PassagePanel;
+        case Interior::Area::Facility:
+            return Object::Mayor;
         default:
             return Object::None;
     }
@@ -506,10 +526,15 @@ bool QuestJournal::UseInteriorObject(const WorldSociety& society, Interior::Area
         state.story = StoryPhase::InspectionComplete;
         message = L"점검 기록 확보 · 신호가 중앙 시설로 향하는 정비 통로를 거쳤다.";
     }
-    else
+    else if (object == Object::PassagePanel)
     {
         state.story = StoryPhase::PassageOpen;
         message = L"격벽을 열었다. 통로 안쪽에서 중앙 시설 입구를 확인하자.";
+    }
+    else
+    {
+        state.story = StoryPhase::MayorConfronted;
+        message = L"중앙 시설에서 시장과 대치했다.";
     }
     return true;
 }
@@ -571,9 +596,12 @@ std::wstring QuestJournal::Objective(const WorldSociety& society, Interior::Area
             return area == Interior::Area::Passage ? L"열린 격벽을 지나 중앙 시설 입구까지 이동하자."
                                                    : L"연구촌 북쪽 정비 통로로 돌아가 중앙 시설 입구를 찾자.";
         case StoryPhase::FacilityArrived:
-            return area == Interior::Area::Passage
-                       ? L"중앙 시설 입구에 도착했다. 돌아가려면 청록색 출구에서 [E]."
-                       : L"정비 통로 끝에서 중앙 시설 입구를 찾았다.";
+        case StoryPhase::FacilityEntered:
+            return area == Interior::Area::Passage    ? L"보라색 표식에서 [E]를 눌러 중앙 시설로 들어가자."
+                   : area == Interior::Area::Facility ? L"코어 앞에 시장이 있다. 우클릭해 말을 걸자."
+                                                      : L"연구촌 북쪽 정비 통로를 지나 중앙 시설로 들어가자.";
+        case StoryPhase::MayorConfronted:
+            return L"중앙 시설에서 시장과 대치했다.";
         case StoryPhase::Work:
             break;
     }

@@ -20,6 +20,17 @@ namespace
 {
     constexpr int AlleyCueSampleCount = 4480;
 
+    void DrawStoryGirl(Renderer& renderer, WorldSociety::Position p, double time)
+    {
+        if (!renderer.DrawCharacter(1000002, static_cast<int>(WorldSociety::Job::Seeker), {p.x, p.y, 0}, time,
+                                    0))
+        {
+            renderer.Box(p.x - 6, p.y - 4, 3, 12, 8, 24, Color(.40f, .39f, .66f));
+            renderer.Box(p.x - 5, p.y - 4, 27, 10, 8, 10, Color(.83f, .71f, .65f));
+            renderer.Box(p.x - 6, p.y - 5, 35, 12, 10, 4, Color(.21f, .18f, .28f));
+        }
+    }
+
     void PlayAlleyCue()
     {
         struct Wave
@@ -430,13 +441,15 @@ ActorId PrototypeWorld::BuildInterior(Interior::Area roomArea)
 {
     const auto& layout = *Interior::Find(roomArea);
     const bool passage = roomArea == Interior::Area::Passage;
+    const bool facility = roomArea == Interior::Area::Facility;
     auto& room = scene.Spawn<GeometryActor>(0, layout.id);
     room.SetEnabled(false);
     const double width = layout.width, depth = layout.depth;
     const auto exit = layout.exit;
     const double left = exit.x - 18, right = exit.x + 18;
     const Color wall(.12f, .19f, .24f), metal(.20f, .29f, .36f), cyan(.12f, .85f, .90f);
-    const Color light = passage                                  ? Color(.74f, .41f, 1)
+    const Color light = facility                                 ? Color(.44f, .71f, 1)
+                        : passage                                ? Color(.74f, .41f, 1)
                         : roomArea == Interior::Area::Inspection ? Color(1, .60f, .18f)
                                                                  : cyan;
     room.AddBox(0, 0, -5, width, depth, 5, Color(.075f, .115f, .15f));
@@ -454,7 +467,19 @@ ActorId PrototypeWorld::BuildInterior(Interior::Area roomArea)
         room.AddBox(f.x + 3, f.y + f.depth - 1, f.height - 5, f.width - 6, 1.5, 2, light.Glow(.7f));
     }
     const auto object = QuestJournal::InteriorObject(roomArea);
-    if (object != QuestJournal::Object::None)
+    if (facility)
+    {
+        const auto& base = layout.fixtures.front();
+        const double center = base.x + base.width * .5;
+        room.AddBox(center - 22, base.y + 8, base.height, 44, 40, 58, wall);
+        room.AddBox(center - 12, base.y + 15, base.height + 8, 24, 34, 39, light.Glow(2.2f));
+        for (double x : {center - 34, center + 28})
+        {
+            room.AddBox(x, base.y + 8, base.height, 6, 40, 68, metal);
+        }
+        room.AddBox(center - 24, base.y + 47, base.height + 50, 48, 3, 4, light.Glow(1.5f));
+    }
+    else if (object != QuestJournal::Object::None)
     {
         const auto p = quests.ObjectPosition(society, object);
         room.AddBox(p.x - 9, p.y - 7, 0, 18, 14, 24, metal);
@@ -493,11 +518,21 @@ Interior::Area PrototypeWorld::DoorInReach() const
     };
     if (const auto room = Interior::Find(area))
     {
-        return reachable(room->exit) ? area : Area::Outside;
+        if (reachable(room->exit))
+        {
+            return area;
+        }
+        if (area == Area::Passage && quests.CanEnter(Area::Facility) &&
+            reachable(Interior::FacilityApproach()))
+        {
+            return Area::Facility;
+        }
+        return Area::Outside;
     }
     for (const auto candidate : Interior::Rooms)
     {
-        if (quests.CanEnter(candidate) && reachable(Interior::Find(candidate)->entrance))
+        if (candidate != Area::Facility && quests.CanEnter(candidate) &&
+            reachable(Interior::Find(candidate)->entrance))
         {
             return candidate;
         }
@@ -513,13 +548,23 @@ bool PrototypeWorld::UseInteriorDoor()
     {
         return false;
     }
-    if (Indoors())
+    if (door == area)
     {
-        SetInterior(Interior::Area::Outside, society.Player().position);
+        if (area == Interior::Area::Facility)
+        {
+            SetInterior(Interior::Area::Passage, Interior::FacilityApproach());
+        }
+        else
+        {
+            SetInterior(Interior::Area::Outside, society.Player().position);
+        }
     }
     else
     {
-        society.Player().position = society.Player().previousPosition = room->entrance;
+        if (!Indoors())
+        {
+            society.Player().position = society.Player().previousPosition = room->entrance;
+        }
         quests.Enter(door);
         SetInterior(door, room->spawn);
     }
@@ -545,6 +590,7 @@ void PrototypeWorld::SetInterior(Interior::Area nextArea, WorldSociety::Position
     scene.SetEnabled(workshopRoot, area == Interior::Area::Workshop);
     scene.SetEnabled(inspectionRoot, area == Interior::Area::Inspection);
     scene.SetEnabled(passageRoot, area == Interior::Area::Passage);
+    scene.SetEnabled(facilityRoot, area == Interior::Area::Facility);
     auto player = Player();
     player->SetInput(0, 0, false);
     player->SetWorldPosition({position.x, position.y, 0});
@@ -579,6 +625,7 @@ void PrototypeWorld::Reset()
     workshopRoot = BuildInterior(Interior::Area::Workshop);
     inspectionRoot = BuildInterior(Interior::Area::Inspection);
     passageRoot = BuildInterior(Interior::Area::Passage);
+    facilityRoot = BuildInterior(Interior::Area::Facility);
     playerId = scene.Spawn<PlayerActor>(0).Id();
     scene.Spawn<AutoWeaponActor>(playerId, playerId);
     scene.Spawn<CompanionDroneActor>(playerId, playerId);
@@ -625,6 +672,20 @@ void PrototypeWorld::Draw(Renderer& renderer) const
             renderer.Box(gate.x + 5, gate.y + gate.depth, 28, gate.width - 10, 2, 3,
                          Color(1, .23f, .20f).Glow(1.3f));
         }
+        if (area == Interior::Area::Facility)
+        {
+            if (quests.ObjectVisible(QuestJournal::Object::Mayor))
+            {
+                const auto p = Interior::Mayor();
+                if (!renderer.DrawCharacter(1000003, static_cast<int>(WorldSociety::Job::Merchant),
+                                            {p.x, p.y, 0}, visualTime, 0))
+                {
+                    renderer.Box(p.x - 8, p.y - 5, 0, 16, 10, 28, Color(.22f, .27f, .38f));
+                    renderer.Box(p.x - 5, p.y - 4, 28, 10, 8, 11, Color(.78f, .65f, .56f));
+                }
+            }
+            DrawStoryGirl(renderer, Interior::FacilityCompanion(), visualTime);
+        }
         return;
     }
     DrawSociety(renderer, *this);
@@ -668,15 +729,7 @@ void PrototypeWorld::Draw(Renderer& renderer) const
     }
     if (quests.ObjectVisible(QuestJournal::Object::Girl))
     {
-        const auto p = quests.ObjectPosition(society, QuestJournal::Object::Girl);
-        // Reserved visual identity selects the first Seeker preset without adding a simulated resident.
-        if (!renderer.DrawCharacter(1000002, static_cast<int>(WorldSociety::Job::Seeker), {p.x, p.y, 0},
-                                    visualTime, 0))
-        {
-            renderer.Box(p.x - 6, p.y - 4, 3, 12, 8, 24, Color(.40f, .39f, .66f));
-            renderer.Box(p.x - 5, p.y - 4, 27, 10, 8, 10, Color(.83f, .71f, .65f));
-            renderer.Box(p.x - 6, p.y - 5, 35, 12, 10, 4, Color(.21f, .18f, .28f));
-        }
+        DrawStoryGirl(renderer, quests.ObjectPosition(society, QuestJournal::Object::Girl), visualTime);
     }
 }
 

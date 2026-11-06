@@ -212,7 +212,8 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
         Border(left, 16, panelWidth, panelHeight, Cyan);
         const auto story = journal.Data().story;
         const auto title =
-            area != Interior::Area::Inspection && story >= QuestJournal::StoryPhase::InspectionComplete
+            area == Interior::Area::Facility ? L"중앙 시설 · 시장과 대면"
+            : area != Interior::Area::Inspection && story >= QuestJournal::StoryPhase::InspectionComplete
                 ? L"정비 통로 · 중앙 시설"
             : story >= QuestJournal::StoryPhase::ResearchComplete ? L"폐쇄된 점검 구역"
             : story >= QuestJournal::StoryPhase::FirstLead        ? L"경계 연구촌 · 수신 기록"
@@ -230,6 +231,11 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
         {
             QuestMarker(world, journal.ObjectPosition(world.Society(), indoorObject),
                         QuestJournal::ObjectHeight(indoorObject), width, height);
+        }
+        if (area == Interior::Area::Passage && story >= QuestJournal::StoryPhase::FacilityArrived &&
+            story < QuestJournal::StoryPhase::MayorConfronted)
+        {
+            QuestMarker(world, Interior::FacilityApproach(), 12, width, height);
         }
         if (journal.GuideTarget(world.Society(), goal, area))
         {
@@ -267,7 +273,7 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                 QuestMarker(world, Interior::Inspection().entrance, 12, width, height);
             }
             if (story >= QuestJournal::StoryPhase::InspectionComplete &&
-                story < QuestJournal::StoryPhase::FacilityArrived)
+                story < QuestJournal::StoryPhase::MayorConfronted)
             {
                 QuestMarker(world, Interior::Passage().entrance, 12, width, height);
             }
@@ -386,7 +392,7 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
     if (talking)
     {
         const auto person = Target(world.Society());
-        const bool encounter = targetObject == Object::Girl;
+        const bool encounter = targetObject != Object::None;
         if (person || encounter)
         {
             const InteractionGeometry::Canvas layout(width, height);
@@ -408,8 +414,9 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
             Border(layout.left + bounds.x * layout.scale, layout.top + bounds.y * layout.scale,
                    bounds.width * layout.scale, bounds.height * layout.scale, Cyan);
             Label(170, 269,
-                  encounter ? L"낯선 소녀" : person->name + L" · " + WorldSociety::JobName(person->job), Cyan,
-                  830);
+                  encounter ? QuestJournal::ObjectName(targetObject)
+                            : person->name + L" · " + WorldSociety::JobName(person->job),
+                  Cyan, 830);
             ScreenRect(close, Color(.12f, .065f, .075f));
             Label(1054, 275, L"닫기", TextColor, 62);
             const int lineHeight = 24;
@@ -441,9 +448,10 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                 const auto phase = world.Quests().Data().phase;
                 const auto story = world.Quests().Data().story;
                 const auto encounterLabel =
-                    story == QuestJournal::StoryPhase::ResearchReport ? L"수신 기록 확인"
-                    : story == QuestJournal::StoryPhase::ReportTrace  ? L"중계 기록 확인"
-                                                                      : L"함께 조사하겠다고 답한다";
+                    targetObject == Object::Mayor                       ? L"물러서지 않는다"
+                    : story == QuestJournal::StoryPhase::ResearchReport ? L"수신 기록 확인"
+                    : story == QuestJournal::StoryPhase::ReportTrace    ? L"중계 기록 확인"
+                                                                        : L"함께 조사하겠다고 답한다";
                 const std::wstring label =
                     encounter ? encounterLabel
                     : phase == QuestJournal::Phase::Available

@@ -735,6 +735,10 @@ bool SaveGame::ValidStage(const Snapshot& snapshot)
     }
     using Story = QuestJournal::StoryPhase;
     const auto story = snapshot.quests.Data().story;
+    if (snapshot.area == Interior::Area::Facility)
+    {
+        return story >= Story::FacilityEntered;
+    }
     if (snapshot.area == Interior::Area::Passage)
     {
         const auto& gate = Interior::PassageGate;

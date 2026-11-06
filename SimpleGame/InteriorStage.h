@@ -13,9 +13,10 @@ namespace Interior
         Outside,
         Workshop,
         Inspection,
-        Passage
+        Passage,
+        Facility
     };
-    constexpr Area Rooms[] = {Area::Workshop, Area::Inspection, Area::Passage};
+    constexpr Area Rooms[] = {Area::Workshop, Area::Inspection, Area::Passage, Area::Facility};
     constexpr double DoorRange = 34, PlayerRadius = 8;
 
     struct Fixture
@@ -108,6 +109,29 @@ namespace Interior
         return {132, 82};
     }
 
+    inline const Layout& Facility()
+    {
+        // Both connected rooms share the exterior return point.
+        static const Layout room{"prototype.central_facility",
+                                 320,
+                                 300,
+                                 Passage().entrance,
+                                 {160, 278},
+                                 {160, 252},
+                                 {{{108, 22, 104, 56, 18}, {22, 91, 48, 78, 38}, {250, 91, 48, 78, 38}}}};
+        return room;
+    }
+
+    inline Position Mayor()
+    {
+        return {160, 122};
+    }
+
+    inline Position FacilityCompanion()
+    {
+        return {108, 170};
+    }
+
     inline const Layout* Find(Area area)
     {
         switch (area)
@@ -118,6 +142,8 @@ namespace Interior
                 return &Inspection();
             case Area::Passage:
                 return &Passage();
+            case Area::Facility:
+                return &Facility();
             default:
                 return nullptr;
         }

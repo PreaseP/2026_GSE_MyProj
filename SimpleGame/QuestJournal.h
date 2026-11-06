@@ -35,7 +35,9 @@ public:
         InspectionComplete,
         PassageSearch,
         PassageOpen,
-        FacilityArrived
+        FacilityArrived,
+        FacilityEntered,
+        MayorConfronted
     };
 
     enum class Object
@@ -47,7 +49,8 @@ public:
         Relay,
         Receiver,
         InspectionConsole,
-        PassagePanel
+        PassagePanel,
+        Mayor
     };
 
     struct State

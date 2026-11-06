@@ -147,7 +147,7 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
         {
             ClosePanel(world.Society());
         }
-        else if (targetObject == Object::Girl)
+        else if (targetObject != Object::None)
         {
             if (InteractionGeometry::QuestButton.Contains(p.x, p.y))
             {
@@ -226,8 +226,9 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
         menuObject = hoveredObject;
         menuTarget = 0;
         const auto objectAction = menuObject == Object::RepairDrone ? NpcInteraction::Action::Repair
-                                  : menuObject == Object::Girl      ? NpcInteraction::Action::Talk
-                                                                    : NpcInteraction::Action::Inspect;
+                                  : menuObject == Object::Girl || menuObject == Object::Mayor
+                                      ? NpcInteraction::Action::Talk
+                                      : NpcInteraction::Action::Inspect;
         menuActions = {NpcInteraction::Describe(objectAction)};
         menuX = x;
         menuY = y;
@@ -301,13 +302,18 @@ void WorldInteraction::StartAction(PrototypeWorld& world)
         }
         if (Reachable(world))
         {
-            if (targetObject == Object::Girl)
+            if (action == NpcInteraction::Action::Talk)
             {
                 talking = true;
                 hovered = 0;
                 hoveredObject = Object::None;
                 switch (journal.Data().story)
                 {
+                    case QuestJournal::StoryPhase::FacilityEntered:
+                        dialogueText = L"소녀: 저게 도시의 순환을 유지하는 코어야. "
+                                       L"주인공: 시장님. 이 시설에서 무슨 일을 하고 있습니까? "
+                                       L"시장: 거기서 멈추게. 이 도시를 지키는 일은 내가 책임져.";
+                        break;
                     case QuestJournal::StoryPhase::ResearchReport:
                         dialogueText =
                             L"주인공: 수신기에 마지막 전송 기록이 남아 있어. 목적지는 폐쇄된 점검 구역이야. "
@@ -430,7 +436,7 @@ void WorldInteraction::SelectOffer(int direction)
 {
     if (talking)
     {
-        if (targetObject != Object::Girl)
+        if (targetObject == Object::None)
         {
             topic = (topic + (direction < 0 ? topicCount - 1 : 1)) % topicCount;
         }
@@ -445,17 +451,13 @@ void WorldInteraction::SelectOffer(int direction)
 
 bool WorldInteraction::Key(unsigned char key, PrototypeWorld& world)
 {
-    if (world.Indoors())
-    {
-        return false;
-    }
     if (talking)
     {
         if (key == 27)
         {
             ClosePanel(world.Society());
         }
-        else if (targetObject == Object::Girl)
+        else if (targetObject != Object::None)
         {
             if (key == 13 || key == ' ')
             {
@@ -478,6 +480,10 @@ bool WorldInteraction::Key(unsigned char key, PrototypeWorld& world)
             }
         }
         return true;
+    }
+    if (world.Indoors())
+    {
+        return false;
     }
     if (!trading)
     {
@@ -677,7 +683,16 @@ bool WorldInteraction::PointerRay(const PrototypeWorld& world, int width, int he
 
 void WorldInteraction::ConfirmEncounter(PrototypeWorld& world)
 {
-    if (Reachable(world) && world.Quests().AdvanceStory(world.Society(), Object::Girl, true))
+    if (!Reachable(world))
+    {
+        return;
+    }
+    auto& journal = world.Quests();
+    const bool confirmed = world.Indoors()
+                               ? journal.UseInteriorObject(world.Society(), world.CurrentArea(), targetObject,
+                                                           {world.PlayerX(), world.PlayerY()}, true)
+                               : journal.AdvanceStory(world.Society(), targetObject, true);
+    if (confirmed)
     {
         ClosePanel(world.Society());
         Notice(world.Quests().Message());
