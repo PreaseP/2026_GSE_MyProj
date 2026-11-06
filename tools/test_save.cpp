@@ -138,6 +138,7 @@ namespace
         using Phase = QuestJournal::Phase;
         using Story = QuestJournal::StoryPhase;
         using Object = QuestJournal::Object;
+        using Area = Interior::Area;
         SaveGame::Snapshot game;
         game.society.Reset(321);
         game.quests.Reset(game.society);
@@ -269,8 +270,8 @@ namespace
         assert(game.quests.AdvanceStory(game.society, Object::Receiver, true));
         assert(game.quests.Data().story == Story::ResearchReport &&
                game.quests.GuideTarget(game.society, guide));
-        assert(!game.quests.CanEnterInspection());
-        game.quests.BeginInspection();
+        assert(!game.quests.CanEnter(Area::Inspection) && !game.quests.CanEnter(Area::Passage));
+        game.quests.Enter(Area::Inspection);
         assert(game.quests.Data().story == Story::ResearchReport);
         assert(WorldSociety::Distance(guide, game.quests.ObjectPosition(game.society, Object::Girl)) == 0);
         assert(!game.quests.AdvanceStory(game.society, Object::Receiver, true));
@@ -279,21 +280,27 @@ namespace
         game.society.Player().position = game.quests.ObjectPosition(game.society, Object::Girl);
         assert(game.quests.AdvanceStory(game.society, Object::Girl, true));
         assert(game.quests.Data().story == Story::ResearchComplete &&
-               game.quests.GuideTarget(game.society, guide) && game.quests.CanEnterInspection());
+               game.quests.GuideTarget(game.society, guide) && game.quests.CanEnter(Area::Inspection));
+        assert(!game.quests.CanEnter(Area::Passage));
         const auto& inspection = Interior::Inspection();
         assert(inspection.ValidReturn(guide));
         assert(!game.quests.ObjectInteractable(Object::InspectionConsole));
         assert(!game.quests.AdvanceStory(game.society, Object::Girl, true));
         assert(game.society.Player().gold == money + 20 && game.stats.experience == 8);
         game = RoundTrip(saves, game);
-        game.quests.BeginInspection();
-        game.area = Interior::Area::Inspection;
+        game.quests.Enter(Area::Inspection);
+        game.area = Area::Inspection;
         game.society.Player().position = inspection.entrance;
         game.interiorPosition = inspection.spawn;
         game = RoundTrip(saves, game);
         assert(game.quests.Data().story == Story::InspectionSearch &&
                game.quests.ObjectInteractable(Object::InspectionConsole));
-        assert(!game.quests.InspectEquipment(game.society, game.interiorPosition, true));
+        const auto inspect = [&](bool clear)
+        {
+            return game.quests.UseInteriorObject(game.society, game.area, Object::InspectionConsole,
+                                                 game.interiorPosition, clear);
+        };
+        assert(!inspect(true));
         const auto valid = Json::parse(Read(first));
         auto bad = valid;
         bad["quests"][0]["storyPhase"] = static_cast<int>(Story::ResearchComplete);
@@ -302,17 +309,59 @@ namespace
         bad["stage"]["returnPosition"] = {284, 70};
         Reject(saves, third, bad);
         game.interiorPosition = {132, 54};
-        assert(!game.quests.InspectEquipment(game.society, game.interiorPosition, false));
-        assert(game.quests.InspectEquipment(game.society, game.interiorPosition, true));
+        assert(!inspect(false));
+        assert(inspect(true));
         game = RoundTrip(saves, game);
         assert(game.quests.Data().story == Story::InspectionComplete);
         assert(!game.quests.ObjectInteractable(Object::InspectionConsole));
-        assert(!game.quests.InspectEquipment(game.society, game.interiorPosition, true));
-        game.area = Interior::Area::Outside;
+        assert(!inspect(true));
+        game.area = Area::Outside;
         game = RoundTrip(saves, game);
         assert(inspection.ValidReturn(game.society.Player().position));
-        game.quests.BeginInspection();
+        game.quests.Enter(Area::Inspection);
         assert(game.quests.Data().story == Story::InspectionComplete);
+
+        const auto& passage = Interior::Passage();
+        assert(game.quests.CanEnter(Area::Passage) && game.quests.GuideTarget(game.society, guide));
+        assert(passage.ValidReturn(guide));
+        game.quests.Enter(Area::Passage);
+        game.area = Area::Passage;
+        game.society.Player().position = passage.entrance;
+        game.interiorPosition = passage.spawn;
+        game = RoundTrip(saves, game);
+        assert(game.quests.Data().story == Story::PassageSearch && !game.quests.PassageOpen());
+        assert(!game.quests.ReachFacility(Interior::FacilityApproach()));
+        const auto locked = Json::parse(Read(first));
+        bad = locked;
+        bad["stage"]["position"] = {132, 82};
+        Reject(saves, third, bad); // The facility side cannot be reached with the gate locked.
+        bad = locked;
+        bad["quests"][0]["storyPhase"] = static_cast<int>(Story::InspectionComplete);
+        Reject(saves, third, bad);
+        const auto open = [&](bool clear)
+        {
+            return game.quests.UseInteriorObject(game.society, game.area, Object::PassagePanel,
+                                                 game.interiorPosition, clear);
+        };
+        assert(!open(true));
+        game.interiorPosition = {190, 212};
+        assert(!open(false) && open(true) && !open(true));
+        game = RoundTrip(saves, game);
+        assert(game.quests.PassageOpen() && game.quests.GuideTarget(game.society, guide, game.area));
+        assert(WorldSociety::Distance(guide, Interior::FacilityApproach()) == 0);
+        assert(!game.quests.ReachFacility(game.interiorPosition));
+        game.area = Area::Outside;
+        game = RoundTrip(saves, game);
+        assert(passage.ValidReturn(game.society.Player().position));
+        game.quests.Enter(Area::Passage);
+        game.area = Area::Passage;
+        game.interiorPosition = Interior::FacilityApproach();
+        assert(game.quests.ReachFacility(game.interiorPosition));
+        game = RoundTrip(saves, game);
+        assert(game.quests.Data().story == Story::FacilityArrived && game.quests.PassageOpen());
+        assert(!game.quests.ReachFacility(game.interiorPosition));
+        assert(!game.quests.GuideTarget(game.society, guide, game.area));
+
         QuestJournal invalid;
         auto state = game.quests.Data();
         state.escrow = 20;

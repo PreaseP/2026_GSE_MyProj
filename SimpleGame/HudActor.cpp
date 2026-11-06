@@ -30,9 +30,10 @@ void HudActor::OnDraw(RenderContext& context) const
     if (world.Indoors())
     {
         Text(20, 28,
-             world.CurrentArea() == Interior::Area::Inspection ? L"경계 연구촌 / 폐쇄된 점검 구역"
-             : homeOffice                                      ? L"새벽 정비촌 / 집 겸 사무실"
-                                                               : L"새벽 정비촌 / 드론 정비소",
+             world.CurrentArea() == Interior::Area::Passage      ? L"경계 연구촌 / 정비 통로"
+             : world.CurrentArea() == Interior::Area::Inspection ? L"경계 연구촌 / 폐쇄된 점검 구역"
+             : homeOffice                                        ? L"새벽 정비촌 / 집 겸 사무실"
+                                                                 : L"새벽 정비촌 / 드론 정비소",
              cyan);
         Text(20, 52, world.Level().Status(), white);
         Text(20, 76,
@@ -44,7 +45,7 @@ void HudActor::OnDraw(RenderContext& context) const
         if (!context.paused)
         {
             Text(20, renderer.Height() - 58,
-                 door != Interior::Area::Outside ? L"[E] 광장으로 나가기" : L"청록색 출구로 이동", cyan);
+                 door != Interior::Area::Outside ? L"[E] 바깥으로 나가기" : L"청록색 출구로 이동", cyan);
             Text(20, renderer.Height() - 36, L"WASD 이동 · Esc/Tab 메뉴", white);
         }
         return;
@@ -52,9 +53,10 @@ void HudActor::OnDraw(RenderContext& context) const
     if (door != Interior::Area::Outside)
     {
         Text((std::max)(20, renderer.Width() / 2 - 105), renderer.Height() - 104,
-             door == Interior::Area::Inspection ? L"[E] 점검 구역 입장"
-             : homeOffice                       ? L"[E] 집 겸 사무실 입장"
-                                                : L"[E] 드론 정비소 입장",
+             door == Interior::Area::Passage      ? L"[E] 정비 통로 입장"
+             : door == Interior::Area::Inspection ? L"[E] 점검 구역 입장"
+             : homeOffice                         ? L"[E] 집 겸 사무실 입장"
+                                                  : L"[E] 드론 정비소 입장",
              cyan);
     }
     else if (!context.paused && context.help)

@@ -59,7 +59,11 @@ SaveGame::Snapshot SaveGame::Capture(const PrototypeWorld& world)
         }
     }
     snapshot.town = snapshot.society.towns[town].name;
-    if (snapshot.area == Interior::Area::Inspection)
+    if (snapshot.area == Interior::Area::Passage)
+    {
+        snapshot.town += L" · 정비 통로";
+    }
+    else if (snapshot.area == Interior::Area::Inspection)
     {
         snapshot.town += L" · 폐쇄된 점검 구역";
     }

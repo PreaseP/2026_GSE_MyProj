@@ -1,5 +1,5 @@
 #pragma once
-#include "WorldSociety.h"
+#include "InteriorStage.h"
 
 class PlayerStats;
 
@@ -32,7 +32,10 @@ public:
         ResearchReport,
         ResearchComplete,
         InspectionSearch,
-        InspectionComplete
+        InspectionComplete,
+        PassageSearch,
+        PassageOpen,
+        FacilityArrived
     };
 
     enum class Object
@@ -43,7 +46,8 @@ public:
         Girl,
         Relay,
         Receiver,
-        InspectionConsole
+        InspectionConsole,
+        PassagePanel
     };
 
     struct State
@@ -69,21 +73,26 @@ public:
     bool HasSite() const;
     bool DroneInteractable() const;
     WorldSociety::Position DronePosition(const WorldSociety& society) const;
-    bool GuideTarget(const WorldSociety& society, WorldSociety::Position& target) const;
+    bool GuideTarget(const WorldSociety& society, WorldSociety::Position& target,
+                     Interior::Area area = Interior::Area::Outside) const;
     bool AdvanceOpening();
     bool ObjectVisible(Object object) const;
     bool ObjectInteractable(Object object) const;
     WorldSociety::Position ObjectPosition(const WorldSociety& society, Object object) const;
     bool AdvanceStory(const WorldSociety& society, Object object, bool clear);
-    bool CanEnterInspection() const;
-    void BeginInspection();
-    bool InspectEquipment(const WorldSociety& society, WorldSociety::Position player, bool clear);
+    bool CanEnter(Interior::Area area) const;
+    void Enter(Interior::Area area);
+    bool PassageOpen() const;
+    bool ReachFacility(WorldSociety::Position player);
+    bool UseInteriorObject(const WorldSociety& society, Interior::Area area, Object object,
+                           WorldSociety::Position player, bool clear);
+    static Object InteriorObject(Interior::Area area);
     static const wchar_t* ObjectName(Object object);
     static double ObjectHeight(Object object);
     bool Accept(WorldSociety& society, std::uint64_t client, bool clear);
     bool RepairDrone(WorldSociety& society, bool clear);
     bool Report(WorldSociety& society, PlayerStats& stats, std::uint64_t client, bool clear);
-    std::wstring Objective(const WorldSociety& society, bool insideInspection = false) const;
+    std::wstring Objective(const WorldSociety& society, Interior::Area area = Interior::Area::Outside) const;
     std::wstring Details(const WorldSociety& society) const;
 
     const std::wstring& Message() const

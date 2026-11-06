@@ -703,10 +703,16 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
         const auto id = stage.at("id").get<std::string>();
         if (id != "open_world")
         {
-            snapshot.area =
-                id == Interior::Workshop().id ? Interior::Area::Workshop : Interior::Area::Inspection;
+            for (const auto candidate : Interior::Rooms)
+            {
+                if (id == Interior::Find(candidate)->id)
+                {
+                    snapshot.area = candidate;
+                    break;
+                }
+            }
             const auto room = Interior::Find(snapshot.area);
-            Require(id == room->id);
+            Require(room != nullptr);
             snapshot.interiorPosition = ReadPosition(stage.at("position"));
             Require(room->ValidReturn(ReadPosition(stage.at("returnPosition"))) && ValidStage(snapshot));
         }
@@ -722,10 +728,22 @@ bool SaveGame::ValidStage(const Snapshot& snapshot)
     }
     const auto room = Interior::Find(snapshot.area);
     const auto& player = snapshot.society.Player();
-    return room && room->Walkable(snapshot.interiorPosition) && room->ValidReturn(player.position) &&
-           player.alive && !snapshot.stats.IsDown() &&
-           (snapshot.area != Interior::Area::Inspection ||
-            snapshot.quests.Data().story >= QuestJournal::StoryPhase::InspectionSearch);
+    if (!room || !room->Walkable(snapshot.interiorPosition) || !room->ValidReturn(player.position) ||
+        !player.alive || snapshot.stats.IsDown())
+    {
+        return false;
+    }
+    using Story = QuestJournal::StoryPhase;
+    const auto story = snapshot.quests.Data().story;
+    if (snapshot.area == Interior::Area::Passage)
+    {
+        const auto& gate = Interior::PassageGate;
+        return story >= Story::PassageSearch &&
+               (snapshot.quests.PassageOpen() ||
+                (snapshot.interiorPosition.y >= gate.y + gate.depth &&
+                 !gate.Blocks(snapshot.interiorPosition, Interior::PlayerRadius)));
+    }
+    return snapshot.area != Interior::Area::Inspection || story >= Story::InspectionSearch;
 }
 
 bool SaveGame::Load(int slot, Snapshot& snapshot, std::wstring& error) const

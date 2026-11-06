@@ -280,7 +280,8 @@ bool PrototypeWorld::Blocked(double x, double y, double radius) const
 {
     if (const auto room = Interior::Find(area))
     {
-        return !room->Walkable({x, y}, radius);
+        return !room->Walkable({x, y}, radius) || (area == Interior::Area::Passage && !quests.PassageOpen() &&
+                                                   Interior::PassageGate.Blocks({x, y}, radius));
     }
     // Only buckets touched by the circle's bounds can contain a collision.
     const auto minX = static_cast<std::int64_t>(std::floor((x - radius) / ChunkSize));
@@ -407,6 +408,10 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
             PlayAlleyCue();
         }
     }
+    else if (area == Interior::Area::Passage && society.Player().alive)
+    {
+        quests.ReachFacility({PlayerX(), PlayerY()});
+    }
     if (society.Player().incarnation != previousIncarnation)
     {
         interaction.Suspend(society);
@@ -424,14 +429,16 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
 ActorId PrototypeWorld::BuildInterior(Interior::Area roomArea)
 {
     const auto& layout = *Interior::Find(roomArea);
-    const bool inspection = roomArea == Interior::Area::Inspection;
+    const bool passage = roomArea == Interior::Area::Passage;
     auto& room = scene.Spawn<GeometryActor>(0, layout.id);
     room.SetEnabled(false);
     const double width = layout.width, depth = layout.depth;
     const auto exit = layout.exit;
     const double left = exit.x - 18, right = exit.x + 18;
     const Color wall(.12f, .19f, .24f), metal(.20f, .29f, .36f), cyan(.12f, .85f, .90f);
-    const Color light = inspection ? Color(1, .60f, .18f) : cyan;
+    const Color light = passage                                  ? Color(.74f, .41f, 1)
+                        : roomArea == Interior::Area::Inspection ? Color(1, .60f, .18f)
+                                                                 : cyan;
     room.AddBox(0, 0, -5, width, depth, 5, Color(.075f, .115f, .15f));
     room.AddBox(-4, -4, 0, width + 4, 4, 58, wall);
     room.AddBox(-4, 0, 0, 4, depth, 58, wall);
@@ -446,9 +453,10 @@ ActorId PrototypeWorld::BuildInterior(Interior::Area roomArea)
         room.AddBox(f.x + 2, f.y + 2, f.height, f.width - 4, f.depth - 4, 1, wall);
         room.AddBox(f.x + 3, f.y + f.depth - 1, f.height - 5, f.width - 6, 1.5, 2, light.Glow(.7f));
     }
-    if (inspection)
+    const auto object = QuestJournal::InteriorObject(roomArea);
+    if (object != QuestJournal::Object::None)
     {
-        const auto p = Interior::InspectionConsole();
+        const auto p = quests.ObjectPosition(society, object);
         room.AddBox(p.x - 9, p.y - 7, 0, 18, 14, 24, metal);
         room.AddBox(p.x - 6, p.y + 6, 15, 12, 2, 6, light.Glow(1.5f));
     }
@@ -456,6 +464,13 @@ ActorId PrototypeWorld::BuildInterior(Interior::Area roomArea)
     {
         room.AddBox(40, 35, 25, 26, 12, 5, Color(.30f, .37f, .44f));
         room.AddBox(49, 40, 30, 8, 2, 2, light.Glow(1.5f));
+    }
+    if (passage)
+    {
+        const auto approach = Interior::FacilityApproach();
+        room.AddBox(approach.x - 26, 0, 0, 52, 5, 46, metal);
+        room.AddBox(approach.x - 26, 5, 42, 52, 2, 3, light.Glow(1.4f));
+        room.AddBox(approach.x - 22, approach.y - 5, .1, 44, 10, 1, light.Glow(1.4f));
     }
     room.AddBox(left, exit.y - 5, .1, 36, 10, 1, cyan.Glow(1.4f));
     room.AddBox(left, depth, 0, 3, 4, 34, cyan.Glow(.8f));
@@ -480,13 +495,12 @@ Interior::Area PrototypeWorld::DoorInReach() const
     {
         return reachable(room->exit) ? area : Area::Outside;
     }
-    if (reachable(Interior::Workshop().entrance))
+    for (const auto candidate : Interior::Rooms)
     {
-        return Area::Workshop;
-    }
-    if (quests.CanEnterInspection() && reachable(Interior::Inspection().entrance))
-    {
-        return Area::Inspection;
+        if (quests.CanEnter(candidate) && reachable(Interior::Find(candidate)->entrance))
+        {
+            return candidate;
+        }
     }
     return Area::Outside;
 }
@@ -506,10 +520,7 @@ bool PrototypeWorld::UseInteriorDoor()
     else
     {
         society.Player().position = society.Player().previousPosition = room->entrance;
-        if (door == Interior::Area::Inspection)
-        {
-            quests.BeginInspection();
-        }
+        quests.Enter(door);
         SetInterior(door, room->spawn);
     }
     return true;
@@ -533,6 +544,7 @@ void PrototypeWorld::SetInterior(Interior::Area nextArea, WorldSociety::Position
     scene.SetEnabled(combatRoot, !inside);
     scene.SetEnabled(workshopRoot, area == Interior::Area::Workshop);
     scene.SetEnabled(inspectionRoot, area == Interior::Area::Inspection);
+    scene.SetEnabled(passageRoot, area == Interior::Area::Passage);
     auto player = Player();
     player->SetInput(0, 0, false);
     player->SetWorldPosition({position.x, position.y, 0});
@@ -566,6 +578,7 @@ void PrototypeWorld::Reset()
     combatRoot = scene.Spawn<Actor>(0, "CombatRoot").Id();
     workshopRoot = BuildInterior(Interior::Area::Workshop);
     inspectionRoot = BuildInterior(Interior::Area::Inspection);
+    passageRoot = BuildInterior(Interior::Area::Passage);
     playerId = scene.Spawn<PlayerActor>(0).Id();
     scene.Spawn<AutoWeaponActor>(playerId, playerId);
     scene.Spawn<CompanionDroneActor>(playerId, playerId);
@@ -605,13 +618,25 @@ void PrototypeWorld::Draw(Renderer& renderer) const
     scene.Draw(context, RenderLayer::World);
     if (Indoors())
     {
+        if (area == Interior::Area::Passage && !quests.PassageOpen())
+        {
+            const auto& gate = Interior::PassageGate;
+            renderer.Box(gate.x, gate.y, 0, gate.width, gate.depth, gate.height, Color(.20f, .22f, .28f));
+            renderer.Box(gate.x + 5, gate.y + gate.depth, 28, gate.width - 10, 2, 3,
+                         Color(1, .23f, .20f).Glow(1.3f));
+        }
         return;
     }
     DrawSociety(renderer, *this);
-    if (quests.CanEnterInspection())
+    if (quests.CanEnter(Interior::Area::Inspection))
     {
         const auto gate = Interior::Inspection().entrance;
         renderer.Box(gate.x - 17, gate.y - 5, .4, 34, 10, 1, Color(1, .60f, .18f).Glow(1.5f));
+    }
+    if (quests.CanEnter(Interior::Area::Passage))
+    {
+        const auto gate = Interior::Passage().entrance;
+        renderer.Box(gate.x - 17, gate.y - 5, .4, 34, 10, 1, Color(.74f, .41f, 1).Glow(1.5f));
     }
     if (quests.HasSite())
     {

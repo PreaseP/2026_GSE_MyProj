@@ -44,7 +44,7 @@ bool QuestJournal::Restore(State saved, const WorldSociety& society)
         return false;
     }
     const int story = static_cast<int>(saved.story);
-    if (story < 0 || story > static_cast<int>(StoryPhase::InspectionComplete) ||
+    if (story < 0 || story > static_cast<int>(StoryPhase::FacilityArrived) ||
         (saved.story >= StoryPhase::ReturnHome && saved.phase != Phase::Completed) ||
         (saved.story == StoryPhase::Work && saved.phase == Phase::Completed))
     {
@@ -218,8 +218,24 @@ bool QuestJournal::Report(WorldSociety& society, PlayerStats& stats, std::uint64
     return true;
 }
 
-bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Position& target) const
+bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Position& target,
+                               Interior::Area area) const
 {
+    if (area != Interior::Area::Outside)
+    {
+        const auto object = InteriorObject(area);
+        if (ObjectInteractable(object))
+        {
+            target = ObjectPosition(society, object);
+            return true;
+        }
+        if (area == Interior::Area::Passage && state.story == StoryPhase::PassageOpen)
+        {
+            target = Interior::FacilityApproach();
+            return true;
+        }
+        return false;
+    }
     Object objective = Object::None;
     switch (state.story)
     {
@@ -229,6 +245,11 @@ bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Positi
         case StoryPhase::ResearchComplete:
         case StoryPhase::InspectionSearch:
             target = Interior::Inspection().entrance;
+            return true;
+        case StoryPhase::InspectionComplete:
+        case StoryPhase::PassageSearch:
+        case StoryPhase::PassageOpen:
+            target = Interior::Passage().entrance;
             return true;
         case StoryPhase::FollowSound:
             objective = Object::Wreck;
@@ -300,6 +321,8 @@ bool QuestJournal::ObjectVisible(Object object) const
             return state.story >= StoryPhase::ResearchInspect;
         case Object::InspectionConsole:
             return state.story >= StoryPhase::InspectionSearch;
+        case Object::PassagePanel:
+            return state.story >= StoryPhase::PassageSearch;
         default:
             return false;
     }
@@ -322,6 +345,8 @@ bool QuestJournal::ObjectInteractable(Object object) const
             return state.story == StoryPhase::ResearchInspect;
         case Object::InspectionConsole:
             return state.story == StoryPhase::InspectionSearch;
+        case Object::PassagePanel:
+            return state.story == StoryPhase::PassageSearch;
         default:
             return false;
     }
@@ -352,6 +377,8 @@ WorldSociety::Position QuestJournal::ObjectPosition(const WorldSociety& society,
         }
         case Object::InspectionConsole:
             return Interior::InspectionConsole();
+        case Object::PassagePanel:
+            return Interior::PassagePanel();
         default:
             return {};
     }
@@ -373,6 +400,8 @@ const wchar_t* QuestJournal::ObjectName(Object object)
             return L"연구촌 수신기";
         case Object::InspectionConsole:
             return L"점검 장비";
+        case Object::PassagePanel:
+            return L"격벽 제어판";
         default:
             return L"";
     }
@@ -385,8 +414,8 @@ double QuestJournal::ObjectHeight(Object object)
 
 bool QuestJournal::AdvanceStory(const WorldSociety& society, Object object, bool clear)
 {
-    if (object == Object::RepairDrone || object == Object::InspectionConsole || !ObjectInteractable(object) ||
-        !society.Player().alive || !clear ||
+    if (object == Object::RepairDrone || object == Object::InspectionConsole ||
+        object == Object::PassagePanel || !ObjectInteractable(object) || !society.Player().alive || !clear ||
         WorldSociety::Distance(society.Player().position, ObjectPosition(society, object)) > 72)
     {
         return false;
@@ -424,33 +453,89 @@ bool QuestJournal::AdvanceStory(const WorldSociety& society, Object object, bool
     return true;
 }
 
-bool QuestJournal::CanEnterInspection() const
+bool QuestJournal::CanEnter(Interior::Area area) const
 {
-    return state.story >= StoryPhase::ResearchComplete;
+    switch (area)
+    {
+        case Interior::Area::Workshop:
+            return true;
+        case Interior::Area::Inspection:
+            return state.story >= StoryPhase::ResearchComplete;
+        case Interior::Area::Passage:
+            return state.story >= StoryPhase::InspectionComplete;
+        default:
+            return false;
+    }
 }
 
-void QuestJournal::BeginInspection()
+void QuestJournal::Enter(Interior::Area area)
 {
-    if (state.story == StoryPhase::ResearchComplete)
+    if (area == Interior::Area::Inspection && state.story == StoryPhase::ResearchComplete)
     {
         state.story = StoryPhase::InspectionSearch;
     }
+    else if (area == Interior::Area::Passage && state.story == StoryPhase::InspectionComplete)
+    {
+        state.story = StoryPhase::PassageSearch;
+    }
 }
 
-bool QuestJournal::InspectEquipment(const WorldSociety& society, WorldSociety::Position player, bool clear)
+QuestJournal::Object QuestJournal::InteriorObject(Interior::Area area)
 {
-    if (!ObjectInteractable(Object::InspectionConsole) || !society.Player().alive || !clear ||
-        WorldSociety::Distance(player, Interior::InspectionConsole()) > 72)
+    switch (area)
+    {
+        case Interior::Area::Inspection:
+            return Object::InspectionConsole;
+        case Interior::Area::Passage:
+            return Object::PassagePanel;
+        default:
+            return Object::None;
+    }
+}
+
+bool QuestJournal::UseInteriorObject(const WorldSociety& society, Interior::Area area, Object object,
+                                     WorldSociety::Position player, bool clear)
+{
+    if (object != InteriorObject(area) || !ObjectInteractable(object) || !society.Player().alive || !clear ||
+        WorldSociety::Distance(player, ObjectPosition(society, object)) > 72)
     {
         return false;
     }
-    state.story = StoryPhase::InspectionComplete;
-    message = L"점검 기록 확보 · 신호가 중앙 시설로 향하는 정비 통로를 거쳤다.";
+    if (object == Object::InspectionConsole)
+    {
+        state.story = StoryPhase::InspectionComplete;
+        message = L"점검 기록 확보 · 신호가 중앙 시설로 향하는 정비 통로를 거쳤다.";
+    }
+    else
+    {
+        state.story = StoryPhase::PassageOpen;
+        message = L"격벽을 열었다. 통로 안쪽에서 중앙 시설 입구를 확인하자.";
+    }
     return true;
 }
 
-std::wstring QuestJournal::Objective(const WorldSociety& society, bool insideInspection) const
+bool QuestJournal::PassageOpen() const
 {
+    return state.story >= StoryPhase::PassageOpen;
+}
+
+bool QuestJournal::ReachFacility(WorldSociety::Position player)
+{
+    if (state.story != StoryPhase::PassageOpen ||
+        WorldSociety::Distance(player, Interior::FacilityApproach()) > 30)
+    {
+        return false;
+    }
+    state.story = StoryPhase::FacilityArrived;
+    return true;
+}
+
+std::wstring QuestJournal::Objective(const WorldSociety& society, Interior::Area area) const
+{
+    if (area == Interior::Area::Inspection && state.story >= StoryPhase::InspectionComplete)
+    {
+        return L"정비 통로의 기록을 확보했다. 출구에서 [E]로 바깥에 나가자.";
+    }
     switch (state.story)
     {
         case StoryPhase::Awakening:
@@ -475,11 +560,20 @@ std::wstring QuestJournal::Objective(const WorldSociety& society, bool insideIns
             return L"수신 기록을 찾았다. 연구촌 광장 앞에서 기다리는 소녀와 함께 확인하자.";
         case StoryPhase::ResearchComplete:
         case StoryPhase::InspectionSearch:
-            return insideInspection ? L"점검 장비를 우클릭해 기록을 조사하자."
-                                    : L"연구촌 광장 옆 폐쇄된 점검 구역 입구에서 [E]로 들어가자.";
+            return area == Interior::Area::Inspection
+                       ? L"점검 장비를 우클릭해 기록을 조사하자."
+                       : L"연구촌 광장 옆 폐쇄된 점검 구역 입구에서 [E]로 들어가자.";
         case StoryPhase::InspectionComplete:
-            return insideInspection ? L"정비 통로의 기록을 확보했다. 출구에서 [E]로 광장으로 돌아가자."
-                                    : L"점검 기록 확보 · 다음 단서는 중앙 시설로 향하는 정비 통로다.";
+        case StoryPhase::PassageSearch:
+            return area == Interior::Area::Passage ? L"격벽 제어판을 우클릭해 조사하고 정비 통로를 열자."
+                                                   : L"연구촌 북쪽의 정비 통로 입구에서 [E]로 들어가자.";
+        case StoryPhase::PassageOpen:
+            return area == Interior::Area::Passage ? L"열린 격벽을 지나 중앙 시설 입구까지 이동하자."
+                                                   : L"연구촌 북쪽 정비 통로로 돌아가 중앙 시설 입구를 찾자.";
+        case StoryPhase::FacilityArrived:
+            return area == Interior::Area::Passage
+                       ? L"중앙 시설 입구에 도착했다. 돌아가려면 청록색 출구에서 [E]."
+                       : L"정비 통로 끝에서 중앙 시설 입구를 찾았다.";
         case StoryPhase::Work:
             break;
     }

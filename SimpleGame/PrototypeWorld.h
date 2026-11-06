@@ -216,7 +216,8 @@ private:
     std::uint64_t collisionRevision = 0;
     double collisionIndexMs = 0;
     std::vector<GameEvent> events;
-    ActorId terrainRoot = 0, combatRoot = 0, workshopRoot = 0, inspectionRoot = 0, playerId = 0, rangeId = 0;
+    ActorId terrainRoot = 0, combatRoot = 0, workshopRoot = 0, inspectionRoot = 0, passageRoot = 0;
+    ActorId playerId = 0, rangeId = 0;
     Interior::Area area = Interior::Area::Outside;
     double cameraX = 32, cameraY = 32;
     float zoom = 1.15f;

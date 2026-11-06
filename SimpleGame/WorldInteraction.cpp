@@ -63,10 +63,10 @@ WorldInteraction::Hit WorldInteraction::Pick(const PrototypeWorld& world, int wi
     const auto ray =
         GroundRay(pointerX, pointerY, world.CameraX(), world.CameraY(), world.Scale(), width, height);
     const auto& journal = world.Quests();
-    if (world.CurrentArea() == Interior::Area::Inspection)
+    if (world.Indoors())
     {
-        const auto object = Object::InspectionConsole;
-        const auto p = Interior::InspectionConsole();
+        const auto object = QuestJournal::InteriorObject(world.CurrentArea());
+        const auto p = journal.ObjectPosition(world.Society(), object);
         double depth = 0;
         return journal.ObjectInteractable(object) && RayBox(ray, p.x - 9, p.y - 7, 0, p.x + 9, p.y + 7,
                                                             QuestJournal::ObjectHeight(object), depth)
@@ -270,7 +270,9 @@ bool WorldInteraction::Reachable(const PrototypeWorld& world) const
 {
     const bool object = targetObject != Object::None;
     const auto person = object ? nullptr : Target(world.Society());
-    if (!world.Society().Player().alive || (world.Indoors() != (targetObject == Object::InspectionConsole)) ||
+    if (!world.Society().Player().alive ||
+        (world.Indoors() && (targetObject == Object::None ||
+                             targetObject != QuestJournal::InteriorObject(world.CurrentArea()))) ||
         (object ? !world.Quests().ObjectInteractable(targetObject) : !person))
     {
         return false;
@@ -329,9 +331,10 @@ void WorldInteraction::StartAction(PrototypeWorld& world)
             {
                 journal.RepairDrone(world.Society(), true);
             }
-            else if (targetObject == Object::InspectionConsole)
+            else if (world.Indoors())
             {
-                journal.InspectEquipment(world.Society(), {world.PlayerX(), world.PlayerY()}, true);
+                journal.UseInteriorObject(world.Society(), world.CurrentArea(), targetObject,
+                                          {world.PlayerX(), world.PlayerY()}, true);
             }
             else
             {
