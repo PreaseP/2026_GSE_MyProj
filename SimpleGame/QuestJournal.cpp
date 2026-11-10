@@ -46,7 +46,7 @@ bool QuestJournal::Restore(State saved, const WorldSociety& society)
         return false;
     }
     const int story = static_cast<int>(saved.story);
-    if (story < 0 || story > static_cast<int>(StoryPhase::ShutdownDecided) ||
+    if (story < 0 || story > static_cast<int>(StoryPhase::ProjectEnded) ||
         (saved.story >= StoryPhase::ReturnHome && saved.phase != Phase::Completed) ||
         (saved.story == StoryPhase::Work && saved.phase == Phase::Completed))
     {
@@ -239,7 +239,7 @@ bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Positi
             return true;
         }
         if (area == Interior::Area::Passage && state.story >= StoryPhase::PassageOpen &&
-            state.story < StoryPhase::ShutdownDecided)
+            state.story < StoryPhase::ProjectEnded)
         {
             target = Interior::FacilityApproach();
             return true;
@@ -266,6 +266,8 @@ bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Positi
         case StoryPhase::MayorReturned:
         case StoryPhase::GirlRevealed:
         case StoryPhase::ChamberExamined:
+        case StoryPhase::ShutdownDecided:
+        case StoryPhase::ReadyForShutdown:
             target = Interior::Passage().entrance;
             return true;
         case StoryPhase::FollowSound:
@@ -331,7 +333,9 @@ bool QuestJournal::ObjectVisible(Object object) const
         case Object::Wreck:
             return state.story >= StoryPhase::FollowSound;
         case Object::Girl:
-            return state.story >= StoryPhase::MeetGirl;
+            return state.story >= StoryPhase::MeetGirl && state.story < StoryPhase::ProjectEnded;
+        case Object::FarewellGirl:
+            return state.story >= StoryPhase::FacilityEntered && state.story < StoryPhase::ProjectEnded;
         case Object::Relay:
             return state.story >= StoryPhase::Joined;
         case Object::Receiver:
@@ -374,9 +378,11 @@ bool QuestJournal::ObjectInteractable(Object object) const
             return state.story == StoryPhase::FacilityEntered || state.story == StoryPhase::MayorReturned ||
                    state.story == StoryPhase::ChamberExamined;
         case Object::CoreTerminal:
-            return state.story == StoryPhase::MayorDefeated;
+            return state.story == StoryPhase::MayorDefeated || state.story == StoryPhase::ReadyForShutdown;
         case Object::SealedChamber:
             return state.story == StoryPhase::GirlRevealed;
+        case Object::FarewellGirl:
+            return state.story == StoryPhase::ShutdownDecided;
         default:
             return false;
     }
@@ -410,11 +416,15 @@ WorldSociety::Position QuestJournal::ObjectPosition(const WorldSociety& society,
         case Object::PassagePanel:
             return Interior::PassagePanel();
         case Object::Mayor:
-            return state.story >= StoryPhase::MayorReturned ? Interior::ReturnedMayor() : Interior::Mayor();
+            return state.story >= StoryPhase::MayorReturned && state.story < StoryPhase::ReadyForShutdown
+                       ? Interior::ReturnedMayor()
+                       : Interior::Mayor();
         case Object::CoreTerminal:
             return Interior::CoreTerminal();
         case Object::SealedChamber:
             return Interior::SealedChamber();
+        case Object::FarewellGirl:
+            return Interior::FacilityCompanion();
         default:
             return {};
     }
@@ -444,6 +454,8 @@ const wchar_t* QuestJournal::ObjectName(Object object)
             return L"코어 제어 단말";
         case Object::SealedChamber:
             return L"봉인실 관측창";
+        case Object::FarewellGirl:
+            return L"소녀";
         default:
             return L"";
     }
@@ -451,14 +463,17 @@ const wchar_t* QuestJournal::ObjectName(Object object)
 
 double QuestJournal::ObjectHeight(Object object)
 {
-    return object == Object::Girl || object == Object::Mayor || object == Object::SealedChamber ? 40 : 24;
+    return object == Object::Girl || object == Object::FarewellGirl || object == Object::Mayor ||
+                   object == Object::SealedChamber
+               ? 40
+               : 24;
 }
 
 bool QuestJournal::AdvanceStory(const WorldSociety& society, Object object, bool clear)
 {
-    if (object == Object::RepairDrone || object == Object::InspectionConsole ||
-        object == Object::PassagePanel || object == Object::Mayor || object == Object::CoreTerminal ||
-        object == Object::SealedChamber || !ObjectInteractable(object) || !society.Player().alive || !clear ||
+    const bool outdoorStory = object == Object::Wreck || object == Object::Girl || object == Object::Relay ||
+                              object == Object::Receiver;
+    if (!outdoorStory || !ObjectInteractable(object) || !society.Player().alive || !clear ||
         WorldSociety::Distance(society.Player().position, ObjectPosition(society, object)) > 72)
     {
         return false;
@@ -538,9 +553,18 @@ QuestJournal::Object QuestJournal::InteriorObject(Interior::Area area) const
         case Interior::Area::Passage:
             return Object::PassagePanel;
         case Interior::Area::Facility:
-            return state.story == StoryPhase::MayorDefeated  ? Object::CoreTerminal
-                   : state.story == StoryPhase::GirlRevealed ? Object::SealedChamber
-                                                             : Object::Mayor;
+            switch (state.story)
+            {
+                case StoryPhase::MayorDefeated:
+                case StoryPhase::ReadyForShutdown:
+                    return Object::CoreTerminal;
+                case StoryPhase::GirlRevealed:
+                    return Object::SealedChamber;
+                case StoryPhase::ShutdownDecided:
+                    return Object::FarewellGirl;
+                default:
+                    return Object::Mayor;
+            }
         default:
             return Object::None;
     }
@@ -566,8 +590,21 @@ bool QuestJournal::UseInteriorObject(const WorldSociety& society, Interior::Area
     }
     else if (object == Object::CoreTerminal)
     {
-        state.story = StoryPhase::MayorReturned;
-        message = L"중단 절차를 찾았다. 출입구 쪽에 시장이 돌아왔다.";
+        if (state.story == StoryPhase::MayorDefeated)
+        {
+            state.story = StoryPhase::MayorReturned;
+            message = L"중단 절차를 찾았다. 출입구 쪽에 시장이 돌아왔다.";
+        }
+        else
+        {
+            state.story = StoryPhase::ProjectEnded;
+            message = L"시장이 코어를 멈췄다. 소녀와 봉인실의 존재가 사라졌다.";
+        }
+    }
+    else if (object == Object::FarewellGirl)
+    {
+        state.story = StoryPhase::ReadyForShutdown;
+        message = L"작별을 마쳤다. 코어 제어 단말에서 중단 절차를 실행하자.";
     }
     else if (object == Object::SealedChamber)
     {
@@ -626,7 +663,8 @@ bool QuestJournal::DamageMayor(float damage)
 
 std::wstring QuestJournal::Objective(const WorldSociety& society, Interior::Area area) const
 {
-    if (area == Interior::Area::Inspection && state.story >= StoryPhase::InspectionComplete)
+    if (area == Interior::Area::Inspection && state.story >= StoryPhase::InspectionComplete &&
+        state.story < StoryPhase::ProjectEnded)
     {
         return L"정비 통로의 기록을 확보했다. 출구에서 [E]로 바깥에 나가자.";
     }
@@ -690,7 +728,16 @@ std::wstring QuestJournal::Objective(const WorldSociety& society, Interior::Area
                        ? L"코어의 안정은 일시적이다. 시장에게 돌아가 그의 결정을 듣자."
                        : L"중앙 시설로 돌아가 시장의 결정을 듣자.";
         case StoryPhase::ShutdownDecided:
-            return L"시장은 프로젝트 중단을 결정했다. 코어는 아직 가동 중이다.";
+            return area == Interior::Area::Facility
+                       ? L"코어를 멈추기 전에 소녀에게 말을 걸어 작별 인사를 하자."
+                       : L"중앙 시설로 돌아가 소녀에게 작별 인사를 하자.";
+        case StoryPhase::ReadyForShutdown:
+            return area == Interior::Area::Facility ? L"코어 제어 단말을 우클릭해 프로젝트 중단을 실행하자."
+                                                    : L"중앙 시설의 코어 제어 단말로 돌아가자.";
+        case StoryPhase::ProjectEnded:
+            return area == Interior::Area::Facility
+                       ? L"코어가 멈췄다. 출구에서 [E]를 눌러 정비 통로로 돌아갈 수 있다."
+                       : L"프로젝트가 종료되었다. 도시에서 자유롭게 활동할 수 있다.";
         case StoryPhase::Work:
             break;
     }

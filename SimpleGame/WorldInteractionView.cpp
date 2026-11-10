@@ -212,7 +212,10 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
         Border(left, 16, panelWidth, panelHeight, Cyan);
         const auto story = journal.Data().story;
         const auto title =
-            area == Interior::Area::Facility ? L"중앙 시설 · 시장과 대면"
+            story == QuestJournal::StoryPhase::ProjectEnded ? L"프로젝트 종료"
+            : story >= QuestJournal::StoryPhase::ShutdownDecided && area != Interior::Area::Inspection
+                ? L"프로젝트 중단"
+            : area == Interior::Area::Facility ? L"중앙 시설 · 시장과 대면"
             : area != Interior::Area::Inspection && story >= QuestJournal::StoryPhase::InspectionComplete
                 ? L"정비 통로 · 중앙 시설"
             : story >= QuestJournal::StoryPhase::ResearchComplete ? L"폐쇄된 점검 구역"
@@ -233,7 +236,7 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                         QuestJournal::ObjectHeight(indoorObject), width, height);
         }
         if (area == Interior::Area::Passage && story >= QuestJournal::StoryPhase::FacilityArrived &&
-            story < QuestJournal::StoryPhase::ShutdownDecided)
+            story < QuestJournal::StoryPhase::ProjectEnded)
         {
             QuestMarker(world, Interior::FacilityApproach(), 12, width, height);
         }
@@ -273,7 +276,7 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                 QuestMarker(world, Interior::Inspection().entrance, 12, width, height);
             }
             if (story >= QuestJournal::StoryPhase::InspectionComplete &&
-                story < QuestJournal::StoryPhase::ShutdownDecided)
+                story < QuestJournal::StoryPhase::ProjectEnded)
             {
                 QuestMarker(world, Interior::Passage().entrance, 12, width, height);
             }
@@ -461,12 +464,13 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                 const auto phase = world.Quests().Data().phase;
                 const auto story = world.Quests().Data().story;
                 const auto encounterLabel =
-                    story == QuestJournal::StoryPhase::ChamberExamined  ? L"시장의 결심을 확인한다"
-                    : story == QuestJournal::StoryPhase::MayorReturned  ? L"소녀의 이야기를 듣는다"
-                    : targetObject == Object::Mayor                     ? L"물러서지 않는다"
-                    : story == QuestJournal::StoryPhase::ResearchReport ? L"수신 기록 확인"
-                    : story == QuestJournal::StoryPhase::ReportTrace    ? L"중계 기록 확인"
-                                                                        : L"함께 조사하겠다고 답한다";
+                    story == QuestJournal::StoryPhase::ShutdownDecided   ? L"작별을 고한다"
+                    : story == QuestJournal::StoryPhase::ChamberExamined ? L"시장의 결심을 확인한다"
+                    : story == QuestJournal::StoryPhase::MayorReturned   ? L"소녀의 이야기를 듣는다"
+                    : targetObject == Object::Mayor                      ? L"물러서지 않는다"
+                    : story == QuestJournal::StoryPhase::ResearchReport  ? L"수신 기록 확인"
+                    : story == QuestJournal::StoryPhase::ReportTrace     ? L"중계 기록 확인"
+                                                                         : L"함께 조사하겠다고 답한다";
                 const std::wstring label =
                     encounter ? encounterLabel
                     : phase == QuestJournal::Phase::Available

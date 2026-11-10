@@ -42,7 +42,9 @@ public:
         MayorReturned,
         GirlRevealed,
         ChamberExamined,
-        ShutdownDecided
+        ShutdownDecided,
+        ReadyForShutdown,
+        ProjectEnded
     };
 
     enum class Object
@@ -57,7 +59,8 @@ public:
         PassagePanel,
         Mayor,
         CoreTerminal,
-        SealedChamber
+        SealedChamber,
+        FarewellGirl
     };
 
     struct State

@@ -499,7 +499,45 @@ namespace
         assert(game.quests.Data().story == Story::ShutdownDecided && game.quests.Data().mayorHealth == 0);
         assert(game.quests.ObjectVisible(Object::Mayor) && !game.quests.ObjectInteractable(Object::Mayor));
         assert(!confront(game.area, true) && !inspectCore(true) && !inspectChamber(true));
+        assert(game.quests.ObjectVisible(Object::FarewellGirl) && game.quests.ObjectVisible(Object::Girl));
+        assert(game.quests.GuideTarget(game.society, guide, game.area));
+        assert(WorldSociety::Distance(guide, Interior::FacilityCompanion()) == 0);
+        const auto farewell = [&](bool clear)
+        {
+            return game.quests.UseInteriorObject(game.society, game.area, Object::FarewellGirl,
+                                                 game.interiorPosition, clear);
+        };
+        assert(!farewell(true));
+        game.interiorPosition = {108, 200};
+        assert(!farewell(false));
+        assert(farewell(true));
+        game = RoundTrip(saves, game);
+        assert(game.quests.Data().story == Story::ReadyForShutdown);
+        assert(game.quests.ObjectVisible(Object::FarewellGirl) && !farewell(true));
+        assert(game.quests.GuideTarget(game.society, guide, game.area));
+        assert(WorldSociety::Distance(guide, Interior::CoreTerminal()) == 0);
+        game.area = Area::Passage;
+        game.interiorPosition = Interior::FacilityApproach();
+        game = RoundTrip(saves, game);
+        assert(game.quests.CanEnter(Area::Facility) && !inspectCore(true));
+        game.quests.Enter(Area::Facility);
+        game.area = Area::Facility;
+        game.interiorPosition = {209, 132};
+        assert(!inspectCore(false));
+        const auto worldTime = game.society.Time();
+        const auto population = game.society.People().size();
+        assert(inspectCore(true));
+        game = RoundTrip(saves, game);
+        assert(game.quests.Data().story == Story::ProjectEnded && game.quests.Data().mayorHealth == 0);
+        assert(game.quests.ObjectVisible(Object::Mayor));
+        assert(!game.quests.ObjectVisible(Object::FarewellGirl) && !game.quests.ObjectVisible(Object::Girl));
+        assert(!farewell(true) && !inspectCore(true) && !game.quests.DamageMayor(14));
         assert(!game.quests.GuideTarget(game.society, guide, game.area));
+        game.area = Area::Outside;
+        game = RoundTrip(saves, game);
+        assert(passage.ValidReturn(game.society.Player().position));
+        assert(game.society.Time() == worldTime && game.society.People().size() == population);
+        assert(game.quests.CanEnter(Area::Facility) && !game.quests.GuideTarget(game.society, guide));
 
         QuestJournal invalid;
         auto state = game.quests.Data();

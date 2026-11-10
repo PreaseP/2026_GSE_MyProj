@@ -236,11 +236,17 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
     {
         menuObject = hoveredObject;
         menuTarget = 0;
+        const bool speaker =
+            menuObject == Object::Girl || menuObject == Object::Mayor || menuObject == Object::FarewellGirl;
         const auto objectAction = menuObject == Object::RepairDrone ? NpcInteraction::Action::Repair
-                                  : menuObject == Object::Girl || menuObject == Object::Mayor
-                                      ? NpcInteraction::Action::Talk
-                                      : NpcInteraction::Action::Inspect;
+                                  : speaker                         ? NpcInteraction::Action::Talk
+                                                                    : NpcInteraction::Action::Inspect;
         menuActions = {NpcInteraction::Describe(objectAction)};
+        if (menuObject == Object::CoreTerminal &&
+            world.Quests().Data().story == QuestJournal::StoryPhase::ReadyForShutdown)
+        {
+            menuActions.front().label = L"프로젝트 중단";
+        }
         menuX = x;
         menuY = y;
         contextOpen = true;
@@ -320,6 +326,12 @@ void WorldInteraction::StartAction(PrototypeWorld& world)
                 hoveredObject = Object::None;
                 switch (journal.Data().story)
                 {
+                    case QuestJournal::StoryPhase::ShutdownDecided:
+                        dialogueText =
+                            L"소녀: 코어가 멈추면 저 안의 존재도, 나도 사라질 거야. "
+                            L"시장: 내가 중단을 실행하겠네. "
+                            L"소녀: 네가 처음 내 말을 들어 줬을 때부터 여기까지 올 수 있었어. 고마워.";
+                        break;
                     case QuestJournal::StoryPhase::ChamberExamined:
                         dialogueText = L"시장: 저 얼굴을 보고 있으면 아직 그 사람을 붙잡고 있는 것 같아. "
                                        L"소녀: 코어가 잠잠해진 건 잠깐이야. "
