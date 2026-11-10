@@ -137,6 +137,11 @@ namespace Interior
         return {209, 109};
     }
 
+    inline Position SealedChamber()
+    {
+        return {46, 177};
+    }
+
     inline Position FacilityCompanion()
     {
         return {108, 170};

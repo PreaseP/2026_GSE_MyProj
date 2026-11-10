@@ -471,6 +471,34 @@ namespace
         assert(game.quests.Data().story == Story::GirlRevealed && game.quests.Data().mayorHealth == 0);
         assert(game.quests.ObjectVisible(Object::Mayor) && !game.quests.ObjectInteractable(Object::Mayor));
         assert(!confront(game.area, true) && !game.quests.DamageMayor(14));
+        assert(game.quests.GuideTarget(game.society, guide, game.area));
+        assert(WorldSociety::Distance(guide, Interior::SealedChamber()) == 0);
+        const auto inspectChamber = [&](bool clear)
+        {
+            return game.quests.UseInteriorObject(game.society, game.area, Object::SealedChamber,
+                                                 game.interiorPosition, clear);
+        };
+        assert(!inspectChamber(true));
+        game.interiorPosition = {46, 198};
+        assert(!inspectChamber(false));
+        assert(inspectChamber(true));
+        game = RoundTrip(saves, game);
+        assert(game.quests.Data().story == Story::ChamberExamined && !inspectChamber(true));
+        assert(!confront(game.area, true));
+        assert(game.quests.GuideTarget(game.society, guide, game.area));
+        assert(WorldSociety::Distance(guide, Interior::ReturnedMayor()) == 0);
+        game.area = Area::Outside;
+        game = RoundTrip(saves, game);
+        assert(game.quests.GuideTarget(game.society, guide) && passage.ValidReturn(guide));
+        game.quests.Enter(Area::Facility);
+        game.area = Area::Facility;
+        game.interiorPosition = {154, 248};
+        assert(!confront(game.area, false));
+        assert(confront(game.area, true));
+        game = RoundTrip(saves, game);
+        assert(game.quests.Data().story == Story::ShutdownDecided && game.quests.Data().mayorHealth == 0);
+        assert(game.quests.ObjectVisible(Object::Mayor) && !game.quests.ObjectInteractable(Object::Mayor));
+        assert(!confront(game.area, true) && !inspectCore(true) && !inspectChamber(true));
         assert(!game.quests.GuideTarget(game.society, guide, game.area));
 
         QuestJournal invalid;

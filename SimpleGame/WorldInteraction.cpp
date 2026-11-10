@@ -320,6 +320,12 @@ void WorldInteraction::StartAction(PrototypeWorld& world)
                 hoveredObject = Object::None;
                 switch (journal.Data().story)
                 {
+                    case QuestJournal::StoryPhase::ChamberExamined:
+                        dialogueText = L"시장: 저 얼굴을 보고 있으면 아직 그 사람을 붙잡고 있는 것 같아. "
+                                       L"소녀: 코어가 잠잠해진 건 잠깐이야. "
+                                       L"시장: 그 사람을 붙잡겠다고 도시 전체를 이 일에 묶어 뒀어. "
+                                       L"내가 시작한 일이니, 내가 끝내겠네.";
+                        break;
                     case QuestJournal::StoryPhase::MayorReturned:
                         dialogueText =
                             L"시장: 눈을 뜨자마자 돌아왔네. 자네 옆에… 왜 그 사람의 얼굴이 보이지? "

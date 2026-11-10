@@ -574,6 +574,12 @@ ActorId PrototypeWorld::BuildInterior(Interior::Area roomArea)
             room.AddBox(x, base.y + 8, base.height, 6, 40, 68, metal);
         }
         room.AddBox(center - 24, base.y + 47, base.height + 50, 48, 3, 4, light.Glow(1.5f));
+        const auto chamber = Interior::SealedChamber();
+        room.AddBox(chamber.x - 9, chamber.y - 7, 0, 18, 2, 40, wall);
+        room.AddBox(chamber.x - 8, chamber.y - 5, 5, 16, 2, 30, Color(.12f, .22f, .28f).Glow(.55f));
+        room.AddBox(chamber.x - 6, chamber.y - 3, 8, 12, 1, 12, Color(.40f, .39f, .66f));
+        room.AddBox(chamber.x - 4, chamber.y - 3, 20, 8, 1, 9, Color(.70f, .71f, .72f));
+        room.AddBox(chamber.x - 9, chamber.y - 4, 36, 18, 2, 2, light.Glow(1.1f));
     }
     if (object != QuestJournal::Object::None)
     {

@@ -233,7 +233,7 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                         QuestJournal::ObjectHeight(indoorObject), width, height);
         }
         if (area == Interior::Area::Passage && story >= QuestJournal::StoryPhase::FacilityArrived &&
-            story <= QuestJournal::StoryPhase::MayorReturned)
+            story < QuestJournal::StoryPhase::ShutdownDecided)
         {
             QuestMarker(world, Interior::FacilityApproach(), 12, width, height);
         }
@@ -273,7 +273,7 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                 QuestMarker(world, Interior::Inspection().entrance, 12, width, height);
             }
             if (story >= QuestJournal::StoryPhase::InspectionComplete &&
-                story <= QuestJournal::StoryPhase::MayorReturned)
+                story < QuestJournal::StoryPhase::ShutdownDecided)
             {
                 QuestMarker(world, Interior::Passage().entrance, 12, width, height);
             }
@@ -461,7 +461,8 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                 const auto phase = world.Quests().Data().phase;
                 const auto story = world.Quests().Data().story;
                 const auto encounterLabel =
-                    story == QuestJournal::StoryPhase::MayorReturned    ? L"소녀의 이야기를 듣는다"
+                    story == QuestJournal::StoryPhase::ChamberExamined  ? L"시장의 결심을 확인한다"
+                    : story == QuestJournal::StoryPhase::MayorReturned  ? L"소녀의 이야기를 듣는다"
                     : targetObject == Object::Mayor                     ? L"물러서지 않는다"
                     : story == QuestJournal::StoryPhase::ResearchReport ? L"수신 기록 확인"
                     : story == QuestJournal::StoryPhase::ReportTrace    ? L"중계 기록 확인"

@@ -46,7 +46,7 @@ bool QuestJournal::Restore(State saved, const WorldSociety& society)
         return false;
     }
     const int story = static_cast<int>(saved.story);
-    if (story < 0 || story > static_cast<int>(StoryPhase::GirlRevealed) ||
+    if (story < 0 || story > static_cast<int>(StoryPhase::ShutdownDecided) ||
         (saved.story >= StoryPhase::ReturnHome && saved.phase != Phase::Completed) ||
         (saved.story == StoryPhase::Work && saved.phase == Phase::Completed))
     {
@@ -239,7 +239,7 @@ bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Positi
             return true;
         }
         if (area == Interior::Area::Passage && state.story >= StoryPhase::PassageOpen &&
-            state.story <= StoryPhase::MayorReturned)
+            state.story < StoryPhase::ShutdownDecided)
         {
             target = Interior::FacilityApproach();
             return true;
@@ -264,6 +264,8 @@ bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Positi
         case StoryPhase::MayorConfronted:
         case StoryPhase::MayorDefeated:
         case StoryPhase::MayorReturned:
+        case StoryPhase::GirlRevealed:
+        case StoryPhase::ChamberExamined:
             target = Interior::Passage().entrance;
             return true;
         case StoryPhase::FollowSound:
@@ -342,6 +344,7 @@ bool QuestJournal::ObjectVisible(Object object) const
             return state.story == StoryPhase::FacilityEntered || state.story == StoryPhase::MayorConfronted ||
                    state.story >= StoryPhase::MayorReturned;
         case Object::CoreTerminal:
+        case Object::SealedChamber:
             return state.story >= StoryPhase::FacilityEntered;
         default:
             return false;
@@ -368,9 +371,12 @@ bool QuestJournal::ObjectInteractable(Object object) const
         case Object::PassagePanel:
             return state.story == StoryPhase::PassageSearch;
         case Object::Mayor:
-            return state.story == StoryPhase::FacilityEntered || state.story == StoryPhase::MayorReturned;
+            return state.story == StoryPhase::FacilityEntered || state.story == StoryPhase::MayorReturned ||
+                   state.story == StoryPhase::ChamberExamined;
         case Object::CoreTerminal:
             return state.story == StoryPhase::MayorDefeated;
+        case Object::SealedChamber:
+            return state.story == StoryPhase::GirlRevealed;
         default:
             return false;
     }
@@ -407,6 +413,8 @@ WorldSociety::Position QuestJournal::ObjectPosition(const WorldSociety& society,
             return state.story >= StoryPhase::MayorReturned ? Interior::ReturnedMayor() : Interior::Mayor();
         case Object::CoreTerminal:
             return Interior::CoreTerminal();
+        case Object::SealedChamber:
+            return Interior::SealedChamber();
         default:
             return {};
     }
@@ -434,6 +442,8 @@ const wchar_t* QuestJournal::ObjectName(Object object)
             return L"시장";
         case Object::CoreTerminal:
             return L"코어 제어 단말";
+        case Object::SealedChamber:
+            return L"봉인실 관측창";
         default:
             return L"";
     }
@@ -441,14 +451,14 @@ const wchar_t* QuestJournal::ObjectName(Object object)
 
 double QuestJournal::ObjectHeight(Object object)
 {
-    return object == Object::Girl || object == Object::Mayor ? 40 : 24;
+    return object == Object::Girl || object == Object::Mayor || object == Object::SealedChamber ? 40 : 24;
 }
 
 bool QuestJournal::AdvanceStory(const WorldSociety& society, Object object, bool clear)
 {
     if (object == Object::RepairDrone || object == Object::InspectionConsole ||
         object == Object::PassagePanel || object == Object::Mayor || object == Object::CoreTerminal ||
-        !ObjectInteractable(object) || !society.Player().alive || !clear ||
+        object == Object::SealedChamber || !ObjectInteractable(object) || !society.Player().alive || !clear ||
         WorldSociety::Distance(society.Player().position, ObjectPosition(society, object)) > 72)
     {
         return false;
@@ -528,7 +538,9 @@ QuestJournal::Object QuestJournal::InteriorObject(Interior::Area area) const
         case Interior::Area::Passage:
             return Object::PassagePanel;
         case Interior::Area::Facility:
-            return state.story == StoryPhase::MayorDefeated ? Object::CoreTerminal : Object::Mayor;
+            return state.story == StoryPhase::MayorDefeated  ? Object::CoreTerminal
+                   : state.story == StoryPhase::GirlRevealed ? Object::SealedChamber
+                                                             : Object::Mayor;
         default:
             return Object::None;
     }
@@ -557,10 +569,20 @@ bool QuestJournal::UseInteriorObject(const WorldSociety& society, Interior::Area
         state.story = StoryPhase::MayorReturned;
         message = L"중단 절차를 찾았다. 출입구 쪽에 시장이 돌아왔다.";
     }
+    else if (object == Object::SealedChamber)
+    {
+        state.story = StoryPhase::ChamberExamined;
+        message = L"봉인실 안에 소녀와 같은 얼굴이 보인다. 시장에게 돌아가자.";
+    }
     else if (state.story == StoryPhase::MayorReturned)
     {
         state.story = StoryPhase::GirlRevealed;
         message = L"소녀는 자신의 정체를 밝히고, 시장에게 자신의 삶을 살라고 말했다.";
+    }
+    else if (state.story == StoryPhase::ChamberExamined)
+    {
+        state.story = StoryPhase::ShutdownDecided;
+        message = L"시장이 프로젝트를 중단하기로 결정했다.";
     }
     else
     {
@@ -660,7 +682,15 @@ std::wstring QuestJournal::Objective(const WorldSociety& society, Interior::Area
                        ? L"중단 절차를 찾았다. 출입구 쪽으로 돌아온 시장에게 말을 걸자."
                        : L"중앙 시설로 돌아가 부활한 시장과 이야기하자.";
         case StoryPhase::GirlRevealed:
-            return L"시장은 소녀의 이야기를 듣고 지금까지 해 온 일을 되돌아보고 있다.";
+            return area == Interior::Area::Facility
+                       ? L"시장이 지켜 온 존재를 확인하자. 봉인실 관측창을 우클릭해 조사할 수 있다."
+                       : L"중앙 시설로 돌아가 봉인실을 살펴보자.";
+        case StoryPhase::ChamberExamined:
+            return area == Interior::Area::Facility
+                       ? L"코어의 안정은 일시적이다. 시장에게 돌아가 그의 결정을 듣자."
+                       : L"중앙 시설로 돌아가 시장의 결정을 듣자.";
+        case StoryPhase::ShutdownDecided:
+            return L"시장은 프로젝트 중단을 결정했다. 코어는 아직 가동 중이다.";
         case StoryPhase::Work:
             break;
     }

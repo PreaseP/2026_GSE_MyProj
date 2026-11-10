@@ -40,7 +40,9 @@ public:
         MayorConfronted,
         MayorDefeated,
         MayorReturned,
-        GirlRevealed
+        GirlRevealed,
+        ChamberExamined,
+        ShutdownDecided
     };
 
     enum class Object
@@ -54,7 +56,8 @@ public:
         InspectionConsole,
         PassagePanel,
         Mayor,
-        CoreTerminal
+        CoreTerminal,
+        SealedChamber
     };
 
     struct State
