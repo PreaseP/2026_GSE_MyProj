@@ -59,7 +59,7 @@ public:
     }
 
     void Resize(int width, int height);
-    void Begin(double cameraX, double cameraY, float zoom);
+    void Begin(double cameraX, double cameraY, float zoom, float daylight = 0);
     void SetVisibilityFocus(Point position);
     void SetPointerReveal(Point ray);
     void DrawOccluder(Point minimum, Point maximum, const std::function<void()>& draw);
@@ -222,10 +222,12 @@ private:
     GLuint framebuffers[5] = {}, textures[5] = {};
     GLuint emissionTexture = 0;
     GLint linearLocation = -1, blurSource = -1, blurDirection = -1;
+    GLint daylightLocation = -1;
     GLint postScene = -1, postBloom = -1, postBlur = -1, postExposure = -1, postEffects = -1;
     bool targetsReady = false, postEnabled = true, bloomEnabled = true, vignetteEnabled = true,
          edgeBlurEnabled = true;
     float exposure = 1.1f;
+    float daylight = 0;
     int halfWidth = 1, halfHeight = 1;
     int width = 1, height = 1;
     double cameraX = 0, cameraY = 0;

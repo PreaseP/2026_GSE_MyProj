@@ -76,12 +76,18 @@ public:
     static constexpr float MayorMaxHealth = 210;
 
     void Reset(const WorldSociety& society);
+    void PinClient(WorldSociety& society) const;
     void Update(const WorldSociety& society);
     bool Restore(State saved, const WorldSociety& society);
 
     const State& Data() const
     {
         return state;
+    }
+
+    bool EndingComplete() const
+    {
+        return state.story == StoryPhase::ProjectEnded;
     }
 
     bool IsClient(std::uint64_t id) const;
@@ -123,6 +129,7 @@ public:
     }
 
 private:
+    static constexpr int RepairPayment = 20;
     bool NearClient(const WorldSociety& society, std::uint64_t client, bool clear) const;
     State state;
     std::wstring message;

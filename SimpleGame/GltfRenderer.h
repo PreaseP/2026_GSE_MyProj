@@ -36,9 +36,9 @@ public:
                 Gltf::Vec4 maximum);
     bool Character(std::uint64_t id, int job, Gltf::Vec4 position, double time, std::uint64_t incarnation,
                    const std::string& action = "");
-    void Flush(float cameraX, float cameraY, float projectionX, float projectionY, bool linear, bool reveal,
-               Gltf::Vec4 focus, bool pointerReveal, Gltf::Vec4 pointerRay, std::uint64_t& calls,
-               RenderMetrics& metrics);
+    void Flush(float cameraX, float cameraY, float projectionX, float projectionY, bool linear,
+               float daylight, bool reveal, Gltf::Vec4 focus, bool pointerReveal, Gltf::Vec4 pointerRay,
+               std::uint64_t& calls, RenderMetrics& metrics);
 
 private:
     struct Instance
@@ -85,6 +85,7 @@ private:
     GLuint program = 0, paletteBuffer = 0, paletteTexture = 0;
     GLint paletteCapacity = 0;
     GLint pointerReveal = -1, pointerRay = -1;
+    GLint daylightLocation = -1;
     GLint projection = -1, camera = -1, linearOutput = -1, revealEnabled = -1, revealFocus = -1, color = -1,
           emission = -1, surface = -1, alpha = -1, unlit = -1, doubleSided = -1;
     std::uint64_t seed = 0;

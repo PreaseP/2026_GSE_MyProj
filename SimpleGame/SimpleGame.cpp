@@ -251,7 +251,7 @@ namespace
             stage = now;
             return ms;
         };
-        renderer->Begin(world->CameraX(), world->CameraY(), world->Scale());
+        renderer->Begin(world->CameraX(), world->CameraY(), world->Scale(), world->Daylight());
         world->Draw(*renderer);
         timing.collectMs = elapsed();
         renderer->Flush();

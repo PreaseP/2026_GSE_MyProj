@@ -8,6 +8,7 @@ uniform vec4 u_Color;
 uniform vec3 u_Emission;
 uniform vec2 u_Surface,u_Alpha;
 uniform bool u_LinearOutput,u_Unlit,u_DoubleSided;
+uniform float u_Daylight;
 layout(location=0) out vec4 FragColor;
 layout(location=1) out vec4 EmissionColor;
 void main()
@@ -26,8 +27,11 @@ void main()
     float specular=pow(max(dot(n,normalize(vec3(0.1,0.1,1))),0.0),mix(64.0,4.0,clamp(u_Surface.y,0.0,1.0)));
     vec3 base=u_Color.rgb*v_Color.rgb;
     vec3 lit=u_Unlit?base:base*(0.38+0.62*diffuse)*(1.0-0.18*u_Surface.x)+vec3(specular*0.12*u_Surface.x);
-    lit+=u_Emission*0.25;
-    vec3 c=mix(lit,pow(vec3(0.055,0.105,0.16),vec3(2.2)),v_Fog*0.6);
+    lit=lit*(1.0+0.55*u_Daylight)+vec3(0.075,0.067,0.053)*u_Daylight;
+    vec3 glow=u_Emission*(1.0-0.65*u_Daylight);
+    lit+=glow*0.25;
+    vec3 haze=mix(vec3(0.055,0.105,0.16),vec3(0.60,0.71,0.81),u_Daylight);
+    vec3 c=mix(lit,pow(haze,vec3(2.2)),v_Fog*0.6);
     FragColor=vec4(u_LinearOutput?c:pow(max(c,vec3(0)),vec3(1.0/2.2)),1);
-    EmissionColor=vec4(u_Emission*(1.0-v_Fog*0.75)*v_Opacity,1);
+    EmissionColor=vec4(glow*(1.0-v_Fog*0.75)*v_Opacity,1);
 }

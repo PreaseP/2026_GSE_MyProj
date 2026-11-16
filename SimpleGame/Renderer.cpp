@@ -22,6 +22,7 @@ Renderer::Renderer(int w, int h)
     CreatePrimitiveMeshes();
     gltf.reset(new GltfRenderer());
     linearLocation = glGetUniformLocation(program, "u_LinearOutput");
+    daylightLocation = glGetUniformLocation(program, "u_Daylight");
     blurProgram = ShaderPrograms::Load("Fullscreen.vs", "Blur.fs");
     postProgram = ShaderPrograms::Load("Fullscreen.vs", "PostProcess.fs");
 
@@ -230,13 +231,14 @@ void Renderer::AdjustExposure(float delta)
     exposure = (std::max)(.25f, (std::min)(3.0f, exposure + delta));
 }
 
-void Renderer::Begin(double x, double y, float scale)
+void Renderer::Begin(double x, double y, float scale, float daylightAmount)
 {
     drawCalls = 0;
     metrics = {};
     cameraX = x;
     cameraY = y;
     zoom = scale;
+    daylight = daylightAmount;
     visibilityFocusEnabled = false;
     pointerRevealEnabled = false;
     ++frame;
@@ -250,10 +252,12 @@ void Renderer::Begin(double x, double y, float scale)
     glBindFramebuffer(GL_FRAMEBUFFER, PostProcessingActive() ? framebuffers[0] : 0);
     glViewport(0, 0, width, height);
     glDisable(GL_FRAMEBUFFER_SRGB);
+    const float red = .018f + .58f * daylight, green = .025f + .69f * daylight,
+                blue = .055f + .75f * daylight;
 
     if (PostProcessingActive())
     {
-        const GLfloat background[] = {std::pow(.018f, 2.2f), std::pow(.025f, 2.2f), std::pow(.055f, 2.2f), 1};
+        const GLfloat background[] = {std::pow(red, 2.2f), std::pow(green, 2.2f), std::pow(blue, 2.2f), 1};
         const GLfloat noEmission[] = {0, 0, 0, 1};
         glClearBufferfv(GL_COLOR, 0, background);
         glClearBufferfv(GL_COLOR, 1, noEmission);
@@ -261,7 +265,7 @@ void Renderer::Begin(double x, double y, float scale)
     }
     else
     {
-        glClearColor(.018f, .025f, .055f, 1);
+        glClearColor(red, green, blue, 1);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     }
 
@@ -738,6 +742,7 @@ void Renderer::Flush()
 
     glUseProgram(program);
     glUniform1i(linearLocation, PostProcessingActive() ? 1 : 0);
+    glUniform1f(daylightLocation, daylight);
     glUniform2f(projectionLocation, zoom * 2 / width, zoom * 2 / height);
     glUniform1i(revealEnabledLocation, visibilityFocusEnabled ? 1 : 0);
     glUniform3f(revealFocusLocation, static_cast<float>(visibilityFocus.x - cameraX),
@@ -770,7 +775,7 @@ void Renderer::Flush()
     if (gltf)
     {
         gltf->Flush(static_cast<float>(cameraX), static_cast<float>(cameraY), zoom * 2 / width,
-                    zoom * 2 / height, PostProcessingActive(), visibilityFocusEnabled,
+                    zoom * 2 / height, PostProcessingActive(), daylight, visibilityFocusEnabled,
                     {{static_cast<float>(visibilityFocus.x), static_cast<float>(visibilityFocus.y),
                       static_cast<float>(visibilityFocus.z), 1}},
                     pointerRevealEnabled,
@@ -860,7 +865,7 @@ void Renderer::Present()
     glUniform1i(postBloom, 1);
     glUniform1i(postBlur, 2);
     glUniform1f(postExposure, exposure);
-    glUniform3f(postEffects, bloomEnabled ? 1.0f : 0.0f, vignetteEnabled ? 1.0f : 0.0f,
+    glUniform3f(postEffects, bloomEnabled ? 1.0f : 0.0f, vignetteEnabled ? 1.0f - .5f * daylight : 0.0f,
                 edgeBlurEnabled ? 1.0f : 0.0f);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     ++drawCalls;

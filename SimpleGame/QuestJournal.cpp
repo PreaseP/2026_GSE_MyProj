@@ -9,33 +9,45 @@
 namespace
 {
     constexpr int ResearchTown = 2; // Boundary research settlement in the fixed town layout.
-}
+    constexpr int RepairTown = 1;   // Glass Market, east of the starting settlement.
+} // namespace
 
 void QuestJournal::Reset(const WorldSociety& society)
 {
     state = {};
     message.clear();
-    const WorldSociety::Person* fallback = nullptr;
+    const WorldSociety::Person* client = nullptr;
+    double nearest = (std::numeric_limits<double>::max)();
     for (const auto& person : society.People())
     {
         if (person.job != WorldSociety::Job::Hunter || person.house < 0)
         {
             continue;
         }
-        if (!fallback)
+        if (!client)
         {
-            fallback = &person;
+            client = &person;
         }
-        if (person.home == 0)
+        if (person.home == RepairTown)
         {
-            state = {Phase::Available, person.id, person.house, 0, false};
-            break;
+            const auto distance = WorldSociety::Distance(society.Houses()[person.house].entrance,
+                                                         society.Towns()[RepairTown].position);
+            if (distance < nearest)
+            {
+                nearest = distance;
+                client = &person;
+            }
         }
     }
-    if (state.phase == Phase::Unavailable && fallback)
+    if (client)
     {
-        state = {Phase::Available, fallback->id, fallback->house, 0, false};
+        state = {Phase::Available, client->id, client->house, 0, false};
     }
+}
+
+void QuestJournal::PinClient(WorldSociety& society) const
+{
+    society.PinQuestClient(state.client, state.phase == Phase::Available ? RepairPayment : 0);
 }
 
 bool QuestJournal::Restore(State saved, const WorldSociety& society)
@@ -77,7 +89,7 @@ bool QuestJournal::Restore(State saved, const WorldSociety& society)
         }
         const bool completed = saved.phase == Phase::Completed;
         const bool active = saved.phase >= Phase::Visit && saved.phase <= Phase::Report;
-        if (saved.rewardGranted != completed || saved.escrow != (active ? 20 : 0))
+        if (saved.rewardGranted != completed || saved.escrow != (active ? RepairPayment : 0))
         {
             return false;
         }
@@ -145,15 +157,16 @@ bool QuestJournal::Accept(WorldSociety& society, std::uint64_t client, bool clea
             continue;
         }
         if (person.house < 0 || person.house >= static_cast<int>(society.Houses().size()) ||
-            society.Houses()[person.house].owner != person.id || person.gold < 20)
+            society.Houses()[person.house].owner != person.id || person.gold < RepairPayment)
         {
             message = L"의뢰인이 작업 장소나 보상금을 준비하지 못했습니다. 나중에 다시 이야기하세요.";
             return false;
         }
         // Reserve an existing payment; the world never creates new currency for this prototype quest.
-        person.gold -= 20;
+        person.gold -= RepairPayment;
+        society.questClientReserve = 0;
         state.house = person.house;
-        state.escrow = 20;
+        state.escrow = RepairPayment;
         state.phase = Phase::Visit;
         message = L"수리 의뢰를 수락했습니다. 표시된 집 앞 드론을 확인하세요.";
         return true;
@@ -298,7 +311,7 @@ bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Positi
         target = DronePosition(society);
         return true;
     }
-    if (state.phase == Phase::Report)
+    if (state.phase == Phase::Available || state.phase == Phase::Report)
     {
         if (const auto client = society.FindPerson(state.client))
         {
@@ -746,7 +759,9 @@ std::wstring QuestJournal::Objective(const WorldSociety& society, Interior::Area
     switch (state.phase)
     {
         case Phase::Available:
-            return name + L"와 대화하여 수리 의뢰를 확인하세요.";
+            return client ? society.Towns()[client->home].name + L" 광장의 " + name +
+                                L"에게 말을 걸어 수리 의뢰를 확인하세요."
+                          : L"의뢰인에게 말을 걸어 수리 의뢰를 확인하세요.";
         case Phase::Visit:
             return L"의뢰인의 집 앞 드론을 방문하세요.";
         case Phase::Repair:

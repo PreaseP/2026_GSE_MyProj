@@ -22,6 +22,7 @@ public:
         bool exists = false, valid = false;
         std::wstring town, savedAt;
         std::int64_t timestamp = 0;
+        bool endingComplete = false;
     };
 
     struct Snapshot
@@ -32,7 +33,7 @@ public:
         Interior::Area area = Interior::Area::Outside;
         WorldSociety::Position interiorPosition;
         std::uint64_t seed = 0;
-        double visualTime = 0;
+        double visualTime = 0, cityCycleMinutes = 0;
         float zoom = 1.15f, attackCooldown = 0;
         std::wstring town, savedAt;
         std::int64_t timestamp = 0;

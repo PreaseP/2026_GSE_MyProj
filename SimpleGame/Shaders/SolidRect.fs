@@ -6,6 +6,7 @@ flat in float v_Opacity;
 layout(location = 0) out vec4 FragColor;
 layout(location = 1) out vec4 EmissionColor;
 uniform bool u_LinearOutput;
+uniform float u_Daylight;
 
 void main()
 {
@@ -20,9 +21,12 @@ void main()
         discard;
     }
 
-    vec3 c = clamp(mix(v_Color, vec3(0.055, 0.105, 0.16), v_Fog * 0.6), 0.0, 1.0);
+    vec3 surface = v_Color * (1.0 + 0.45 * u_Daylight) + vec3(0.21, 0.19, 0.16) * u_Daylight;
+    vec3 haze = mix(vec3(0.055, 0.105, 0.16), vec3(0.60, 0.71, 0.81), u_Daylight);
+    vec3 c = clamp(mix(surface, haze, v_Fog * 0.6), 0.0, 1.0);
     vec3 linearColor = pow(c, vec3(2.2));
     // Surface color is independent of the HDR bloom intensity.
     FragColor = vec4(u_LinearOutput ? linearColor : c, 1.0);
-    EmissionColor = vec4(linearColor * max(v_Emission, 0.0) * (1.0 - v_Fog * 0.75) * v_Opacity, 1.0);
+    float glow = max(v_Emission, 0.0) * (1.0 - 0.65 * u_Daylight);
+    EmissionColor = vec4(linearColor * glow * (1.0 - v_Fog * 0.75) * v_Opacity, 1.0);
 }

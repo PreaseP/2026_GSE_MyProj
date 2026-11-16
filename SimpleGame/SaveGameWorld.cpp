@@ -38,6 +38,7 @@ SaveGame::Snapshot SaveGame::Capture(const PrototypeWorld& world)
     snapshot.seed = world.worldSeed;
     snapshot.zoom = world.zoom;
     snapshot.visualTime = world.visualTime;
+    snapshot.cityCycleMinutes = world.cityCycleMinutes;
     const auto weapons = world.scene.Query<AutoWeaponActor>();
     if (!weapons.empty())
     {
@@ -100,9 +101,11 @@ void SaveGame::Restore(const Snapshot& snapshot, PrototypeWorld& world, int widt
     Require(ValidStage(snapshot));
     world.society = snapshot.society;
     Require(world.quests.Restore(snapshot.quests.Data(), world.society));
+    world.quests.PinClient(world.society);
     world.worldSeed = snapshot.seed;
     world.zoom = snapshot.zoom;
     world.visualTime = snapshot.visualTime;
+    world.cityCycleMinutes = snapshot.cityCycleMinutes;
     auto player = world.Player();
     Require(player != nullptr);
     player->Stats() = snapshot.stats;

@@ -155,6 +155,9 @@ public:
         return visualTime;
     }
 
+    double CityMinute() const;
+    float Daylight() const;
+
     std::int64_t ChunkX() const;
     std::int64_t ChunkY() const;
 
@@ -235,4 +238,5 @@ private:
     bool showChunks = false;
     std::uint64_t worldSeed = 0;
     double visualTime = 0;
+    double cityCycleMinutes = 0;
 };

@@ -177,6 +177,8 @@ private:
     void Hit(Person& attacker, Person& target, float damage);
     void Die(Person& victim, Person& killer);
     void Revive(Person& person);
+    void PinQuestClient(std::uint64_t id, int reserve);
+    Position QuestClientPosition(int town) const;
     bool IsHostile(const Person& person) const;
     void Log(const std::wstring& text);
     bool Sell(Person& person, Town& town);
@@ -212,6 +214,8 @@ private:
     int trades = 0, respawns = 0;
     int deliveredLetters = 0, migrations = 0;
     bool pk = false;
+    std::uint64_t questClient = 0; // Reconstructed from the quest journal on load.
+    int questClientReserve = 0;
     std::uint64_t tradingTarget = 0;      // Temporary UI hold, deliberately excluded from save files.
     std::uint64_t conversationTarget = 0; // Temporary dialogue hold, deliberately excluded from saves.
     std::uint64_t lockedTarget = 0, lockedIncarnation = 0; // Transient combat selection, never saved.

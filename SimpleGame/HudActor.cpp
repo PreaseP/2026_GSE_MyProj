@@ -27,14 +27,28 @@ void HudActor::OnDraw(RenderContext& context) const
     };
     const bool homeOffice = world.Quests().Data().story >= QuestJournal::StoryPhase::ReturnHome;
     const auto door = context.paused ? Interior::Area::Outside : world.DoorInReach();
+    std::wstring cityClock;
+    if (world.Quests().EndingComplete())
+    {
+        const int minute = static_cast<int>(world.CityMinute());
+        const auto period = minute < 300 || minute >= 1200 ? L"밤"
+                            : minute < 480                 ? L"새벽"
+                            : minute < 1020                ? L"낮"
+                                                           : L"저녁";
+        std::wostringstream clock;
+        clock << L" · " << std::setfill(L'0') << std::setw(2) << minute / 60 << L":" << std::setw(2)
+              << minute % 60 << L" " << period;
+        cityClock = clock.str();
+    }
     if (world.Indoors())
     {
         Text(20, 28,
-             world.CurrentArea() == Interior::Area::Facility     ? L"프로젝트 중앙 시설"
-             : world.CurrentArea() == Interior::Area::Passage    ? L"경계 연구촌 / 정비 통로"
-             : world.CurrentArea() == Interior::Area::Inspection ? L"경계 연구촌 / 폐쇄된 점검 구역"
-             : homeOffice                                        ? L"새벽 정비촌 / 집 겸 사무실"
-                                                                 : L"새벽 정비촌 / 드론 정비소",
+             (world.CurrentArea() == Interior::Area::Facility     ? L"프로젝트 중앙 시설"
+              : world.CurrentArea() == Interior::Area::Passage    ? L"경계 연구촌 / 정비 통로"
+              : world.CurrentArea() == Interior::Area::Inspection ? L"경계 연구촌 / 폐쇄된 점검 구역"
+              : homeOffice                                        ? L"새벽 정비촌 / 집 겸 사무실"
+                                                                  : L"새벽 정비촌 / 드론 정비소") +
+                 cityClock,
              cyan);
         Text(20, 52, world.Level().Status(), white);
         Text(20, 76,
@@ -88,7 +102,7 @@ void HudActor::OnDraw(RenderContext& context) const
             Text(sx - 54, sy, homeOffice ? L"집 겸 사무실" : L"드론 정비소", cyan);
         }
     }
-    Text(20, 28, L"전승의 도시 / 살아가는 오픈월드", cyan);
+    Text(20, 28, L"전승의 도시 / 살아가는 오픈월드" + cityClock, cyan);
     Text(20, 52, world.Level().Status(), white);
     Text(20, 76,
          L"자산 " + std::to_wstring(player.gold) + L" Cr · 부품 " + std::to_wstring(player.cargo) +

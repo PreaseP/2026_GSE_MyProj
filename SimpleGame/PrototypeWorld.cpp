@@ -380,6 +380,10 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
         return;
     }
     visualTime += dt;
+    if (quests.EndingComplete())
+    {
+        cityCycleMinutes = std::fmod(cityCycleMinutes + dt * 3.0, 1440.0);
+    }
     const bool automatic =
         area != Interior::Area::Workshop && interaction.Steer(dt, *this, horizontal, vertical);
     if (auto player = Player())
@@ -718,9 +722,11 @@ void PrototypeWorld::Reset()
     navigation.Reset();
     cameraX = cameraY = 32;
     visualTime = 0;
+    cityCycleMinutes = 0;
     worldSeed = static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
     society.Reset(static_cast<unsigned>(worldSeed ^ (worldSeed >> 32)));
     quests.Reset(society);
+    quests.PinClient(society);
     terrainRoot = scene.Spawn<Actor>(0, "TerrainRoot").Id();
     scene.Spawn<DecorationActor>(terrainRoot, DecorationType::Rain);
     combatRoot = scene.Spawn<Actor>(0, "CombatRoot").Id();
@@ -741,6 +747,23 @@ void PrototypeWorld::Reset()
 void PrototypeWorld::Zoom(float delta)
 {
     zoom = (std::max)(.65f, (std::min)(1.8f, zoom + delta));
+}
+
+double PrototypeWorld::CityMinute() const
+{
+    return std::fmod(480.0 + cityCycleMinutes, 1440.0);
+}
+
+float PrototypeWorld::Daylight() const
+{
+    if (Indoors() || !quests.EndingComplete())
+    {
+        return 0;
+    }
+    const double minute = CityMinute();
+    const double transition = (std::min)((minute - 300.0) / 180.0, (1200.0 - minute) / 180.0);
+    const double daylight = (std::max)(0.0, (std::min)(1.0, transition));
+    return static_cast<float>(daylight * daylight * (3.0 - 2.0 * daylight));
 }
 
 void PrototypeWorld::ToggleRange()

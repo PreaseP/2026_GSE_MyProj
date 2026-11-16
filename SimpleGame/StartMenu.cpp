@@ -449,6 +449,10 @@ void StartMenu::Draw(int width, int height, KoreanText& text, KoreanText& largeT
             if (slot.valid)
             {
                 Label(MenuX + 16, y + 56, slot.savedAt, muted);
+                if (slot.endingComplete)
+                {
+                    Label(MenuX + MenuWidth - 115, y + 56, L"엔딩 완료", cyan);
+                }
             }
         }
         else

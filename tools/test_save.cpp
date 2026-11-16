@@ -52,7 +52,9 @@ namespace
     SaveGame::Snapshot RoundTrip(SaveGame& saves, const SaveGame::Snapshot& snapshot)
     {
         assert(saves.Request(0, snapshot));
-        assert(Complete(saves).success);
+        const auto result = Complete(saves);
+        assert(result.success && result.info.endingComplete == snapshot.quests.EndingComplete());
+        assert(saves.Slots()[0].endingComplete == snapshot.quests.EndingComplete());
         SaveGame::Snapshot loaded;
         std::wstring error;
         assert(saves.Load(0, loaded, error));
@@ -63,6 +65,7 @@ namespace
         assert(loaded.quests.Data().house == snapshot.quests.Data().house);
         assert(loaded.quests.Data().story == snapshot.quests.Data().story);
         assert(loaded.quests.Data().mayorHealth == snapshot.quests.Data().mayorHealth);
+        assert(loaded.cityCycleMinutes == snapshot.cityCycleMinutes);
         assert(loaded.area == snapshot.area);
         if (snapshot.area != Interior::Area::Outside)
         {
@@ -143,6 +146,7 @@ namespace
         SaveGame::Snapshot game;
         game.society.Reset(321);
         game.quests.Reset(game.society);
+        game.quests.PinClient(game.society);
         game.seed = 321;
         game.town = L"새벽 정비촌";
         game.savedAt = L"2026/10/23 14:20";
@@ -152,8 +156,20 @@ namespace
         assert(!game.quests.ObjectVisible(Object::Girl) && !game.quests.ObjectVisible(Object::Wreck));
         assert(!game.quests.ClientMarker(0) && !game.quests.DroneInteractable());
         WorldSociety::Position guide;
-        assert(!game.quests.GuideTarget(game.society, guide));
+        const auto initialClient = game.quests.Data().client;
+        assert(game.society.FindPerson(initialClient)->home == 1);
+        assert(game.quests.GuideTarget(game.society, guide));
+        assert(game.society.TownAt(guide) == 1 &&
+               WorldSociety::Distance(guide, game.society.Player().position) > 2000);
+        const auto anchor = guide;
+        for (int i = 0; i < 35; ++i)
+        {
+            game.society.Update(.1f);
+        }
+        assert(WorldSociety::Distance(game.society.FindPerson(initialClient)->position, anchor) == 0);
         game = RoundTrip(saves, game);
+        game.quests.PinClient(
+            game.society); // Restoring a live world derives the anchor from the saved client ID.
         const auto clientId = game.quests.Data().client;
         const auto idle = game.quests.Data();
         game.society.Player().position = game.quests.DronePosition(game.society);
@@ -169,6 +185,7 @@ namespace
         assert(!game.quests.Accept(game.society, clientId, true));
         assert(game.quests.AdvanceOpening() && game.quests.Data().story == Story::Work);
         assert(game.quests.ClientMarker(clientId));
+        assert(game.quests.GuideTarget(game.society, guide) && WorldSociety::Distance(guide, anchor) == 0);
         assert(!game.quests.Accept(game.society, 0, true));
         assert(!game.quests.Accept(game.society, clientId, false));
         client.gold = 0;
@@ -527,6 +544,7 @@ namespace
         const auto worldTime = game.society.Time();
         const auto population = game.society.People().size();
         assert(inspectCore(true));
+        game.cityCycleMinutes = 973.5;
         game = RoundTrip(saves, game);
         assert(game.quests.Data().story == Story::ProjectEnded && game.quests.Data().mayorHealth == 0);
         assert(game.quests.ObjectVisible(Object::Mayor));
@@ -538,6 +556,17 @@ namespace
         assert(passage.ValidReturn(game.society.Player().position));
         assert(game.society.Time() == worldTime && game.society.People().size() == population);
         assert(game.quests.CanEnter(Area::Facility) && !game.quests.GuideTarget(game.society, guide));
+        saves.Initialize();
+        assert(saves.Slots()[0].endingComplete);
+        auto ended = Json::parse(Read(first));
+        auto legacyEnded = ended;
+        legacyEnded.erase("cityCycleMinutes");
+        Write(third, legacyEnded.dump());
+        SaveGame::Snapshot oldEnding;
+        assert(saves.Load(2, oldEnding, error) && oldEnding.quests.EndingComplete() &&
+               oldEnding.cityCycleMinutes == 0);
+        ended["cityCycleMinutes"] = 1440;
+        Reject(saves, third, ended);
 
         QuestJournal invalid;
         auto state = game.quests.Data();

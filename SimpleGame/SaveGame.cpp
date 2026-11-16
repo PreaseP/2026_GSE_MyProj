@@ -218,7 +218,12 @@ void SaveGame::Initialize()
             std::wstring error;
             if (Load(i, snapshot, error))
             {
-                slots[i] = {true, true, snapshot.town, snapshot.savedAt, snapshot.timestamp};
+                slots[i] = {true,
+                            true,
+                            snapshot.town,
+                            snapshot.savedAt,
+                            snapshot.timestamp,
+                            snapshot.quests.EndingComplete()};
             }
         }
     }
@@ -373,6 +378,11 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
     if (quest.story == QuestJournal::StoryPhase::MayorConfronted)
     {
         data["quests"][0]["mayorHealth"] = quest.mayorHealth;
+    }
+    if (snapshot.quests.EndingComplete())
+    {
+        Require(snapshot.cityCycleMinutes >= 0 && snapshot.cityCycleMinutes < 1440);
+        data["cityCycleMinutes"] = snapshot.cityCycleMinutes;
     }
     Require(ValidStage(snapshot));
     const auto room = Interior::Find(snapshot.area);
@@ -709,6 +719,12 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
         }
         Require(snapshot.quests.Restore(saved, s));
     }
+    if (j.contains("cityCycleMinutes"))
+    {
+        Scalar(j.at("cityCycleMinutes"), snapshot.cityCycleMinutes);
+        Require(snapshot.quests.EndingComplete() && snapshot.cityCycleMinutes >= 0 &&
+                snapshot.cityCycleMinutes < 1440);
+    }
     if (version == 3)
     {
         const auto& stage = j.at("stage");
@@ -807,7 +823,12 @@ void SaveGame::Write(int slot, Snapshot snapshot)
         Decode(bytes);
         CommitFile(Path(slot), bytes);
         result.success = true;
-        result.info = {true, true, snapshot.town, snapshot.savedAt, snapshot.timestamp};
+        result.info = {true,
+                       true,
+                       snapshot.town,
+                       snapshot.savedAt,
+                       snapshot.timestamp,
+                       snapshot.quests.EndingComplete()};
         result.message = L"슬롯 " + std::to_wstring(slot + 1) + L" 저장 완료";
     }
     catch (const std::exception&)

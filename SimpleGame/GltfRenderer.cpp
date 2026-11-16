@@ -35,6 +35,7 @@ GltfRenderer::GltfRenderer()
     projection = uniform("u_Projection");
     camera = uniform("u_Camera");
     linearOutput = uniform("u_LinearOutput");
+    daylightLocation = uniform("u_Daylight");
     revealEnabled = uniform("u_RevealEnabled");
     revealFocus = uniform("u_RevealFocus");
     pointerReveal = uniform("u_PointerReveal");
@@ -344,7 +345,7 @@ catch (const std::exception& error)
 }
 
 void GltfRenderer::Flush(float cameraX, float cameraY, float projectionX, float projectionY, bool linear,
-                         bool reveal, Gltf::Vec4 focus, bool revealPointer, Gltf::Vec4 ray,
+                         float daylight, bool reveal, Gltf::Vec4 focus, bool revealPointer, Gltf::Vec4 ray,
                          std::uint64_t& calls, RenderMetrics& metrics)
 {
     if (!Ready())
@@ -358,6 +359,7 @@ void GltfRenderer::Flush(float cameraX, float cameraY, float projectionX, float 
     glUniform2f(projection, projectionX, projectionY);
     glUniform2f(camera, cameraX, cameraY);
     glUniform1i(linearOutput, linear ? 1 : 0);
+    glUniform1f(daylightLocation, daylight);
     glUniform1i(revealEnabled, reveal ? 1 : 0);
     glUniform3f(revealFocus, focus[0] - cameraX, focus[1] - cameraY, focus[2]);
     glUniform1i(pointerReveal, revealPointer ? 1 : 0);

@@ -98,6 +98,8 @@ void WorldSociety::Reset(unsigned seed)
     pk = false;
     tradingTarget = 0;
     conversationTarget = 0;
+    questClient = 0;
+    questClientReserve = 0;
     Person player;
     player.id = nextId++;
     player.name = L"현장 요원";
@@ -1044,6 +1046,40 @@ void WorldSociety::MoveCrowd(Person& person, float dt)
     }
 }
 
+WorldSociety::Position WorldSociety::QuestClientPosition(int town) const
+{
+    const auto center = towns[town].position;
+    return {center.x, center.y + 20};
+}
+
+void WorldSociety::PinQuestClient(std::uint64_t id, int reserve)
+{
+    questClient = id;
+    questClientReserve = reserve;
+    for (auto& person : people)
+    {
+        if (person.id != id)
+        {
+            continue;
+        }
+        if (person.migrationTarget >= 0 || person.reservedHouse >= 0)
+        {
+            CancelMigration(person);
+        }
+        person.position = person.previousPosition = person.destination = QuestClientPosition(person.home);
+        person.activity = Activity::Rest;
+        person.behavior = {};
+        person.movement = {};
+        person.hostile = person.selfDefense = 0;
+        // Older saves may have spent the fee while the client was still simulating normal work.
+        auto& town = towns[person.home];
+        const int funding = (std::min)(town.gold, (std::max)(0, reserve - person.gold));
+        town.gold -= funding;
+        person.gold += funding;
+        break;
+    }
+}
+
 void WorldSociety::Die(Person& victim, Person& killer)
 {
     if (!victim.alive)
@@ -1055,9 +1091,11 @@ void WorldSociety::Die(Person& victim, Person& killer)
     victim.activity = Activity::Dead;
     victim.deadTime = 0;
     ++killer.kills;
-    killer.gold += victim.gold;
+    const int reserve = victim.id == questClient ? (std::min)(victim.gold, questClientReserve) : 0;
+    killer.gold += victim.gold - reserve;
     killer.cargo += victim.cargo + (victim.job == Job::Machine ? 2 : 0);
-    victim.gold = victim.cargo = 0;
+    victim.gold = reserve;
+    victim.cargo = 0;
     if (killer.job != Job::Player)
     {
         killer.maxHealth = (std::min)(180.0f, killer.maxHealth + 2);
@@ -1121,7 +1159,7 @@ void WorldSociety::Revive(Person& person)
     CancelMigration(person);
     person.alive = true;
     person.health = person.maxHealth;
-    person.position = HomePosition(person);
+    person.position = person.id == questClient ? QuestClientPosition(person.home) : HomePosition(person);
     if (person.job == Job::Machine)
     {
         person.position = HuntingGround(person.home);
@@ -1140,7 +1178,7 @@ void WorldSociety::Revive(Person& person)
             other.selfDefense = 0;
         }
     }
-    person.activity = Activity::Travel;
+    person.activity = person.id == questClient ? Activity::Rest : Activity::Travel;
     ++respawns;
     person.cooldown = 1;
     if (person.job != Job::Machine)
@@ -1159,7 +1197,8 @@ void WorldSociety::Step(float dt, bool playerOutside)
         economyTimer -= 10;
         for (auto& resident : people)
         {
-            if (resident.job != Job::Player && resident.job != Job::Machine && resident.gold > 0)
+            const int reserve = resident.id == questClient ? questClientReserve : 0;
+            if (resident.job != Job::Player && resident.job != Job::Machine && resident.gold > reserve)
             {
                 --resident.gold;
                 ++towns[resident.home].gold;
@@ -1188,6 +1227,11 @@ void WorldSociety::Step(float dt, bool playerOutside)
             {
                 person.health = (std::min)(person.maxHealth, person.health + dt * 2);
             }
+            continue;
+        }
+        if (person.id == questClient)
+        {
+            person.hostile = person.selfDefense = 0;
             continue;
         }
         const bool interactionHold = (person.id == tradingTarget || person.id == conversationTarget) &&
