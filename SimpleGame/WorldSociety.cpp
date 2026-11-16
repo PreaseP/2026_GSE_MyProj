@@ -1290,8 +1290,8 @@ void WorldSociety::Step(float dt, bool playerOutside)
             {
                 continue;
             }
-            const bool machineEnemy =
-                person.job == Job::Machine && other.job != Job::Machine && TownAt(other.position) < 0;
+            const bool machineEnemy = person.job == Job::Machine && other.job != Job::Machine &&
+                                      CrowdStreet(other.position) && TownAt(other.position) < 0;
             const bool hunting =
                 person.job != Job::Machine && person.activity == Activity::Hunt && other.job == Job::Machine;
             const bool raiding = person.activity == Activity::Raid && other.job != Job::Machine &&
@@ -1372,7 +1372,15 @@ void WorldSociety::Step(float dt, bool playerOutside)
             else
             {
                 Position chase = target->position;
-                chase.y = 32 + std::round((chase.y - 32) / 384) * 384;
+                const double roadX = Road(chase.x), roadY = Road(chase.y);
+                if (std::abs(chase.x - roadX) < std::abs(chase.y - roadY))
+                {
+                    chase.x = roadX;
+                }
+                else
+                {
+                    chase.y = roadY;
+                }
                 Move(person, chase, dt, false);
             }
             continue;

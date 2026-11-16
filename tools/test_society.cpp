@@ -182,10 +182,41 @@ void CheckDelayedNews()
     }
 }
 
+void CheckMachineAttack()
+{
+    Society society;
+    society.Reset(123);
+    for (const auto& entry : society.People())
+    {
+        auto& person = const_cast<Society::Person&>(entry);
+        person.position = {10000.0 + person.id * 200, 10000};
+    }
+
+    auto& machine = const_cast<Society::Person&>(society.People()[31]);
+    auto& target = const_cast<Society::Person&>(society.People()[1]);
+    auto& offStreet = const_cast<Society::Person&>(society.People()[2]);
+    machine.position = society.HuntingGround(machine.home);
+    const auto origin = machine.position;
+    target.position = target.destination = {origin.x, origin.y + 110};
+    offStreet.position = offStreet.destination = {origin.x + 50, origin.y + 50};
+    target.activity = offStreet.activity = Society::Activity::Reflect;
+    target.actionTime = offStreet.actionTime = 10;
+
+    // A closer resident outside the street must not block pursuit of the reachable resident.
+    for (int tick = 0; tick < 10; ++tick)
+    {
+        society.Update(.1f);
+    }
+    assert(machine.position.y > origin.y);
+    assert(target.health == target.maxHealth - 3);
+    assert(offStreet.health == offStreet.maxHealth);
+}
+
 int main()
 {
     CheckSmoothMovement();
     CheckDelayedNews();
+    CheckMachineAttack();
     const auto clear = [](Society::Position, Society::Position)
     {
         return true;
