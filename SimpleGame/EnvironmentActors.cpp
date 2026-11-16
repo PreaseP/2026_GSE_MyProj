@@ -292,23 +292,6 @@ void AddStreetLightGeometry(GeometryActor& actor)
     Floor(actor, -14, -9, 25, 18, -.35, Color(.075f, .16f, .20f));
 }
 
-void AddSkybridgeGeometry(GeometryActor& actor, double fromX, double toX, double y, Color neon)
-{
-    const double length = toX - fromX;
-    actor.AddBox(fromX, y, 58, length, 12, 3, Color(.10f, .17f, .22f));
-    actor.AddBox(fromX, y, 61, length, 1, 12, Color(.08f, .18f, .24f));
-    actor.AddBox(fromX, y + 11, 61, length, 1, 12, Color(.08f, .18f, .24f));
-    actor.AddBox(fromX, y + 11.1, 64, length, .7, 1, neon.Glow(1.8f));
-    actor.AddBox(fromX, y, 74, length, 12, 2, Color(.13f, .20f, .25f));
-    for (double x = fromX + 4; x < toX; x += 12)
-    {
-        actor.AddBox(x, y + 11.2, 61, 1, .5, 13, Color(.18f, .26f, .31f));
-    }
-    // Service conduits hang above the interior alley, away from the street grid.
-    actor.AddBox(fromX, y + 4, 48, length, 2, 2, Color(.22f, .23f, .25f));
-    actor.AddBox(fromX, y + 7, 45, length, 1.5, 1.5, Color(.12f, .21f, .24f));
-}
-
 void AddTerrainGeometry(GeometryActor& actor, bool plaza, std::uint64_t style)
 {
     const Color accent = style % 2 ? Cyan : Pink;

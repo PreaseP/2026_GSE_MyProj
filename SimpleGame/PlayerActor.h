@@ -26,7 +26,7 @@ protected:
 private:
     PlayerStats stats;
     float horizontal = 0, vertical = 0;
-    bool running = false;
+    bool running = false, moved = false;
 };
 
 class AutoWeaponActor : public Actor

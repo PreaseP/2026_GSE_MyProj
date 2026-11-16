@@ -103,4 +103,3 @@ private:
 
 void AddTerrainGeometry(GeometryActor& actor, bool plaza, std::uint64_t style = 0);
 void AddStreetLightGeometry(GeometryActor& actor);
-void AddSkybridgeGeometry(GeometryActor& actor, double fromX, double toX, double y, Color neon);

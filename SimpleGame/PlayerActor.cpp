@@ -17,6 +17,7 @@ void PlayerActor::SetInput(float x, float y, bool sprint)
     horizontal = x;
     vertical = y;
     running = sprint;
+    moved = false;
 }
 
 void PlayerActor::OnUpdate(float dt, ActorContext& context)
@@ -31,9 +32,11 @@ void PlayerActor::OnUpdate(float dt, ActorContext& context)
     const double length = std::sqrt(dx * dx + dy * dy);
     if (length > 0)
     {
-        Point position = WorldPosition();
+        const Point start = WorldPosition();
+        Point position = start;
         const double travel = (running ? 205 : WalkSpeed) * dt * (std::min)(1.0, length);
         context.world.MoveActor(position.x, position.y, dx / length * travel, dy / length * travel, 8);
+        moved = position.x != start.x || position.y != start.y;
         SetWorldPosition(position);
     }
     if (!context.world.Indoors())
@@ -186,8 +189,9 @@ void PlayerActor::OnDraw(RenderContext& context) const
 {
     auto& r = context.renderer;
     const Point p = WorldPosition();
+    const char* clip = moved && !stats.IsDown() ? (running ? "Run" : "Walk") : "Idle";
     if (r.DrawCharacter(context.world.Society().Player().id, static_cast<int>(WorldSociety::Job::Player), p,
-                        context.world.VisualTime(), context.world.Society().Player().incarnation))
+                        context.world.VisualTime(), context.world.Society().Player().incarnation, clip))
     {
         return;
     }

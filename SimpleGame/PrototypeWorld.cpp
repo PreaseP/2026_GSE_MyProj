@@ -21,6 +21,7 @@ namespace
     constexpr int AlleyCueSampleCount = 4480;
     constexpr float MayorAttackDelay = 1.25f, MayorWarningDuration = .95f;
     constexpr double MayorPulseRadius = 32;
+    constexpr double SingleStoryHeight = 60;
 
     void DrawStoryGirl(Renderer& renderer, WorldSociety::Position p, double time)
     {
@@ -126,6 +127,9 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
                         return key == Key{x, y};
                     });
     const bool plaza = townHub || (district < 0 && seed % 7 == 0);
+    const auto passageGate = Interior::Passage().entrance;
+    const bool passageChunk = key == Key{static_cast<std::int64_t>(std::floor(passageGate.x / ChunkSize)),
+                                         static_cast<std::int64_t>(std::floor(passageGate.y / ChunkSize))};
     auto& root = scene.Spawn<Actor>(terrainRoot, "Chunk");
     root.SetLocalPosition(
         {static_cast<double>(key.first) * ChunkSize, static_cast<double>(key.second) * ChunkSize, 0});
@@ -140,7 +144,6 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
         ground.AddBox(gate.x - 17, gate.y - 5, .4, 34, 10, 1, cyan.Glow(1.5f));
         ground.AddBox(gate.x - 14, 89, 38, 28, 2, 5, cyan.Glow(1.5f));
     }
-    Point bridgeEnds[2];
     for (int j = 0; j < 2; ++j)
     {
         for (int i = 0; i < 2; ++i)
@@ -167,20 +170,18 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
                     break;
                 }
             }
+            // Keep the building behind the entrance lane and leave the other non-residential town lots open.
+            const bool entranceLot = (townHub || passageChunk) && i == 1 && j == 0;
+            if (!residence && !entranceLot && (district >= 0 || i != j))
+            {
+                continue;
+            }
             const double w = residence ? 90 : 76 + static_cast<int>(buildingSeed % 28);
             const double d = residence ? 84 : 72 + static_cast<int>((buildingSeed >> 8) % 32);
-            const bool tower = district < 0 && !plaza && i == 0 && j == 0;
-            const double h =
-                residence ? (residence->id % 4 == 0 ? 50 : 98)
-                : tower   ? 210 + static_cast<int>((buildingSeed >> 16) % 70)
-                          : 96 + static_cast<int>((buildingSeed >> 16) % (district >= 0 || plaza ? 65 : 90));
             const float tone = static_cast<float>((buildingSeed >> 24) % 8) * .006f;
-            // One large ad per chunk; town lots stay lower around the player/NPC hub.
-            const bool billboard = !residence && j == 0 && i == (plaza ? 1 : 0);
             auto& building = scene.Spawn<BuildingActor>(
-                cached.Id(), w, d, h, Color(.065f + tone, .10f + tone, .14f + tone),
-                buildingSeed % 2 ? cyan : pink, buildingSeed, billboard);
-            // Separate lots preserve the original 24-unit minimum foundation gap.
+                cached.Id(), w, d, SingleStoryHeight, Color(.065f + tone, .10f + tone, .14f + tone),
+                buildingSeed % 2 ? cyan : pink, buildingSeed, false);
             building.SetLocalPosition(lot);
             building.UseBuildingAsset(residence ? "housing" : "buildings", static_cast<size_t>(buildingSeed),
                                       residence && residence->entrance.y > residence->position.y + d);
@@ -190,15 +191,8 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
                                  residence->entrance.y - key.second * ChunkSize, 0};
                 ground.AddBox(gate.x - 7, gate.y - 1, 0, 14, 2, 2, cyan.Glow(.7f));
             }
-            if (j == 1)
-            {
-                bridgeEnds[i] = {lot.x + (i == 0 ? w - 14 : 14), lot.y + 28, 0};
-            }
         }
     }
-    auto& bridge = scene.Spawn<GeometryActor>(cached.Id(), "Skybridge");
-    AddSkybridgeGeometry(bridge, bridgeEnds[0].x, bridgeEnds[1].x,
-                         (std::max)(bridgeEnds[0].y, bridgeEnds[1].y), seed % 2 ? cyan : pink);
     const Point lampPositions[] = {{57, 105, 0}, {265, 57, 0}, {57, 289, 0}, {373, 265, 0}};
     for (const auto position : lampPositions)
     {
