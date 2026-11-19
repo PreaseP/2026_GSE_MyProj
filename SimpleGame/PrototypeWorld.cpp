@@ -4,7 +4,6 @@
 #include "EnvironmentActors.h"
 #include "HudActor.h"
 #include "CpuScopeTimer.h"
-#include "SocietyView.h"
 #include "ActorDrawing.h"
 #include "CombatActors.h"
 #include <Windows.h>
@@ -827,7 +826,7 @@ void PrototypeWorld::Draw(Renderer& renderer) const
         }
         return;
     }
-    DrawSociety(renderer, *this);
+    DrawSociety(renderer);
     if (quests.CanEnter(Interior::Area::Inspection))
     {
         const auto gate = Interior::Inspection().entrance;

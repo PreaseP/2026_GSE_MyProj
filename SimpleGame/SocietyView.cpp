@@ -1,5 +1,4 @@
 #include "stdafx.h"
-#include "SocietyView.h"
 #include "PrototypeWorld.h"
 #include "ActorDrawing.h"
 #include <cmath>
@@ -26,11 +25,10 @@ namespace
     }
 } // namespace
 
-void DrawSociety(Renderer& renderer, const PrototypeWorld& world)
+void PrototypeWorld::DrawSociety(Renderer& renderer) const
 {
-    const auto& society = world.Society();
-    const WorldSociety::Position camera{world.CameraX(), world.CameraY()};
-    const double view = (renderer.Width() + renderer.Height()) / world.Scale();
+    const WorldSociety::Position camera{cameraX, cameraY};
+    const double view = (renderer.Width() + renderer.Height()) / zoom;
     for (const auto& town : society.Towns())
     {
         if (WorldSociety::Distance(camera, town.position) > view)
@@ -97,7 +95,7 @@ void DrawSociety(Renderer& renderer, const PrototypeWorld& world)
         if (person.job != WorldSociety::Job::Player)
         {
             const Color color = JobColor(person.job);
-            if (!renderer.DrawCharacter(person.id, static_cast<int>(person.job), p, world.VisualTime(),
+            if (!renderer.DrawCharacter(person.id, static_cast<int>(person.job), p, visualTime,
                                         person.incarnation))
             {
                 renderer.DrawModel(

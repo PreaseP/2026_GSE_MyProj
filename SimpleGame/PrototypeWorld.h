@@ -198,6 +198,7 @@ private:
     ActorId BuildInterior(Interior::Area roomArea);
     void SetInterior(Interior::Area roomArea, WorldSociety::Position position);
     bool UpdateMayorFight(float dt);
+    void DrawSociety(Renderer& renderer) const;
     void DrawMayorFight(Renderer& renderer) const;
     void ResetMayorFightEffects();
     bool Blocked(double x, double y, double radius = 8) const;

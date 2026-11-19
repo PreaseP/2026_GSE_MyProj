@@ -42,7 +42,6 @@
     <ClInclude Include="StartMenu.h"><Filter>게임 시작과 메뉴</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="BehaviorTree.h"><Filter>월드와 마을</Filter></ClInclude>
     <ClInclude Include="InteriorStage.h"><Filter>월드와 마을</Filter></ClInclude>
     <ClCompile Include="NavigationField.cpp"><Filter>월드와 마을</Filter></ClCompile>
     <ClInclude Include="NavigationField.h"><Filter>월드와 마을</Filter></ClInclude>
@@ -51,7 +50,6 @@
     <ClCompile Include="PrototypeWorld.cpp"><Filter>월드와 마을</Filter></ClCompile>
     <ClInclude Include="PrototypeWorld.h"><Filter>월드와 마을</Filter></ClInclude>
     <ClCompile Include="SocietyView.cpp"><Filter>월드와 마을</Filter></ClCompile>
-    <ClInclude Include="SocietyView.h"><Filter>월드와 마을</Filter></ClInclude>
     <ClCompile Include="WorldSociety.cpp"><Filter>월드와 마을</Filter></ClCompile>
     <ClInclude Include="WorldSociety.h"><Filter>월드와 마을</Filter></ClInclude>
   </ItemGroup>
@@ -120,8 +118,6 @@
     <ClInclude Include="MonitoringPublisher.h"><Filter>성능과 모니터링</Filter></ClInclude>
     <ClCompile Include="MonitoringSnapshot.cpp"><Filter>성능과 모니터링</Filter></ClCompile>
     <ClInclude Include="MonitoringSnapshot.h"><Filter>성능과 모니터링</Filter></ClInclude>
-    <ClCompile Include="ProfileLogWriter.cpp"><Filter>성능과 모니터링</Filter></ClCompile>
-    <ClInclude Include="ProfileLogWriter.h"><Filter>성능과 모니터링</Filter></ClInclude>
     <ClInclude Include="RenderMetrics.h"><Filter>성능과 모니터링</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -129,7 +125,6 @@
     <ClInclude Include="RuntimeFiles.h"><Filter>실행 환경</Filter></ClInclude>
     <ClCompile Include="stdafx.cpp"><Filter>실행 환경</Filter></ClCompile>
     <ClInclude Include="stdafx.h"><Filter>실행 환경</Filter></ClInclude>
-    <ClInclude Include="targetver.h"><Filter>실행 환경</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Text Include="..\레벨1_파밍_안내.txt"><Filter>안내 문서</Filter></Text>
