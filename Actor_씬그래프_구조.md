@@ -9,9 +9,7 @@
 | SimpleGame/Actor.h, Actor.cpp | 공통 식별자, 부모 기준 위치, 월드 위치, 활성화·표시 상태, 갱신·그리기 인터페이스 |
 | SimpleGame/SceneGraph.h, SceneGraph.cpp | Actor 소유권, 생성·삭제·부모 변경, 검색, 단계별 갱신과 계층 렌더링 |
 | SimpleGame/PlayerActor.h, PlayerActor.cpp | 플레이어 이동·표시, 자동 무기, 동행 드론, 범위 표시 |
-| SimpleGame/EnemyActor.h, EnemyActor.cpp | 적 이동·피격·공격·표시 |
-| SimpleGame/ProjectileActor.h, ProjectileActor.cpp | 발사체 이동·충돌·표시 |
-| SimpleGame/PickupActor.h, PickupActor.cpp | 아이템 흡인·수집·표시 |
+| SimpleGame/CombatActors.h, CombatActors.cpp | 적 이동·피격·공격, 발사체 충돌, 전리품 흡인·수집과 표시 |
 | SimpleGame/EnvironmentActors.h, EnvironmentActors.cpp | 정적 메시 그룹, 건물, 지면, 가로등과 동적 장식 |
 | SimpleGame/HudActor.h, HudActor.cpp | 한글 HUD. 후처리 합성 뒤 Overlay 단계에서 표시 |
 | SimpleGame/PlayerStats.h, PlayerStats.cpp | 경험치, 성장, 체력, 공격력, 사거리, 자석 지속 시간 |
@@ -49,7 +47,7 @@ SceneGraph
 ## 생성과 제어
 
 ```cpp
-#include "PickupActor.h"
+#include "CombatActors.h"
 
 SceneGraph& scene = world.Scene();
 const ActorId parent = world.CombatRoot();

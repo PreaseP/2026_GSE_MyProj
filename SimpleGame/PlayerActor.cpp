@@ -1,8 +1,7 @@
 #include "stdafx.h"
 #include "PlayerActor.h"
 #include "PrototypeWorld.h"
-#include "EnemyActor.h"
-#include "ProjectileActor.h"
+#include "CombatActors.h"
 #include "ActorDrawing.h"
 #include <algorithm>
 

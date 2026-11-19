@@ -240,9 +240,7 @@
     <ClInclude Include="PlayerStats.h" />
     <ClInclude Include="NavigationField.h" />
     <ClInclude Include="PlayerActor.h" />
-    <ClInclude Include="EnemyActor.h" />
-    <ClInclude Include="ProjectileActor.h" />
-    <ClInclude Include="PickupActor.h" />
+    <ClInclude Include="CombatActors.h" />
     <ClInclude Include="EnvironmentActors.h" />
     <ClInclude Include="HudActor.h" />
     <ClInclude Include="GameEvents.h" />
@@ -252,9 +250,7 @@
     <ClCompile Include="PlayerStats.cpp" />
     <ClCompile Include="NavigationField.cpp" />
     <ClCompile Include="PlayerActor.cpp" />
-    <ClCompile Include="EnemyActor.cpp" />
-    <ClCompile Include="ProjectileActor.cpp" />
-    <ClCompile Include="PickupActor.cpp" />
+    <ClCompile Include="CombatActors.cpp" />
     <ClCompile Include="EnvironmentActors.cpp" />
     <ClCompile Include="HudActor.cpp" />
   </ItemGroup>

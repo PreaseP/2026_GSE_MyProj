@@ -2,8 +2,7 @@
 #include "LevelOne.h"
 #include "PrototypeWorld.h"
 #include "PlayerActor.h"
-#include "EnemyActor.h"
-#include "PickupActor.h"
+#include "CombatActors.h"
 #include <algorithm>
 #include <cmath>
 #include <sstream>

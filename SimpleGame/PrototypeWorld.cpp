@@ -6,7 +6,7 @@
 #include "CpuScopeTimer.h"
 #include "SocietyView.h"
 #include "ActorDrawing.h"
-#include "ProjectileActor.h"
+#include "CombatActors.h"
 #include <Windows.h>
 #include <mmsystem.h>
 #include <algorithm>

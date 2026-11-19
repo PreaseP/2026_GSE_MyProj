@@ -1,239 +1,138 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="소스 파일">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    <Filter Include="게임 시작과 메뉴">
+      <UniqueIdentifier>{75798646-90F0-546F-A993-5ACBCA86AA44}</UniqueIdentifier>
     </Filter>
-    <Filter Include="헤더 파일">
-      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
-      <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
+    <Filter Include="월드와 마을">
+      <UniqueIdentifier>{E816E5F0-05FB-54DC-95F7-E46210C8D35E}</UniqueIdentifier>
     </Filter>
-    <Filter Include="리소스 파일">
-      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
-      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
+    <Filter Include="액터와 전투">
+      <UniqueIdentifier>{EBD6FE79-590F-5A7F-AD3F-45DD56A6588E}</UniqueIdentifier>
     </Filter>
-    <Filter Include="소스 파일\Shaders">
-      <UniqueIdentifier>{aa86e47f-445f-4440-9a76-173363b46c4e}</UniqueIdentifier>
+    <Filter Include="퀘스트와 상호작용">
+      <UniqueIdentifier>{E21D2F48-D9A4-5D65-A8D3-69B31013DB92}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="저장">
+      <UniqueIdentifier>{D0A9F8FD-3CA0-520B-8145-A2668E18EA13}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="렌더링과 모델">
+      <UniqueIdentifier>{11D096C3-5953-5302-822D-3629C3CCE394}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="셰이더">
+      <UniqueIdentifier>{B3D974D2-C0EE-57C8-B07E-5E86B4BCAE35}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="성능과 모니터링">
+      <UniqueIdentifier>{D84CD555-3240-5484-A334-4AD026988D14}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="실행 환경">
+      <UniqueIdentifier>{48930C30-F18E-53F6-8706-7047CADA1973}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="안내 문서">
+      <UniqueIdentifier>{93818EDA-DE75-5812-83BC-CC9AAD19313F}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <Text Include="..\프로토타입_실행안내.txt" />
-    <Text Include="..\레벨1_파밍_안내.txt" />
+    <ClCompile Include="HudActor.cpp"><Filter>게임 시작과 메뉴</Filter></ClCompile>
+    <ClInclude Include="HudActor.h"><Filter>게임 시작과 메뉴</Filter></ClInclude>
+    <ClCompile Include="KoreanText.cpp"><Filter>게임 시작과 메뉴</Filter></ClCompile>
+    <ClInclude Include="KoreanText.h"><Filter>게임 시작과 메뉴</Filter></ClInclude>
+    <ClCompile Include="SimpleGame.cpp"><Filter>게임 시작과 메뉴</Filter></ClCompile>
+    <ClCompile Include="StartMenu.cpp"><Filter>게임 시작과 메뉴</Filter></ClCompile>
+    <ClInclude Include="StartMenu.h"><Filter>게임 시작과 메뉴</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="stdafx.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClInclude Include="targetver.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClInclude Include="Renderer.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClInclude Include="ShaderProgram.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClInclude Include="PrototypeWorld.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClInclude Include="LevelOne.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClInclude Include="KoreanText.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
+    <ClInclude Include="BehaviorTree.h"><Filter>월드와 마을</Filter></ClInclude>
+    <ClInclude Include="InteriorStage.h"><Filter>월드와 마을</Filter></ClInclude>
+    <ClCompile Include="NavigationField.cpp"><Filter>월드와 마을</Filter></ClCompile>
+    <ClInclude Include="NavigationField.h"><Filter>월드와 마을</Filter></ClInclude>
+    <ClCompile Include="NpcBehavior.cpp"><Filter>월드와 마을</Filter></ClCompile>
+    <ClInclude Include="NpcBehavior.h"><Filter>월드와 마을</Filter></ClInclude>
+    <ClCompile Include="PrototypeWorld.cpp"><Filter>월드와 마을</Filter></ClCompile>
+    <ClInclude Include="PrototypeWorld.h"><Filter>월드와 마을</Filter></ClInclude>
+    <ClCompile Include="SocietyView.cpp"><Filter>월드와 마을</Filter></ClCompile>
+    <ClInclude Include="SocietyView.h"><Filter>월드와 마을</Filter></ClInclude>
+    <ClCompile Include="WorldSociety.cpp"><Filter>월드와 마을</Filter></ClCompile>
+    <ClInclude Include="WorldSociety.h"><Filter>월드와 마을</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="stdafx.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="SimpleGame.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="Renderer.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="ShaderProgram.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="PrototypeWorld.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="LevelOne.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="KoreanText.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="StartMenu.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="SaveGame.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="SaveGameWorld.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="WorldInteraction.cpp"><Filter>소스 파일</Filter></ClCompile>
-    <ClCompile Include="WorldInteractionView.cpp"><Filter>소스 파일</Filter></ClCompile>
-    <ClCompile Include="InteractionPath.cpp"><Filter>소스 파일</Filter></ClCompile>
-    <ClCompile Include="NpcInteraction.cpp"><Filter>소스 파일</Filter></ClCompile>
-    <ClCompile Include="QuestJournal.cpp"><Filter>소스 파일</Filter></ClCompile>
-    <ClCompile Include="NpcBehavior.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="Actor.cpp"><Filter>액터와 전투</Filter></ClCompile>
+    <ClInclude Include="Actor.h"><Filter>액터와 전투</Filter></ClInclude>
+    <ClInclude Include="ActorDrawing.h"><Filter>액터와 전투</Filter></ClInclude>
+    <ClCompile Include="CombatActors.cpp"><Filter>액터와 전투</Filter></ClCompile>
+    <ClInclude Include="CombatActors.h"><Filter>액터와 전투</Filter></ClInclude>
+    <ClCompile Include="EnvironmentActors.cpp"><Filter>액터와 전투</Filter></ClCompile>
+    <ClInclude Include="EnvironmentActors.h"><Filter>액터와 전투</Filter></ClInclude>
+    <ClInclude Include="GameEvents.h"><Filter>액터와 전투</Filter></ClInclude>
+    <ClCompile Include="LevelOne.cpp"><Filter>액터와 전투</Filter></ClCompile>
+    <ClInclude Include="LevelOne.h"><Filter>액터와 전투</Filter></ClInclude>
+    <ClCompile Include="PlayerActor.cpp"><Filter>액터와 전투</Filter></ClCompile>
+    <ClInclude Include="PlayerActor.h"><Filter>액터와 전투</Filter></ClInclude>
+    <ClCompile Include="PlayerStats.cpp"><Filter>액터와 전투</Filter></ClCompile>
+    <ClInclude Include="PlayerStats.h"><Filter>액터와 전투</Filter></ClInclude>
+    <ClCompile Include="SceneGraph.cpp"><Filter>액터와 전투</Filter></ClCompile>
+    <ClInclude Include="SceneGraph.h"><Filter>액터와 전투</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="InteriorStage.h"><Filter>헤더 파일</Filter></ClInclude>
+    <ClInclude Include="InteractionGeometry.h"><Filter>퀘스트와 상호작용</Filter></ClInclude>
+    <ClCompile Include="InteractionPath.cpp"><Filter>퀘스트와 상호작용</Filter></ClCompile>
+    <ClInclude Include="InteractionPath.h"><Filter>퀘스트와 상호작용</Filter></ClInclude>
+    <ClCompile Include="NpcInteraction.cpp"><Filter>퀘스트와 상호작용</Filter></ClCompile>
+    <ClInclude Include="NpcInteraction.h"><Filter>퀘스트와 상호작용</Filter></ClInclude>
+    <ClCompile Include="QuestJournal.cpp"><Filter>퀘스트와 상호작용</Filter></ClCompile>
+    <ClInclude Include="QuestJournal.h"><Filter>퀘스트와 상호작용</Filter></ClInclude>
+    <ClCompile Include="WorldInteraction.cpp"><Filter>퀘스트와 상호작용</Filter></ClCompile>
+    <ClInclude Include="WorldInteraction.h"><Filter>퀘스트와 상호작용</Filter></ClInclude>
+    <ClCompile Include="WorldInteractionView.cpp"><Filter>퀘스트와 상호작용</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <None Include="Shaders\SolidRect.fs">
-      <Filter>소스 파일\Shaders</Filter>
-    </None>
-    <None Include="Shaders\SolidRect.vs">
-      <Filter>소스 파일\Shaders</Filter>
-    </None>
-    <None Include="Shaders\Fullscreen.vs">
-      <Filter>소스 파일\Shaders</Filter>
-    </None>
-    <None Include="Shaders\Blur.fs">
-      <Filter>소스 파일\Shaders</Filter>
-    </None>
-    <None Include="Shaders\PostProcess.fs">
-      <Filter>소스 파일\Shaders</Filter>
-    </None>
+    <ClCompile Include="SaveGame.cpp"><Filter>저장</Filter></ClCompile>
+    <ClInclude Include="SaveGame.h"><Filter>저장</Filter></ClInclude>
+    <ClCompile Include="SaveGameWorld.cpp"><Filter>저장</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Actor.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClInclude Include="SceneGraph.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClInclude Include="PlayerStats.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClInclude Include="NavigationField.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClInclude Include="PlayerActor.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClInclude Include="EnemyActor.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClInclude Include="ProjectileActor.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClInclude Include="PickupActor.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClInclude Include="EnvironmentActors.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClInclude Include="HudActor.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClInclude Include="GameEvents.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClInclude Include="ActorDrawing.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClCompile Include="Actor.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="SceneGraph.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="PlayerStats.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="NavigationField.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="PlayerActor.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="EnemyActor.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="ProjectileActor.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="PickupActor.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="EnvironmentActors.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="HudActor.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
+    <ClCompile Include="GltfAsset.cpp"><Filter>렌더링과 모델</Filter></ClCompile>
+    <ClInclude Include="GltfAsset.h"><Filter>렌더링과 모델</Filter></ClInclude>
+    <ClCompile Include="GltfRenderer.cpp"><Filter>렌더링과 모델</Filter></ClCompile>
+    <ClInclude Include="GltfRenderer.h"><Filter>렌더링과 모델</Filter></ClInclude>
+    <ClCompile Include="ModelLibrary.cpp"><Filter>렌더링과 모델</Filter></ClCompile>
+    <ClInclude Include="ModelLibrary.h"><Filter>렌더링과 모델</Filter></ClInclude>
+    <ClCompile Include="Renderer.cpp"><Filter>렌더링과 모델</Filter></ClCompile>
+    <ClInclude Include="Renderer.h"><Filter>렌더링과 모델</Filter></ClInclude>
+    <ClCompile Include="RendererMeshCache.cpp"><Filter>렌더링과 모델</Filter></ClCompile>
+    <ClCompile Include="ShaderProgram.cpp"><Filter>렌더링과 모델</Filter></ClCompile>
+    <ClInclude Include="ShaderProgram.h"><Filter>렌더링과 모델</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="FrameProfiler.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClInclude Include="FrameProfiler.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
+    <None Include="Shaders\Blur.fs"><Filter>셰이더</Filter></None>
+    <None Include="Shaders\Fullscreen.vs"><Filter>셰이더</Filter></None>
+    <None Include="Shaders\Gltf.fs"><Filter>셰이더</Filter></None>
+    <None Include="Shaders\Gltf.vs"><Filter>셰이더</Filter></None>
+    <None Include="Shaders\PostProcess.fs"><Filter>셰이더</Filter></None>
+    <None Include="Shaders\SolidRect.fs"><Filter>셰이더</Filter></None>
+    <None Include="Shaders\SolidRect.vs"><Filter>셰이더</Filter></None>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="RenderMetrics.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClInclude Include="RuntimeFiles.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClCompile Include="RuntimeFiles.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="RendererMeshCache.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
+    <ClInclude Include="CpuScopeTimer.h"><Filter>성능과 모니터링</Filter></ClInclude>
+    <ClCompile Include="FrameProfiler.cpp"><Filter>성능과 모니터링</Filter></ClCompile>
+    <ClInclude Include="FrameProfiler.h"><Filter>성능과 모니터링</Filter></ClInclude>
+    <ClCompile Include="MonitoringPublisher.cpp"><Filter>성능과 모니터링</Filter></ClCompile>
+    <ClInclude Include="MonitoringPublisher.h"><Filter>성능과 모니터링</Filter></ClInclude>
+    <ClCompile Include="MonitoringSnapshot.cpp"><Filter>성능과 모니터링</Filter></ClCompile>
+    <ClInclude Include="MonitoringSnapshot.h"><Filter>성능과 모니터링</Filter></ClInclude>
+    <ClCompile Include="ProfileLogWriter.cpp"><Filter>성능과 모니터링</Filter></ClCompile>
+    <ClInclude Include="ProfileLogWriter.h"><Filter>성능과 모니터링</Filter></ClInclude>
+    <ClInclude Include="RenderMetrics.h"><Filter>성능과 모니터링</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="CpuScopeTimer.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
+    <ClCompile Include="RuntimeFiles.cpp"><Filter>실행 환경</Filter></ClCompile>
+    <ClInclude Include="RuntimeFiles.h"><Filter>실행 환경</Filter></ClInclude>
+    <ClCompile Include="stdafx.cpp"><Filter>실행 환경</Filter></ClCompile>
+    <ClInclude Include="stdafx.h"><Filter>실행 환경</Filter></ClInclude>
+    <ClInclude Include="targetver.h"><Filter>실행 환경</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="ProfileLogWriter.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-    <ClCompile Include="ProfileLogWriter.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="WorldSociety.h" />
-    <ClInclude Include="SocietyView.h" />
-    <ClCompile Include="WorldSociety.cpp" />
-    <ClCompile Include="SocietyView.cpp" />
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="MonitoringSnapshot.h"><Filter>헤더 파일</Filter></ClInclude>
-    <ClInclude Include="MonitoringPublisher.h"><Filter>헤더 파일</Filter></ClInclude>
-    <ClCompile Include="MonitoringSnapshot.cpp"><Filter>소스 파일</Filter></ClCompile>
-    <ClCompile Include="MonitoringPublisher.cpp"><Filter>소스 파일</Filter></ClCompile>
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="StartMenu.h"><Filter>헤더 파일</Filter></ClInclude>
-    <ClInclude Include="SaveGame.h"><Filter>헤더 파일</Filter></ClInclude>
-    <ClInclude Include="WorldInteraction.h"><Filter>헤더 파일</Filter></ClInclude>
-    <ClInclude Include="InteractionPath.h"><Filter>헤더 파일</Filter></ClInclude>
-    <ClInclude Include="InteractionGeometry.h"><Filter>헤더 파일</Filter></ClInclude>
-    <ClInclude Include="NpcInteraction.h"><Filter>헤더 파일</Filter></ClInclude>
-    <ClInclude Include="QuestJournal.h"><Filter>헤더 파일</Filter></ClInclude>
-    <ClInclude Include="BehaviorTree.h"><Filter>헤더 파일</Filter></ClInclude>
-    <ClInclude Include="NpcBehavior.h"><Filter>헤더 파일</Filter></ClInclude>
-    <ClInclude Include="GltfAsset.h" />
-    <ClCompile Include="GltfAsset.cpp" />
-    <ClInclude Include="ModelLibrary.h" />
-    <ClCompile Include="ModelLibrary.cpp" />
-    <ClInclude Include="GltfRenderer.h" />
-    <ClCompile Include="GltfRenderer.cpp" />
-    <None Include="Shaders\Gltf.vs" />
-    <None Include="Shaders\Gltf.fs" />
+    <Text Include="..\레벨1_파밍_안내.txt"><Filter>안내 문서</Filter></Text>
+    <Text Include="..\프로토타입_실행안내.txt"><Filter>안내 문서</Filter></Text>
   </ItemGroup>
 </Project>

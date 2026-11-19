@@ -82,7 +82,7 @@ R로 새 훈련을 시작할 수 있습니다. 영속적인 죽음·NPC 전승�
 주요 구현 파일
 SimpleGame/Actor.h, Actor.cpp: 배치 오브젝트 공통 기반.
 SimpleGame/SceneGraph.h, SceneGraph.cpp: 계층, 수명, 갱신과 렌더링 관리.
-SimpleGame/PlayerActor.cpp, EnemyActor.cpp, ProjectileActor.cpp, PickupActor.cpp: 개별 게임 동작.
+SimpleGame/PlayerActor.cpp, CombatActors.cpp: 개별 게임 동작.
 SimpleGame/PlayerStats.cpp, NavigationField.cpp: 성장 수치와 공유 경로 탐색.
 SimpleGame/EnvironmentActors.cpp, HudActor.cpp: 환경과 한글 정보 표시.
 SimpleGame/LevelOne.h, LevelOne.cpp: 적 생성 주기, 처치 보상, 학습 목표와 안내.

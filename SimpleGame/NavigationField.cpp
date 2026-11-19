@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "NavigationField.h"
 #include "PrototypeWorld.h"
-#include "EnemyActor.h"
+#include "CombatActors.h"
 #include "ActorDrawing.h"
 #include "CpuScopeTimer.h"
 #include <chrono>
