@@ -19,7 +19,7 @@ namespace
 {
     constexpr int AlleyCueSampleCount = 4480;
     constexpr float MayorAttackDelay = 1.25f, MayorExposureDuration = 6.0f, MayorDamageMultiplier = 1.5f;
-    constexpr double OrbitalRadius = 32, BeamHalfWidth = 11, ShockRadius = 104;
+    constexpr double OrbitalRadius = 32, BeamHalfWidth = 11;
     constexpr float ShockMovementWindow = .25f;
     constexpr double ShockMovementThreshold = 5;
 
@@ -509,9 +509,9 @@ const wchar_t* PrototypeWorld::MayorAttackWarning() const
         case MayorAttack::Beam:
             return L"직선 사격 · 사선에서 벗어나기";
         case MayorAttack::MoveShock:
-            return L"주황 충격파 · 범위 안에서는 이동";
+            return L"주황 충격파 · 시설 전체 · 이동";
         case MayorAttack::StillShock:
-            return L"파란 충격파 · 범위 안에서는 정지";
+            return L"파란 충격파 · 시설 전체 · 정지";
     }
     return L"";
 }
@@ -558,6 +558,7 @@ bool PrototypeWorld::UpdateMayorFight(float dt)
         {
             disabledMayorRelays = 0;
         }
+        return false;
     }
     const auto mayor = Interior::Mayor();
     const WorldSociety::Position player{PlayerX(), PlayerY()};
@@ -654,7 +655,7 @@ bool PrototypeWorld::UpdateMayorFight(float dt)
             damage = 18;
         }
     }
-    else if (WorldSociety::Distance(player, mayor) <= ShockRadius)
+    else
     {
         const bool moved = mayorShockMovement >= ShockMovementThreshold;
         const bool mustMove = mayorAttack == MayorAttack::MoveShock;
@@ -1073,17 +1074,28 @@ void PrototypeWorld::DrawMayorFight(Renderer& renderer) const
                 const bool orbital = mayorAttack == MayorAttack::Orbital;
                 const Point center =
                     orbital ? Point{mayorAttackTarget.x, mayorAttackTarget.y, .5} : Point{p.x, p.y, .5};
-                const double radius = orbital ? OrbitalRadius : ShockRadius;
-                ActorDrawing::Ring(renderer, center, radius, color);
                 if (orbital)
                 {
-                    const double extent = radius * (impact ? 1 : mayorWarning / mayorWarningDuration);
+                    ActorDrawing::Ring(renderer, center, OrbitalRadius, color);
+                    const double extent = OrbitalRadius * (impact ? 1 : mayorWarning / mayorWarningDuration);
                     renderer.Quad({center.x - extent, center.y, 1}, {center.x, center.y - extent, 1},
                                   {center.x + extent, center.y, 1}, {center.x, center.y + extent, 1},
                                   color * .45f);
                 }
                 else
                 {
+                    const auto& room = Interior::Facility();
+                    const double farX = (std::max)(p.x, room.width - p.x);
+                    const double farY = (std::max)(p.y, room.depth - p.y);
+                    const double radius = std::hypot(farX, farY);
+                    constexpr double inset = 4, border = 2, z = 1;
+                    ActorDrawing::Floor(renderer, inset, inset, room.width - 2 * inset, border, z, color);
+                    ActorDrawing::Floor(renderer, inset, room.depth - inset - border,
+                                        room.width - 2 * inset, border, z, color);
+                    ActorDrawing::Floor(renderer, inset, inset + border, border,
+                                        room.depth - 2 * (inset + border), z, color);
+                    ActorDrawing::Floor(renderer, room.width - inset - border, inset + border, border,
+                                        room.depth - 2 * (inset + border), z, color);
                     const double progress = impact ? 1 : 1 - mayorWarning / mayorWarningDuration;
                     DrawShockFront(renderer, center, radius * progress, color);
                 }
