@@ -218,7 +218,7 @@ bool GltfRenderer::Static(const std::string& id, const Gltf::Matrix& transform, 
 }
 
 bool GltfRenderer::Character(std::uint64_t id, int job, Gltf::Vec4 position, double time,
-                             std::uint64_t incarnation, const std::string& action)
+                             std::uint64_t incarnation, const std::string& action, const char* rigOverride)
 try
 {
     if (failedAnimations.count(id))
@@ -226,7 +226,8 @@ try
         return false;
     }
     const bool monster = job == 4;
-    const std::string rigId = library.Role(monster ? "monsters" : "npc_rig", static_cast<size_t>(id));
+    const std::string rigId =
+        rigOverride ? rigOverride : library.Role(monster ? "monsters" : "npc_rig", static_cast<size_t>(id));
     const auto rig = library.Get(rigId);
     if (!Ready() || !rig || rig->skins.size() != 1)
     {

@@ -35,7 +35,7 @@ public:
     bool Static(const std::string& asset, const Gltf::Matrix& transform, Gltf::Vec4 minimum,
                 Gltf::Vec4 maximum);
     bool Character(std::uint64_t id, int job, Gltf::Vec4 position, double time, std::uint64_t incarnation,
-                   const std::string& action = "");
+                   const std::string& action = "", const char* rigOverride = nullptr);
     void Flush(float cameraX, float cameraY, float projectionX, float projectionY, bool linear,
                float daylight, bool reveal, Gltf::Vec4 focus, bool pointerReveal, Gltf::Vec4 pointerRay,
                std::uint64_t& calls, RenderMetrics& metrics);

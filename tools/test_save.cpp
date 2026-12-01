@@ -75,6 +75,14 @@ namespace
         }
         for (size_t i = 0; i < snapshot.society.People().size(); ++i)
         {
+            const auto& person = snapshot.society.People()[i];
+            const auto& restoredPerson = loaded.society.People()[i];
+            if (person.job == WorldSociety::Job::Machine)
+            {
+                assert(person.monsterKind == restoredPerson.monsterKind &&
+                       person.name == restoredPerson.name);
+                assert(WorldSociety::Distance(person.destination, restoredPerson.destination) == 0);
+            }
             const auto& before = snapshot.society.People()[i].behavior;
             const auto& after = loaded.society.People()[i].behavior;
             assert(before.waiting == after.waiting && before.remaining == after.remaining &&
@@ -768,6 +776,7 @@ int main()
     legacy.erase("quests");
     for (auto& person : legacy["society"]["people"])
     {
+        person.erase("monsterKind");
         person.erase("selfDefense");
         person.erase("behavior");
         person.erase("movement");
@@ -780,6 +789,18 @@ int main()
     assert(!oldVersionOne.quests.Data().rewardGranted && oldVersionOne.quests.Data().escrow == 0);
     for (const auto& person : oldVersionOne.society.People())
     {
+        if (person.job == WorldSociety::Job::Machine)
+        {
+            assert(oldVersionOne.society.TownAt(person.position) < 0);
+            assert(WorldSociety::Distance(person.destination, person.position) == 0);
+            for (const auto& other : oldVersionOne.society.People())
+            {
+                if (other.job == person.job && other.id != person.id)
+                {
+                    assert(WorldSociety::Distance(other.position, person.position) >= 136);
+                }
+            }
+        }
         assert(person.selfDefense == 0);
         assert(person.behavior.remaining == -1 && person.behavior.cycle == 0);
     }

@@ -75,7 +75,7 @@ public:
     std::string AssetRole(const std::string& role, size_t variant = 0) const;
     void SetAssetWorld(std::uint64_t seed);
     bool DrawCharacter(std::uint64_t id, int job, Point position, double time, std::uint64_t incarnation,
-                       const std::string& action = "");
+                       const std::string& action = "", const char* rigOverride = nullptr);
 
     const RenderMetrics& Metrics() const
     {

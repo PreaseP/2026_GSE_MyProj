@@ -95,17 +95,38 @@ void PrototypeWorld::DrawSociety(Renderer& renderer) const
         if (person.job != WorldSociety::Job::Player)
         {
             const Color color = JobColor(person.job);
+            static const char* const monsterRigs[] = {"M07_Wisp", "M04_Hound", "M05_Hauler"};
+            const char* rig = person.job == WorldSociety::Job::Machine
+                                  ? monsterRigs[static_cast<int>(person.monsterKind)]
+                                  : nullptr;
             if (!renderer.DrawCharacter(person.id, static_cast<int>(person.job), p, visualTime,
-                                        person.incarnation))
+                                        person.incarnation, "", rig))
             {
                 renderer.DrawModel(
-                    "society_person_v2_" + std::to_string(static_cast<int>(person.job)), p,
+                    "society_person_v2_" +
+                        (rig ? std::string(rig) : std::to_string(static_cast<int>(person.job))),
+                    p,
                     [&]()
                     {
                         if (person.job == WorldSociety::Job::Machine)
                         {
-                            renderer.Box(p.x - 12, p.y - 7, 18, 24, 14, 7, color);
-                            renderer.Box(p.x - 4, p.y + 7, 20, 8, 2, 3, Color(1, .1f, .1f).Glow(2));
+                            const bool winged = person.monsterKind == WorldSociety::MonsterKind::Winged;
+                            const bool armored = person.monsterKind == WorldSociety::MonsterKind::Armored;
+                            const double z = winged ? 20 : 7;
+                            renderer.Box(p.x - 12, p.y - 7, z, 24, 14, armored ? 15 : 7, color);
+                            renderer.Box(p.x - 4, p.y + 7, z + 2, 8, 2, 3, Color(1, .1f, .1f).Glow(2));
+                            for (int side : {-1, 1})
+                            {
+                                if (winged)
+                                {
+                                    renderer.Box(p.x + side * 17 - 6, p.y - 3, z + 3, 12, 6, 2, color);
+                                }
+                                else if (!armored)
+                                {
+                                    renderer.Box(p.x + side * 10 - 2, p.y - 6, 0, 4, 4, z, color);
+                                    renderer.Box(p.x + side * 10 - 2, p.y + 3, 0, 4, 4, z, color);
+                                }
+                            }
                         }
                         else
                         {

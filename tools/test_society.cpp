@@ -164,6 +164,42 @@ void CheckSmoothMovement()
     }
 }
 
+void CheckHuntingGroundSpawns()
+{
+    Society society;
+    society.Reset(123);
+    const auto clear = [](Society::Position, Society::Position)
+    {
+        return true;
+    };
+    for (const auto& monster : society.People())
+    {
+        if (monster.job != Society::Job::Machine)
+        {
+            continue;
+        }
+        for (int life = 0; life < 4; ++life)
+        {
+            assert(society.TownAt(monster.position) < 0);
+            assert(Society::Distance(monster.position, monster.destination) == 0);
+            for (const auto& other : society.People())
+            {
+                if (other.job == Society::Job::Machine && monster.id != other.id)
+                {
+                    assert(Society::Distance(monster.position, other.position) >= 136);
+                }
+            }
+            const auto previous = monster.position;
+            society.Player().position = previous;
+            society.Player().cooldown = 0;
+            assert(society.LockTarget(monster.id) && society.Fire(40, 999, clear));
+            assert(monster.alive && Society::Distance(previous, monster.position) >= 136);
+            assert(Society::Distance(monster.position, monster.previousPosition) == 0);
+        }
+    }
+    CheckPopulation(society);
+}
+
 void CheckDelayedNews()
 {
     Society society;
@@ -214,6 +250,7 @@ void CheckMachineAttack()
 
 int main()
 {
+    CheckHuntingGroundSpawns();
     CheckSmoothMovement();
     CheckDelayedNews();
     CheckMachineAttack();
@@ -292,7 +329,7 @@ int main()
     const auto& monster = society.People()[31];
     assert(monster.job == Society::Job::Machine);
     assert(Society::Distance(society.RenderPosition(monster), monster.position) > 0);
-    society.Player().position = {1180, 32};
+    society.Player().position = monster.position;
     assert(society.Fire(40, 999, clear));
     assert(society.Player().cargo == 2 && society.Respawns() == 1);
     assert(Society::Distance(society.RenderPosition(monster), monster.position) == 0);

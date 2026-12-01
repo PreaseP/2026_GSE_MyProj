@@ -492,12 +492,12 @@ std::string Renderer::AssetRole(const std::string& role, size_t variant) const
 }
 
 bool Renderer::DrawCharacter(std::uint64_t id, int job, Point position, double time,
-                             std::uint64_t incarnation, const std::string& action)
+                             std::uint64_t incarnation, const std::string& action, const char* rigOverride)
 {
     return gltf && gltf->Character(id, job,
                                    {{static_cast<float>(position.x), static_cast<float>(position.y),
                                      static_cast<float>(position.z), 1}},
-                                   time, incarnation, action);
+                                   time, incarnation, action, rigOverride);
 }
 
 bool Renderer::DrawAsset(const std::string& asset, Point origin, Point scale, float yaw)

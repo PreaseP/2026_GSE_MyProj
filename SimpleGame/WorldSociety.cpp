@@ -176,12 +176,9 @@ void WorldSociety::Reset(unsigned seed)
         {
             Person machine;
             machine.id = nextId++;
-            machine.name = L"고장 드론 " + std::to_wstring(machine.id);
             machine.job = Job::Machine;
             machine.home = machine.market = home;
-            machine.position = HuntingGround(home);
-            machine.position.x += index * 24;
-            machine.previousPosition = machine.position;
+            PlaceMonster(machine);
             machine.health = machine.maxHealth = 45;
             machine.gold = 0;
             people.push_back(machine);
@@ -202,6 +199,50 @@ WorldSociety::Position WorldSociety::HuntingGround(int home) const
 {
     const auto p = towns[home].position;
     return {p.x + 1152, p.y};
+}
+
+void WorldSociety::PlaceMonster(Person& monster)
+{
+    // Rows follow the town order in Reset. Columns are winged, legged and armored.
+    static constexpr int weights[][3] = {{60, 25, 15}, {15, 60, 25}, {25, 15, 60}, {45, 15, 40},
+                                         {40, 45, 15}, {15, 40, 45}, {34, 33, 33}};
+    const auto& row = weights[monster.home];
+    std::discrete_distribution<int> kind(row, row + 3);
+    const int type = kind(random);
+    monster.monsterKind = static_cast<MonsterKind>(type);
+    static const wchar_t* names[] = {L"날개형 드론 ", L"다리형 드론 ", L"장갑형 드론 "};
+    monster.name = names[type] + std::to_wstring(monster.id);
+
+    // Five sites along each of three walkable streets. Use the best available clearance
+    // when combat has moved monsters away from their patrol sites.
+    const auto center = HuntingGround(monster.home);
+    constexpr int columns = 5, sites = columns * 3;
+    const int first = std::uniform_int_distribution<int>(0, sites - 1)(random);
+    double best = -1;
+    Position spawn = center;
+    for (int i = 0; i < sites; ++i)
+    {
+        const int site = (first + i) % sites;
+        const Position candidate{center.x + (site % columns - 2) * 136,
+                                 center.y + (site / columns - 1) * 384};
+        double clearance =
+            monster.incarnation ? (std::min)(256.0, Distance(candidate, monster.position)) : 256;
+        for (const auto& other : people)
+        {
+            if (other.job == Job::Machine && other.home == monster.home && other.id != monster.id)
+            {
+                clearance = (std::min)(clearance, Distance(candidate, other.position));
+                clearance = (std::min)(clearance, Distance(candidate, other.destination));
+            }
+        }
+        if (clearance > best)
+        {
+            best = clearance;
+            spawn = candidate;
+        }
+    }
+    monster.position = monster.previousPosition = monster.destination = spawn;
+    monster.movement = {};
 }
 
 int WorldSociety::TownAt(Position position) const
@@ -603,7 +644,6 @@ void WorldSociety::Decide(Person& person)
     if (person.job == Job::Machine)
     {
         person.activity = Activity::Hunt;
-        person.destination = HuntingGround(person.home);
         return;
     }
     if (person.health < person.maxHealth * .45f ||
@@ -1159,11 +1199,13 @@ void WorldSociety::Revive(Person& person)
     CancelMigration(person);
     person.alive = true;
     person.health = person.maxHealth;
-    person.position = person.id == questClient ? QuestClientPosition(person.home) : HomePosition(person);
     if (person.job == Job::Machine)
     {
-        person.position = HuntingGround(person.home);
-        person.position.x += static_cast<int>(random() % MonstersPerTown) * 24;
+        PlaceMonster(person);
+    }
+    else
+    {
+        person.position = person.id == questClient ? QuestClientPosition(person.home) : HomePosition(person);
     }
     // Respawns teleport immediately instead of sliding from the death location.
     person.previousPosition = person.position;
@@ -1387,8 +1429,9 @@ void WorldSociety::Step(float dt, bool playerOutside)
         }
         if (person.job == Job::Machine)
         {
-            auto patrol = HuntingGround(person.home);
-            patrol.x += static_cast<int>(person.id % MonstersPerTown) * 24;
+            auto patrol = person.destination;
+            const double phase = std::fmod(time + (person.id % 17) * .73, 6.0);
+            patrol.x += phase < 3 ? 28 : -28;
             Move(person, patrol, dt, false);
             continue;
         }

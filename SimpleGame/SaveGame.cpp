@@ -267,6 +267,10 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
                      });
         j["name"] = RuntimeFiles::Utf8(p.name);
         j["job"] = static_cast<int>(p.job);
+        if (p.job == Society::Job::Machine)
+        {
+            j["monsterKind"] = static_cast<int>(p.monsterKind);
+        }
         j["activity"] = static_cast<int>(p.activity);
         j["position"] = Position(p.position);
         j["previousPosition"] = Position(p.previousPosition);
@@ -442,6 +446,7 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
             state.at("events").size() <= 4);
     std::set<std::uint64_t> ids;
     int players = 0, monsters = 0;
+    std::vector<size_t> legacyMonsters;
     for (const auto& row : state.at("people"))
     {
         Society::Person p;
@@ -455,6 +460,20 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
         Scalar(row.at("activity"), activity);
         Require(job >= 0 && job <= 6 && activity >= 0 && activity <= 10);
         p.job = static_cast<Society::Job>(job);
+        if (p.job == Society::Job::Machine)
+        {
+            if (row.contains("monsterKind"))
+            {
+                int kind = 0;
+                Scalar(row.at("monsterKind"), kind);
+                Require(kind >= 0 && kind <= static_cast<int>(Society::MonsterKind::Armored));
+                p.monsterKind = static_cast<Society::MonsterKind>(kind);
+            }
+            else
+            {
+                legacyMonsters.push_back(s.people.size());
+            }
+        }
         p.activity = static_cast<Society::Activity>(activity);
         p.name = Wide(row.at("name"));
         p.position = ReadPosition(row.at("position"));
@@ -686,6 +705,10 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
     std::istringstream input(random);
     input >> s.random;
     Require(!input.fail());
+    for (const auto index : legacyMonsters)
+    {
+        s.PlaceMonster(s.people[index]);
+    }
     if (version == 1)
     {
         snapshot.quests.Reset(s); // Older files have no quest history; never infer acceptance or rewards.

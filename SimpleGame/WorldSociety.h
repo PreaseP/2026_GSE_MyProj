@@ -39,6 +39,12 @@ public:
         ReturnHome,
         Migrate
     };
+    enum class MonsterKind
+    {
+        Winged,
+        Legged,
+        Armored
+    };
 
     static constexpr int ResidentsPerTown = 30;
     static constexpr int HousesPerTown = 40;
@@ -69,6 +75,7 @@ public:
         std::uint64_t incarnation = 0; // Render animation reset token; identity remains unchanged.
         std::wstring name;
         Job job = Job::Hunter;
+        MonsterKind monsterKind = MonsterKind::Winged;
         Activity activity = Activity::Travel;
         Position position, destination, shotEnd;
         // Display history only; gameplay and monitoring use position.
@@ -166,6 +173,7 @@ private:
     friend class QuestJournal;
     static constexpr float StepSeconds = .1f;
     void Step(float dt, bool playerOutside);
+    void PlaceMonster(Person& monster);
     void Decide(Person& person);
     void Move(Person& person, Position target, float dt, bool trackProgress = true);
     void GatherWalkingNeighbors();
