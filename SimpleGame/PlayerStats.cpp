@@ -12,12 +12,17 @@ float PlayerStats::MaxHealth() const
 
 float PlayerStats::Damage() const
 {
-    return 14.0f + (level - 1) * 3.0f + weapon * 5.0f;
+    return 14.0f + weapon * 5.0f;
 }
 
 float PlayerStats::Cooldown() const
 {
-    return (std::max)(.20f, .8f / (1 + (level - 1) * .14f));
+    return .8f / (1 + attackSpeed * .25f);
+}
+
+float PlayerStats::Defense() const
+{
+    return (level - 1) * .5f;
 }
 
 float PlayerStats::Range() const
@@ -43,11 +48,11 @@ void PlayerStats::Update(float dt)
 
 bool PlayerStats::TakeDamage(float amount)
 {
-    if (IsDown() || invulnerability > 0)
+    if (IsDown() || invulnerability > 0 || amount <= 0)
     {
         return false;
     }
-    health = (std::max)(0.0f, health - amount);
+    health = (std::max)(0.0f, health - (std::max)(1.0f, amount - Defense()));
     invulnerability = .8f;
     return true;
 }
@@ -59,7 +64,8 @@ bool PlayerStats::AddExperience(int amount)
         return false;
     }
     const int previous = level;
-    experience += amount;
+    // All supported levels together require less than 2400 XP.
+    experience = static_cast<int>((std::min)(2400ll, static_cast<long long>(experience) + amount));
     while (level < 20 && experience >= ExperienceRequired())
     {
         experience -= ExperienceRequired();
@@ -97,7 +103,8 @@ std::wstring PlayerStats::Status() const
     std::wostringstream text;
     text << L"성장 " << level << L"단계   체력 " << static_cast<int>(std::ceil(health)) << L"/"
          << static_cast<int>(MaxHealth()) << L"   경험치 " << experience << L"/" << ExperienceRequired()
-         << L"   무기 +" << weapon << L"   공격력 " << static_cast<int>(Damage()) << L"   발사 간격 "
-         << std::fixed << std::setprecision(2) << Cooldown() << L"초";
+         << L"   방어 " << Defense() << L"   공격력 +" << weapon << L" · " << static_cast<int>(Damage())
+         << L"   속도 +" << attackSpeed << L" · " << std::fixed << std::setprecision(2) << Cooldown()
+         << L"초";
     return text.str();
 }

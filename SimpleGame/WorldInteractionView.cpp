@@ -361,6 +361,16 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
             font.Draw(static_cast<int>(top.x) - 30, static_cast<int>(top.y), height, L"LOCK ON", TargetColor);
         }
     }
+    if (const auto drop = world.Society().FindMaterial(hoveredMaterial))
+    {
+        const auto p = drop->position;
+        OutlineAt(world, p, width, height, 14, Yellow);
+        const auto top = InteractionGeometry::Project(p.x, p.y, 24, world.CameraX(), world.CameraY(),
+                                                      world.Scale(), width, height);
+        const auto label = std::wstring(WorldSociety::MaterialName(drop->kind)) + L" · 좌클릭 습득";
+        font.Draw((std::max)(8, static_cast<int>(top.x) - font.MeasureWidth(label) / 2),
+                  (std::max)(20, static_cast<int>(top.y)), height, label, Yellow);
+    }
     if (hoveredObject != Object::None && !(hoveredObject == Object::Mayor && world.MayorLocked()))
     {
         const auto p = world.Quests().ObjectPosition(world.Society(), hoveredObject);
@@ -514,34 +524,69 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
             Rect(Close.x, Close.y, Close.width, Close.height, Color(.12f, .065f, .075f));
             Label(1062, 134, L"닫기", TextColor, 48);
             Label(170, 174, L"거래 목록", Muted);
-            const auto selected = world.Society().InspectTrade(target, offer == 0);
-            const auto& player = world.Society().Player();
-            for (int row = 0; row < 2; ++row)
+            using Society = WorldSociety;
+            const auto& society = world.Society();
+            const auto& player = society.Player();
+            const auto& stats = world.Player()->Stats();
+            const bool growth = offer >= GrowthFirst;
+            const auto Growth = [&](int row)
+            {
+                return society.InspectGrowth(target, static_cast<Society::GrowthOffer>(row - GrowthFirst),
+                                             stats.level, stats.attackSpeed);
+            };
+            static const wchar_t* labels[] = {L"부품 구매", L"부품 판매", L"경험치 구매", L"드론 공격력 강화",
+                                              L"드론 공격 속도 강화"};
+            const auto details = growth ? Growth(offer) : Society::GrowthQuote{};
+            const auto selected = growth ? details.trade : society.InspectTrade(target, offer == 0);
+            for (int row = 0; row < OfferCount; ++row)
             {
                 const auto bounds = InteractionGeometry::Offer(row);
-                const auto quote = world.Society().InspectTrade(target, row == 0);
+                const auto next = row >= GrowthFirst ? Growth(row) : Society::GrowthQuote{};
+                const auto quote = row >= GrowthFirst ? next.trade : society.InspectTrade(target, row == 0);
                 Rect(bounds.x, bounds.y, bounds.width, bounds.height,
                      row == offer ? Color(.08f, .18f, .21f) : Color(.025f, .045f, .06f));
                 Border(bounds.x, bounds.y, bounds.width, bounds.height, row == offer ? Yellow : Muted * .5f);
-                Icon(bounds.x + 28, bounds.y + 32, row == 1, 22);
-                Label(bounds.x + 55, bounds.y + 33, row == 0 ? L"부품 구매" : L"부품 판매",
-                      quote.available ? TextColor : Muted, 220);
-                Label(bounds.x + 18, bounds.y + 69,
-                      row == 0 ? std::to_wstring(quote.price) + L" Cr → 부품 1개"
-                               : L"부품 1개 → " + std::to_wstring(quote.price) + L" Cr",
-                      quote.available ? Cyan : Muted, 264);
+                Label(bounds.x + 16, bounds.y + 25, labels[row], quote.available ? TextColor : Muted, 268);
+                const std::wstring price = std::to_wstring(quote.price) + L" Cr";
+                std::wstring subtitle = price;
+                if (row == 1)
+                {
+                    subtitle = L"부품 1개 → " + price;
+                }
+                else if (row > GrowthFirst)
+                {
+                    subtitle =
+                        next.stage ? L"+" + std::to_wstring(next.stage) + L" · " + price : L"최대 강화";
+                }
+                Label(bounds.x + 16, bounds.y + 53, subtitle, quote.available ? Cyan : Muted, 268);
             }
             Label(550, 200, L"지불", Muted);
             Label(850, 200, L"획득", Muted);
             for (int side = 0; side < 2; ++side)
             {
                 const double x = side == 0 ? 550 : 850;
-                const bool credits = (offer == 0) == (side == 0);
+                const bool credits = (offer != 1) == (side == 0);
                 Rect(x, 220, 170, 124, Color(.018f, .035f, .045f));
                 Border(x, 220, 170, 124, Muted);
                 Icon(x + 85, 264, credits);
-                Label(x + 22, 317, credits ? std::to_wstring(selected.price) + L" Cr" : L"부품 × 1",
-                      TextColor, 135);
+                std::wstring value = credits ? std::to_wstring(selected.price) + L" Cr" : L"부품 × 1";
+                if (growth)
+                {
+                    if (side == 0 && details.quantity)
+                    {
+                        Label(x + 12, 337,
+                              std::wstring(Society::MaterialName(details.material)) + L" × " +
+                                  std::to_wstring(details.quantity),
+                              TextColor, 148);
+                    }
+                    if (side == 1)
+                    {
+                        value = details.experience ? L"경험치 +" + std::to_wstring(details.experience)
+                                : details.stage    ? L"강화 +" + std::to_wstring(details.stage)
+                                                   : L"최대 강화";
+                    }
+                }
+                Label(x + 12, 313, value, TextColor, 148);
             }
             Label(766, 289, L"→", selected.available ? Yellow : Muted);
             Rect(Exchange.x, Exchange.y, Exchange.width, Exchange.height,
@@ -549,6 +594,14 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
             Label(756, 421, L"거래", selected.available ? TextColor : Muted);
             Label(550, 370, selected.reason, selected.available ? Cyan : Yellow, 480);
             Label(550, 478, L"보유 자원", Muted);
+            if (details.quantity)
+            {
+                Label(550, 450,
+                      L"필요 Lv." + std::to_wstring(details.level) + L" · " +
+                          Society::MonsterName(details.material) + L" · " +
+                          society.Towns()[details.sourceTown].name + L" 사냥터에서 자주 출현",
+                      Cyan, 540);
+            }
             for (int slot = 0; slot < 2; ++slot)
             {
                 const double x = 550 + slot * 244.0;
@@ -560,13 +613,20 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                                 : L"부품 × " + std::to_wstring(player.cargo),
                       TextColor, 157);
             }
+            Label(
+                550, 610,
+                L"Lv." + std::to_wstring(stats.level) + L" · 회전 모터 " +
+                    std::to_wstring(society.MaterialCount(Society::MonsterKind::Winged)) + L" · 구동 관절 " +
+                    std::to_wstring(society.MaterialCount(Society::MonsterKind::Legged)) + L" · 출력 코어 " +
+                    std::to_wstring(society.MaterialCount(Society::MonsterKind::Armored)),
+                TextColor, 540);
             if (selected.town >= 0)
             {
                 const auto& town = world.Society().Towns()[selected.town];
                 Label(170, 604,
                       town.name + L" · 부품 " + std::to_wstring(town.stock) + L"개 · 시장 자금 " +
                           std::to_wstring(town.gold) + L" Cr",
-                      Muted, 900);
+                      Muted, 360);
             }
             if (noticeTime > 0)
             {

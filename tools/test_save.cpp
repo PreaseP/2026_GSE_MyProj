@@ -629,6 +629,27 @@ int main()
     settling.crowdY = 0;
     settling.crowdCooldown = .75f;
     settling.active = NpcBehavior::Decision::Separate;
+    const auto savedPosition = captured.society.Player().position;
+    const auto& machine = captured.society.People()[31];
+    const auto harvestedKind = machine.monsterKind;
+    const auto clearShot = [](WorldSociety::Position, WorldSociety::Position)
+    {
+        return true;
+    };
+    for (int kill = 0; kill < 2; ++kill)
+    {
+        captured.society.Player().position = machine.position;
+        captured.society.Player().cooldown = 0;
+        assert(captured.society.LockTarget(machine.id) && captured.society.Fire(60, 999, clearShot));
+        if (kill == 0)
+        {
+            const auto& drops = captured.society.MaterialDrops();
+            assert(drops.size() == 1);
+            assert(captured.society.CollectMaterial(drops.front().id, captured.society.Player().position));
+        }
+    }
+    captured.society.Player().position = savedPosition;
+    captured.stats.AddExperience(captured.society.TakeHuntExperience());
     captured.society.SelectNext();
     for (const auto& person : captured.society.People())
     {
@@ -641,7 +662,8 @@ int main()
     }
     assert(captured.society.LockedTarget());
     captured.stats.health = captured.society.Player().health;
-    captured.stats.weapon = captured.society.Player().weapon;
+    captured.society.Player().weapon = captured.stats.weapon = 8;
+    captured.stats.attackSpeed = 2;
     captured.seed = 0xFEDCBA9876543210ull; // Preserve all uint64 bits, not JSON/double-rounded values.
     captured.town = L"새벽 정비촌";
     captured.savedAt = L"2026/10/22 14:20";
@@ -682,6 +704,16 @@ int main()
     assert(loaded.society.People().size() == 281 && loaded.society.Houses().size() == 280);
     assert(loaded.town == expected.town && loaded.savedAt == expected.savedAt);
     assert(loaded.attackCooldown == expected.attackCooldown);
+    assert(loaded.stats.weapon == 8 && loaded.stats.attackSpeed == 2);
+    assert(loaded.stats.experience == expected.stats.experience);
+    assert(loaded.society.MaterialCount(harvestedKind) == 1);
+    assert(loaded.society.MaterialDrops().size() == 1 && expected.society.MaterialDrops().size() == 1);
+    const auto savedDrop = expected.society.MaterialDrops().front();
+    const auto restoredDrop = loaded.society.FindMaterial(savedDrop.id);
+    assert(restoredDrop && restoredDrop->kind == savedDrop.kind &&
+           WorldSociety::Distance(restoredDrop->position, savedDrop.position) == 0);
+    assert(loaded.stats.Damage() == expected.stats.Damage() &&
+           loaded.stats.Cooldown() == expected.stats.Cooldown());
     assert(saves.Slots()[0].valid && saves.Slots()[0].savedAt == expected.savedAt);
 
     // Matching future simulation checks RNG, timers, mail, migration, identity and economy restoration.
@@ -774,6 +806,11 @@ int main()
     legacy["version"] = 1;
     legacy.erase("stage");
     legacy.erase("quests");
+    legacy["player"].erase("attackSpeed");
+    for (const auto key : {"materials", "materialDrops", "nextMaterial", "huntExperience"})
+    {
+        legacy["society"].erase(key);
+    }
     for (auto& person : legacy["society"]["people"])
     {
         person.erase("monsterKind");
@@ -785,6 +822,8 @@ int main()
     SaveGame::Snapshot oldVersionOne;
     assert(saves.Load(2, oldVersionOne, error));
     assert(oldVersionOne.area == Interior::Area::Outside);
+    assert(oldVersionOne.stats.weapon == 8 && oldVersionOne.stats.attackSpeed == 0);
+    assert(oldVersionOne.society.MaterialDrops().empty());
     assert(oldVersionOne.quests.Data().phase == QuestJournal::Phase::Available);
     assert(!oldVersionOne.quests.Data().rewardGranted && oldVersionOne.quests.Data().escrow == 0);
     for (const auto& person : oldVersionOne.society.People())

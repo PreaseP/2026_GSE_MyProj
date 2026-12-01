@@ -53,7 +53,7 @@ namespace InteractionGeometry
 
     inline Rect Offer(int row)
     {
-        return {170, 190 + row * 116.0, 300, 94};
+        return {170, 190 + row * 78.0, 300, 68};
     }
 
     inline Point Project(double x, double y, double z, double cameraX, double cameraY, double zoom, int width,

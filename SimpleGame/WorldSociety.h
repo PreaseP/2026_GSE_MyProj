@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <random>
@@ -45,6 +46,16 @@ public:
         Legged,
         Armored
     };
+
+    struct MaterialDrop
+    {
+        std::uint64_t id;
+        Position position;
+        MonsterKind kind;
+    };
+
+    static constexpr double MaterialRange = 56;
+    static constexpr size_t MaxMaterialDrops = 256;
 
     static constexpr int ResidentsPerTown = 30;
     static constexpr int HousesPerTown = 40;
@@ -119,7 +130,7 @@ public:
     };
 
     void Reset(unsigned seed);
-    void Update(float dt, bool playerOutside = true);
+    void Update(float dt, bool playerOutside = true, float playerDefense = 0);
     void RevivePlayer();
     Position RenderPosition(const Person& person) const;
     bool Fire(double range, float damage, const std::function<bool(Position, Position)>& clearShot);
@@ -136,6 +147,30 @@ public:
         int town = -1, price = 0;
         std::wstring reason;
     };
+    enum class GrowthOffer
+    {
+        Experience,
+        Damage,
+        Speed
+    };
+
+    struct GrowthQuote
+    {
+        TradeQuote trade;
+        int level = 0, stage = 0, quantity = 0, experience = 0;
+        MonsterKind material = MonsterKind::Winged;
+        int sourceTown = -1;
+    };
+
+    GrowthQuote InspectGrowth(std::uint64_t merchant, GrowthOffer offer, int level, int speed) const;
+    GrowthQuote BuyGrowth(std::uint64_t merchant, GrowthOffer offer, int level, int& speed);
+    const std::deque<MaterialDrop>& MaterialDrops() const;
+    const MaterialDrop* FindMaterial(std::uint64_t id) const;
+    bool CollectMaterial(std::uint64_t id, Position origin);
+    int MaterialCount(MonsterKind kind) const;
+    int TakeHuntExperience();
+    static const wchar_t* MonsterName(MonsterKind kind);
+    static const wchar_t* MaterialName(MonsterKind kind);
 
     const Person* FindPerson(std::uint64_t id) const;
     TradeQuote InspectTrade(std::uint64_t merchant, bool buyParts) const;
@@ -172,7 +207,8 @@ private:
     friend class SaveGame;
     friend class QuestJournal;
     static constexpr float StepSeconds = .1f;
-    void Step(float dt, bool playerOutside);
+    void Step(float dt, bool playerOutside, float playerDefense);
+    TradeQuote InspectMerchant(std::uint64_t merchant) const;
     void PlaceMonster(Person& monster);
     void Decide(Person& person);
     void Move(Person& person, Position target, float dt, bool trackProgress = true);
@@ -214,6 +250,10 @@ private:
     std::vector<House> houses;
     std::vector<Letter> letters;
     std::deque<std::wstring> events;
+    std::deque<MaterialDrop> materialDrops;
+    std::array<int, 3> materials{};
+    std::uint64_t nextMaterial = 1;
+    int huntExperience = 0;
     std::mt19937 random;
     std::uint64_t nextId = 1, selected = 0;
     std::uint64_t nextLetter = 1;

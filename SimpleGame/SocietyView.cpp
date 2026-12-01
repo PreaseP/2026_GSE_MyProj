@@ -29,6 +29,18 @@ void PrototypeWorld::DrawSociety(Renderer& renderer) const
 {
     const WorldSociety::Position camera{cameraX, cameraY};
     const double view = (renderer.Width() + renderer.Height()) / zoom;
+    for (const auto& drop : society.MaterialDrops())
+    {
+        const auto p = drop.position;
+        if (WorldSociety::Distance(camera, p) > view)
+        {
+            continue;
+        }
+        const Color colors[] = {Color(.3f, .95f, 1), Color(.55f, 1, .4f), Color(1, .62f, .2f)};
+        const auto color = colors[static_cast<int>(drop.kind)];
+        renderer.Box(p.x - 6, p.y - 6, 0, 12, 12, 8, color.Glow(1.6f));
+        ActorDrawing::Ring(renderer, {p.x, p.y, .2}, 12, color.Glow(.8f));
+    }
     for (const auto& town : society.Towns())
     {
         if (WorldSociety::Distance(camera, town.position) > view)

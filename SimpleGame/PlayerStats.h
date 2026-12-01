@@ -7,6 +7,7 @@ class PlayerStats
 {
 public:
     int level = 1, experience = 0, weapon = 0;
+    int attackSpeed = 0;
     float health = 100, invulnerability = 0, magnetTimer = 0;
     void Update(float dt);
     bool AddExperience(int amount);
@@ -19,6 +20,7 @@ public:
     }
 
     float MaxHealth() const;
+    float Defense() const;
     float Damage() const;
     float Cooldown() const;
     float Range() const;

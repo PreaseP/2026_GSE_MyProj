@@ -28,6 +28,7 @@ public:
 
 private:
     using Object = QuestJournal::Object;
+    static constexpr int GrowthFirst = 2, OfferCount = 5;
 
     struct Panel
     {
@@ -38,6 +39,7 @@ private:
     {
         std::uint64_t person = 0;
         Object object = Object::None;
+        std::uint64_t material = 0;
     };
 
     Panel ContextPanel(int x, int y, int width, int height) const;
@@ -45,6 +47,7 @@ private:
     Hit Pick(const PrototypeWorld& world, int width, int height) const;
     const WorldSociety::Person* Target(const WorldSociety& society) const;
     bool Reachable(const PrototypeWorld& world) const;
+    bool MaterialReachable(const PrototypeWorld& world, const WorldSociety::MaterialDrop& drop) const;
     void StartAction(PrototypeWorld& world);
     void ClosePanel(WorldSociety& society);
     void SelectTopic(int topic, const WorldSociety& society);
@@ -56,6 +59,8 @@ private:
     size_t waypoint = 0;
     std::uint64_t hovered = 0, menuTarget = 0, target = 0, incarnation = 0;
     std::uint64_t menuIncarnation = 0;
+    std::uint64_t hoveredMaterial = 0, targetMaterial = 0;
+    int openingOffer = 0;
     int pointerX = 0, pointerY = 0, menuX = 0, menuY = 0, offer = 0;
     int topic = 0;
     int topicCount = 3;

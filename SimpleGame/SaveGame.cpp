@@ -337,6 +337,12 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
     std::ostringstream random;
     random << s.random;
     const auto& p = snapshot.stats;
+    Json drops = Json::array();
+    for (const auto& drop : s.materialDrops)
+    {
+        drops.push_back(
+            {{"id", drop.id}, {"position", Position(drop.position)}, {"kind", static_cast<int>(drop.kind)}});
+    }
     Json data = {{"format", "BaseProjectSE.Save"},
                  {"version", 3},
                  {"town", RuntimeFiles::Utf8(snapshot.town)},
@@ -350,6 +356,7 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
                   {{"level", p.level},
                    {"experience", p.experience},
                    {"weapon", p.weapon},
+                   {"attackSpeed", p.attackSpeed},
                    {"health", p.health},
                    {"invulnerability", p.invulnerability},
                    {"magnetTimer", p.magnetTimer}}},
@@ -359,6 +366,10 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
                    {"houses", houses},
                    {"letters", letters},
                    {"events", events},
+                   {"materials", s.materials},
+                   {"materialDrops", std::move(drops)},
+                   {"nextMaterial", s.nextMaterial},
+                   {"huntExperience", s.huntExperience},
                    {"random", random.str()},
                    {"nextId", s.nextId},
                    {"selected", s.selected},
@@ -430,15 +441,49 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
     FIELD(level);
     FIELD(experience);
     FIELD(weapon);
+    if (player.contains("attackSpeed"))
+    {
+        FIELD(attackSpeed);
+    }
     FIELD(health);
     FIELD(invulnerability);
     FIELD(magnetTimer);
 #undef FIELD
     Require(stats.level >= 1 && stats.level <= 20 && stats.experience >= 0 && stats.weapon >= 0 &&
-            stats.weapon <= 8 && stats.health >= 0 && stats.health <= stats.MaxHealth() &&
-            stats.invulnerability >= 0 && stats.magnetTimer >= 0);
+            stats.weapon <= 8 && stats.attackSpeed >= 0 && stats.attackSpeed <= 3 && stats.health >= 0 &&
+            stats.health <= stats.MaxHealth() && stats.invulnerability >= 0 && stats.magnetTimer >= 0);
     auto& s = snapshot.society;
     const auto& state = j.at("society");
+    if (state.contains("materials"))
+    {
+        const auto& counts = state.at("materials");
+        Require(counts.is_array() && counts.size() == s.materials.size());
+        for (size_t index = 0; index < s.materials.size(); ++index)
+        {
+            Scalar(counts[index], s.materials[index]);
+            Require(s.materials[index] >= 0);
+        }
+        const auto& drops = state.at("materialDrops");
+        Require(drops.is_array() && drops.size() <= Society::MaxMaterialDrops);
+        std::uint64_t previous = 0;
+        for (const auto& row : drops)
+        {
+            Society::MaterialDrop drop{};
+            int kind = 0;
+            Scalar(row.at("id"), drop.id);
+            Scalar(row.at("kind"), kind);
+            Require(drop.id > previous && kind >= 0 &&
+                    kind <= static_cast<int>(Society::MonsterKind::Armored));
+            previous = drop.id;
+            drop.kind = static_cast<Society::MonsterKind>(kind);
+            drop.position = ReadPosition(row.at("position"));
+            s.materialDrops.push_back(drop);
+        }
+        Scalar(state.at("nextMaterial"), s.nextMaterial);
+        Scalar(state.at("huntExperience"), s.huntExperience);
+        Require(s.nextMaterial > previous && s.nextMaterial < (std::numeric_limits<std::uint64_t>::max)() &&
+                s.huntExperience >= 0 && s.huntExperience <= 2400);
+    }
     Require(state.at("people").is_array() && state.at("people").size() == 281 &&
             state.at("towns").is_array() && state.at("towns").size() == 7 && state.at("houses").is_array() &&
             state.at("houses").size() == 280 && state.at("letters").is_array() &&

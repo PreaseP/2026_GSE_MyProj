@@ -7,6 +7,9 @@
 
 namespace
 {
+    constexpr int MonsterWeights[][3] = {{60, 25, 15}, {15, 60, 25}, {25, 15, 60}, {45, 15, 40},
+                                         {40, 45, 15}, {15, 40, 45}, {34, 33, 33}};
+
     double Road(double coordinate)
     {
         return 32 + std::round((coordinate - 32) / 384) * 384;
@@ -81,6 +84,10 @@ void WorldSociety::Reset(unsigned seed)
     people.clear();
     walkingNeighbors.clear();
     events.clear();
+    materialDrops.clear();
+    materials = {};
+    nextMaterial = 1;
+    huntExperience = 0;
     houses.clear();
     letters.clear();
     towns = {{L"새벽 정비촌", {32, 32}, 6000, 100, 8},     {L"유리 시장", {2720, 32}, 6000, 100, 12},
@@ -192,7 +199,7 @@ void WorldSociety::Reset(unsigned seed)
             person.news = towns[person.home].news;
         }
     }
-    Log(L"새벽 정비촌 도착. E 판매 / T 치료 / Y 강화 / K PK 전환 / N 인물 관찰");
+    Log(L"새벽 정비촌 도착. E 판매 / T 치료 / Y 상인 강화 메뉴 / K PK 전환 / N 인물 관찰");
 }
 
 WorldSociety::Position WorldSociety::HuntingGround(int home) const
@@ -203,15 +210,11 @@ WorldSociety::Position WorldSociety::HuntingGround(int home) const
 
 void WorldSociety::PlaceMonster(Person& monster)
 {
-    // Rows follow the town order in Reset. Columns are winged, legged and armored.
-    static constexpr int weights[][3] = {{60, 25, 15}, {15, 60, 25}, {25, 15, 60}, {45, 15, 40},
-                                         {40, 45, 15}, {15, 40, 45}, {34, 33, 33}};
-    const auto& row = weights[monster.home];
+    const auto& row = MonsterWeights[monster.home];
     std::discrete_distribution<int> kind(row, row + 3);
     const int type = kind(random);
     monster.monsterKind = static_cast<MonsterKind>(type);
-    static const wchar_t* names[] = {L"날개형 드론 ", L"다리형 드론 ", L"장갑형 드론 "};
-    monster.name = names[type] + std::to_wstring(monster.id);
+    monster.name = std::wstring(MonsterName(monster.monsterKind)) + L" " + std::to_wstring(monster.id);
 
     // Five sites along each of three walkable streets. Use the best available clearance
     // when combat has moved monsters away from their patrol sites.
@@ -1132,8 +1135,25 @@ void WorldSociety::Die(Person& victim, Person& killer)
     victim.deadTime = 0;
     ++killer.kills;
     const int reserve = victim.id == questClient ? (std::min)(victim.gold, questClientReserve) : 0;
-    killer.gold += victim.gold - reserve;
-    killer.cargo += victim.cargo + (victim.job == Job::Machine ? 2 : 0);
+    const bool hunt = killer.job == Job::Player && victim.job == Job::Machine;
+    const int limit = (std::numeric_limits<int>::max)();
+    const auto payout = static_cast<long long>(victim.gold) - reserve + (hunt ? 6 : 0);
+    killer.gold += static_cast<int>((std::min)(payout, static_cast<long long>(limit - killer.gold)));
+    if (hunt)
+    {
+        huntExperience = (std::min)(2400, huntExperience + 8);
+        if (materialDrops.size() == MaxMaterialDrops)
+        {
+            materialDrops.pop_front();
+        }
+        materialDrops.push_back({nextMaterial++, victim.position, victim.monsterKind});
+        Log(L"몬스터 처치 · 경험치 +8 · 골드 +6");
+    }
+    else
+    {
+        const auto parts = static_cast<long long>(victim.cargo) + (victim.job == Job::Machine ? 2 : 0);
+        killer.cargo += static_cast<int>((std::min)(parts, static_cast<long long>(limit - killer.cargo)));
+    }
     victim.gold = reserve;
     victim.cargo = 0;
     if (killer.job != Job::Player)
@@ -1229,7 +1249,7 @@ void WorldSociety::Revive(Person& person)
     }
 }
 
-void WorldSociety::Step(float dt, bool playerOutside)
+void WorldSociety::Step(float dt, bool playerOutside, float playerDefense)
 {
     GatherWalkingNeighbors();
     time += dt;
@@ -1408,7 +1428,9 @@ void WorldSociety::Step(float dt, bool playerOutside)
                 if (Distance(person.position, target->position) < 85 &&
                     SameStreet(person.position, target->position))
                 {
-                    Hit(person, *target, person.job == Job::Machine ? 3.0f : 9.0f);
+                    const float damage = person.job == Job::Machine ? 3.0f : 9.0f;
+                    Hit(person, *target,
+                        target->job == Job::Player ? (std::max)(1.0f, damage - playerDefense) : damage);
                 }
             }
             else
@@ -1530,7 +1552,7 @@ void WorldSociety::Step(float dt, bool playerOutside)
     }
 }
 
-void WorldSociety::Update(float dt, bool playerOutside)
+void WorldSociety::Update(float dt, bool playerOutside, float playerDefense)
 {
     if (!std::isfinite(dt) || dt <= 0)
     {
@@ -1545,7 +1567,7 @@ void WorldSociety::Update(float dt, bool playerOutside)
         {
             person.previousPosition = person.position;
         }
-        Step(StepSeconds, playerOutside);
+        Step(StepSeconds, playerOutside, playerDefense);
         if (!LockedTarget())
         {
             ClearLock();
@@ -1698,7 +1720,7 @@ const WorldSociety::Person* WorldSociety::FindPerson(std::uint64_t id) const
     return found == people.end() ? nullptr : &*found;
 }
 
-WorldSociety::TradeQuote WorldSociety::InspectTrade(std::uint64_t merchant, bool buyParts) const
+WorldSociety::TradeQuote WorldSociety::InspectMerchant(std::uint64_t merchant) const
 {
     TradeQuote quote;
     const auto trader = FindPerson(merchant);
@@ -1718,6 +1740,18 @@ WorldSociety::TradeQuote WorldSociety::InspectTrade(std::uint64_t merchant, bool
         quote.reason = L"상인에게 더 가까이 가야 합니다.";
         return quote;
     }
+    quote.available = true;
+    return quote;
+}
+
+WorldSociety::TradeQuote WorldSociety::InspectTrade(std::uint64_t merchant, bool buyParts) const
+{
+    auto quote = InspectMerchant(merchant);
+    if (!quote.available)
+    {
+        return quote;
+    }
+    quote.available = false;
     const auto& town = towns[quote.town];
     const auto& player = Player();
     const auto price = static_cast<long long>(town.price) + (buyParts ? 1 : 0);
@@ -1791,6 +1825,157 @@ void WorldSociety::HoldTrader(std::uint64_t merchant)
     tradingTarget = merchant;
 }
 
+WorldSociety::GrowthQuote WorldSociety::InspectGrowth(std::uint64_t merchant, GrowthOffer offer, int level,
+                                                      int speed) const
+{
+    GrowthQuote quote;
+    quote.trade = InspectMerchant(merchant);
+    if (!quote.trade.available)
+    {
+        return quote;
+    }
+    quote.trade.available = false;
+    if (offer == GrowthOffer::Experience)
+    {
+        quote.experience = 12;
+        quote.trade.price = 18;
+        if (level >= 20)
+        {
+            quote.trade.reason = L"플레이어 최대 레벨입니다.";
+            return quote;
+        }
+    }
+    else
+    {
+        const bool damage = offer == GrowthOffer::Damage;
+        const int current = damage ? Player().weapon : speed;
+        if (current >= 3)
+        {
+            quote.trade.reason = L"현재 강화 단계 +" + std::to_wstring(current) + L" · 추가 강화 한도 +3";
+            return quote;
+        }
+        constexpr int levels[] = {2, 3, 5};
+        quote.stage = current + 1;
+        quote.level = levels[current];
+        quote.trade.price = 20 + 15 * current;
+        quote.quantity = quote.stage;
+        quote.material =
+            damage ? (current == 2 ? MonsterKind::Armored : MonsterKind::Legged) : MonsterKind::Winged;
+        const int kind = static_cast<int>(quote.material);
+        quote.sourceTown = 0;
+        for (int town = 1; town < static_cast<int>(towns.size()); ++town)
+        {
+            if (MonsterWeights[town][kind] > MonsterWeights[quote.sourceTown][kind])
+            {
+                quote.sourceTown = town;
+            }
+        }
+        if (level < quote.level || MaterialCount(quote.material) < quote.quantity)
+        {
+            quote.trade.reason =
+                level < quote.level ? L"플레이어 레벨이 부족합니다." : L"강화 재료가 부족합니다.";
+            return quote;
+        }
+    }
+    if (Player().gold < quote.trade.price)
+    {
+        quote.trade.reason = L"크레딧이 부족합니다.";
+    }
+    else if (towns[quote.trade.town].gold > (std::numeric_limits<int>::max)() - quote.trade.price)
+    {
+        quote.trade.reason = L"시장의 크레딧 보유 한도에 도달했습니다.";
+    }
+    else
+    {
+        quote.trade.available = true;
+        quote.trade.reason = L"거래할 수 있습니다.";
+    }
+    return quote;
+}
+
+WorldSociety::GrowthQuote WorldSociety::BuyGrowth(std::uint64_t merchant, GrowthOffer offer, int level,
+                                                  int& speed)
+{
+    const auto quote = InspectGrowth(merchant, offer, level, speed);
+    if (!quote.trade.available)
+    {
+        return quote;
+    }
+    Player().gold -= quote.trade.price;
+    towns[quote.trade.town].gold += quote.trade.price;
+    materials[static_cast<int>(quote.material)] -= quote.quantity;
+    if (offer == GrowthOffer::Damage)
+    {
+        Player().weapon = quote.stage;
+    }
+    else if (offer == GrowthOffer::Speed)
+    {
+        speed = quote.stage;
+    }
+    ++trades;
+    return quote;
+}
+
+const wchar_t* WorldSociety::MonsterName(MonsterKind kind)
+{
+    static const wchar_t* names[] = {L"날개형 드론", L"다리형 드론", L"장갑형 드론"};
+    return names[static_cast<int>(kind)];
+}
+
+const wchar_t* WorldSociety::MaterialName(MonsterKind kind)
+{
+    static const wchar_t* names[] = {L"회전 모터", L"구동 관절", L"출력 코어"};
+    return names[static_cast<int>(kind)];
+}
+
+int WorldSociety::MaterialCount(MonsterKind kind) const
+{
+    return materials[static_cast<int>(kind)];
+}
+
+const std::deque<WorldSociety::MaterialDrop>& WorldSociety::MaterialDrops() const
+{
+    return materialDrops;
+}
+
+const WorldSociety::MaterialDrop* WorldSociety::FindMaterial(std::uint64_t id) const
+{
+    const auto found = std::find_if(materialDrops.begin(), materialDrops.end(),
+                                    [id](const MaterialDrop& drop)
+                                    {
+                                        return drop.id == id;
+                                    });
+    return found != materialDrops.end() ? &*found : nullptr;
+}
+
+bool WorldSociety::CollectMaterial(std::uint64_t id, Position origin)
+{
+    const auto found = std::find_if(materialDrops.begin(), materialDrops.end(),
+                                    [id](const MaterialDrop& drop)
+                                    {
+                                        return drop.id == id;
+                                    });
+    if (!Player().alive || found == materialDrops.end() || Distance(origin, found->position) > MaterialRange)
+    {
+        return false;
+    }
+    auto& count = materials[static_cast<int>(found->kind)];
+    if (count == (std::numeric_limits<int>::max)())
+    {
+        return false;
+    }
+    ++count;
+    materialDrops.erase(found);
+    return true;
+}
+
+int WorldSociety::TakeHuntExperience()
+{
+    const int earned = huntExperience;
+    huntExperience = 0;
+    return earned;
+}
+
 void WorldSociety::HoldConversation(std::uint64_t person)
 {
     conversationTarget = person;
@@ -1833,26 +2018,6 @@ void WorldSociety::Interact(char action)
         else
         {
             Log(L"치료 비용 10 크레딧이 필요합니다. 마을에서 기다리면 천천히 회복합니다.");
-        }
-    }
-    else if (action == 'y')
-    {
-        const int cost = 30 + player.weapon * 10;
-        if (player.weapon >= 8)
-        {
-            Log(L"드론 강화 최대 단계입니다.");
-        }
-        else if (player.gold >= cost && town.stock > 0)
-        {
-            player.gold -= cost;
-            town.gold += cost;
-            --town.stock;
-            ++player.weapon;
-            Log(L"드론 강화 완료: +" + std::to_wstring(player.weapon));
-        }
-        else
-        {
-            Log(L"강화 비용 " + std::to_wstring(cost) + L" 크레딧과 시장 부품 1개가 필요합니다.");
         }
     }
 }

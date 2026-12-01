@@ -228,7 +228,7 @@ void HudActor::OnDraw(RenderContext& context) const
         }
     }
     Text(20, renderer.Height() - 66,
-         L"WASD 이동 · Space 달리기 · 휠 확대 · E 출입/판매 · T 치료(10 Cr) · Y 드론 강화", white);
+         L"WASD 이동 · Space 달리기 · 휠 확대 · E 출입/판매 · T 치료(10 Cr) · Y 상인 강화 메뉴", white);
     Text(20, renderer.Height() - 42,
          L"NPC 우클릭 대화/거래 · WASD 접근 취소 · N 인물 관찰 · K PK · Esc/Tab 메뉴 · R 초기화 · H 안내",
          white);

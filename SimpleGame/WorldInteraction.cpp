@@ -11,6 +11,8 @@ void WorldInteraction::Reset()
 {
     route.Reset();
     hovered = menuTarget = target = incarnation = menuIncarnation = 0;
+    hoveredMaterial = targetMaterial = 0;
+    openingOffer = 0;
     inside = contextOpen = approaching = trading = talking = false;
     menuActions.clear();
     dialogueText.clear();
@@ -37,6 +39,7 @@ void WorldInteraction::Leave()
 {
     inside = false;
     hovered = 0;
+    hoveredMaterial = 0;
     hoveredObject = Object::None;
     contextOpen = false;
 }
@@ -108,6 +111,21 @@ WorldInteraction::Hit WorldInteraction::Pick(const PrototypeWorld& world, int wi
             picked = object;
         }
     }
+    std::uint64_t material = 0;
+    for (const auto& drop : world.Society().MaterialDrops())
+    {
+        const auto p = drop.position;
+        double depth = 0;
+        if (RayBox(ray, p.x - 9, p.y - 9, 0, p.x + 9, p.y + 9, 14, depth) && depth > nearest)
+        {
+            nearest = depth;
+            material = drop.id;
+        }
+    }
+    if (material)
+    {
+        return {0, Object::None, material};
+    }
     if (picked != Object::None)
     {
         return journal.ObjectInteractable(picked) ? Hit{0, picked} : Hit{};
@@ -128,6 +146,7 @@ void WorldInteraction::RefreshHover(const PrototypeWorld& world, int width, int 
             : Hit{};
     hovered = hit.person;
     hoveredObject = hit.object;
+    hoveredMaterial = hit.material;
 }
 
 void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, int width, int height)
@@ -183,19 +202,21 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
         {
             ClosePanel(world.Society());
         }
-        else if (InteractionGeometry::Offer(0).Contains(p.x, p.y))
-        {
-            offer = 0;
-            notice.clear();
-        }
-        else if (InteractionGeometry::Offer(1).Contains(p.x, p.y))
-        {
-            offer = 1;
-            notice.clear();
-        }
         else if (InteractionGeometry::Exchange.Contains(p.x, p.y))
         {
             Exchange(world);
+        }
+        else
+        {
+            for (int row = 0; row < OfferCount; ++row)
+            {
+                if (InteractionGeometry::Offer(row).Contains(p.x, p.y))
+                {
+                    offer = row;
+                    notice.clear();
+                    break;
+                }
+            }
         }
         return;
     }
@@ -209,6 +230,7 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
                 if (InteractionGeometry::ContextRow(panel.x, panel.y, panel.width, static_cast<int>(row))
                         .Contains(x, y))
                 {
+                    CancelMovement();
                     target = menuTarget;
                     incarnation = menuIncarnation;
                     action = menuActions[row].action;
@@ -222,6 +244,14 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
         }
     }
     contextOpen = false;
+    if (!right && hoveredMaterial)
+    {
+        const auto id = hoveredMaterial;
+        CancelMovement();
+        targetMaterial = id;
+        StartAction(world);
+        return;
+    }
     if (hoveredObject == Object::Mayor && world.MayorFightActive())
     {
         if (!right)
@@ -306,9 +336,46 @@ bool WorldInteraction::Reachable(const PrototypeWorld& world) const
            world.CanTravel(player.x, player.y, position.x, position.y, 2);
 }
 
+bool WorldInteraction::MaterialReachable(const PrototypeWorld& world,
+                                         const WorldSociety::MaterialDrop& drop) const
+{
+    const WorldSociety::Position origin{world.PlayerX(), world.PlayerY()};
+    return !world.Indoors() && world.Society().Player().alive &&
+           WorldSociety::Distance(origin, drop.position) <= WorldSociety::MaterialRange &&
+           world.CanTravel(origin.x, origin.y, drop.position.x, drop.position.y, 2);
+}
+
 void WorldInteraction::StartAction(PrototypeWorld& world)
 {
+    const auto material = targetMaterial;
+    const int preferredOffer = openingOffer;
     CancelMovement();
+    if (material)
+    {
+        const auto drop = world.Society().FindMaterial(material);
+        if (!drop || world.Indoors() || !world.Society().Player().alive)
+        {
+            return;
+        }
+        if (MaterialReachable(world, *drop))
+        {
+            const auto kind = drop->kind;
+            if (world.Society().CollectMaterial(material, {world.PlayerX(), world.PlayerY()}))
+            {
+                Notice(std::wstring(WorldSociety::MaterialName(kind)) + L" × 1 획득");
+                hoveredMaterial = 0;
+            }
+            else
+            {
+                Notice(L"강화 재료를 더 보유할 수 없습니다.");
+            }
+            return;
+        }
+        targetMaterial = material;
+        approaching = true;
+        approachTime = replan = 0;
+        return;
+    }
     if (targetObject != Object::None)
     {
         auto& journal = world.Quests();
@@ -406,7 +473,7 @@ void WorldInteraction::StartAction(PrototypeWorld& world)
     {
         trading = action == NpcInteraction::Action::Trade;
         talking = action == NpcInteraction::Action::Talk;
-        offer = 0;
+        offer = preferredOffer;
         hovered = 0;
         hoveredObject = Object::None;
         questPresented = false;
@@ -424,6 +491,7 @@ void WorldInteraction::StartAction(PrototypeWorld& world)
         return;
     }
     approaching = true;
+    openingOffer = preferredOffer;
     approachTime = 0;
     replan = 0;
     Notice(L"상호작용 대상에게 이동 중 · WASD/방향키 입력으로 취소");
@@ -436,6 +504,8 @@ void WorldInteraction::CancelMovement()
         Notice(L"이동과 대기 중인 상호작용을 취소했습니다.");
     }
     approaching = false;
+    targetMaterial = 0;
+    openingOffer = 0;
     contextOpen = false;
     route.Reset();
     waypoint = 0;
@@ -459,6 +529,7 @@ void WorldInteraction::Suspend(WorldSociety& society)
     ClosePanel(society);
     contextOpen = false;
     hovered = 0;
+    hoveredMaterial = 0;
     hoveredObject = Object::None;
 }
 
@@ -480,7 +551,7 @@ void WorldInteraction::SelectOffer(int direction)
     }
     if (trading)
     {
-        offer = (offer + (direction == 0 ? 0 : 1)) % 2;
+        offer = (offer + (direction < 0 ? OfferCount - 1 : direction > 0 ? 1 : 0)) % OfferCount;
         notice.clear();
     }
 }
@@ -529,6 +600,39 @@ bool WorldInteraction::Key(unsigned char key, PrototypeWorld& world)
     }
     if (!trading)
     {
+        if (key == 'y' || key == 'Y')
+        {
+            auto& society = world.Society();
+            const auto origin = society.Player().position;
+            const int town = society.TownAt(origin);
+            const WorldSociety::Person* merchant = nullptr;
+            double nearest = 2400;
+            for (const auto& person : society.People())
+            {
+                const auto distance = WorldSociety::Distance(origin, person.position);
+                if (town >= 0 && person.job == WorldSociety::Job::Merchant && distance < nearest &&
+                    society.CanTalk(person.id) && society.TownAt(person.position) == town)
+                {
+                    merchant = &person;
+                    nearest = distance;
+                }
+            }
+            CancelMovement();
+            if (merchant)
+            {
+                target = merchant->id;
+                incarnation = merchant->incarnation;
+                targetObject = Object::None;
+                action = NpcInteraction::Action::Trade;
+                openingOffer = GrowthFirst + 1;
+                StartAction(world);
+            }
+            else
+            {
+                Notice(L"드론 강화는 마을 상인과 거래합니다.");
+            }
+            return true;
+        }
         if ((key == 'j' || key == 'J') && world.Quests().AdvanceOpening())
         {
             return true;
@@ -563,6 +667,31 @@ void WorldInteraction::Exchange(PrototypeWorld& world)
     {
         ClosePanel(world.Society());
         Notice(L"상인과의 거래가 종료되었습니다.");
+        return;
+    }
+    if (offer >= GrowthFirst)
+    {
+        auto& stats = world.Player()->Stats();
+        auto& society = world.Society();
+        const auto growth = static_cast<WorldSociety::GrowthOffer>(offer - GrowthFirst);
+        const auto quote = society.BuyGrowth(target, growth, stats.level, stats.attackSpeed);
+        if (!quote.trade.available)
+        {
+            Notice(quote.trade.reason);
+            return;
+        }
+        if (growth == WorldSociety::GrowthOffer::Experience)
+        {
+            stats.AddExperience(quote.experience);
+            society.Player().maxHealth = stats.MaxHealth();
+            society.Player().health = stats.health;
+            Notice(L"경험치 +" + std::to_wstring(quote.experience));
+        }
+        else
+        {
+            stats.weapon = society.Player().weapon;
+            Notice(L"드론 강화 +" + std::to_wstring(quote.stage) + L" 완료");
+        }
         return;
     }
     const auto quote = world.Society().InspectTrade(target, offer == 0);
@@ -608,28 +737,32 @@ bool WorldInteraction::Steer(float dt, PrototypeWorld& world, float& horizontal,
         return false;
     }
     horizontal = vertical = 0;
+    const bool material = targetMaterial != 0;
+    const auto drop = material ? world.Society().FindMaterial(targetMaterial) : nullptr;
     const bool object = targetObject != Object::None;
-    const auto person = object ? nullptr : Target(world.Society());
-    const auto destination = object ? world.Quests().ObjectPosition(world.Society(), targetObject)
-                                    : (person ? person->position : WorldSociety::Position{});
+    const auto person = object || material ? nullptr : Target(world.Society());
+    const auto destination = drop     ? drop->position
+                             : object ? world.Quests().ObjectPosition(world.Society(), targetObject)
+                                      : (person ? person->position : WorldSociety::Position{});
     approachTime += dt;
-    if ((object ? !world.Quests().ObjectInteractable(targetObject) : !person) ||
-        (NpcInteraction::Describe(action).requiresTown && world.Society().TownAt(destination) < 0) ||
-        approachTime > 45)
+    const bool requiresTown = !material && NpcInteraction::Describe(action).requiresTown;
+    if ((material ? !drop
+         : object ? !world.Quests().ObjectInteractable(targetObject)
+                  : !person) ||
+        (requiresTown && world.Society().TownAt(destination) < 0) || approachTime > 45)
     {
         CancelMovement();
         Notice(L"대상에게 이동할 수 없어 상호작용을 취소했습니다.");
         return true;
     }
-    if (Reachable(world))
+    if (material ? MaterialReachable(world, *drop) : Reachable(world))
     {
         StartAction(world);
         return true;
     }
     const auto clear = [&](WorldSociety::Position a, WorldSociety::Position b, double radius)
     {
-        if (radius == 2 && NpcInteraction::Describe(action).requiresTown &&
-            world.Society().TownAt(a) != world.Society().TownAt(destination))
+        if (radius == 2 && requiresTown && world.Society().TownAt(a) != world.Society().TownAt(destination))
         {
             return false;
         }

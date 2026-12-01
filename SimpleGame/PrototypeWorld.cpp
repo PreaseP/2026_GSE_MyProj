@@ -384,7 +384,6 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
         player->SetInput(horizontal, vertical, running && !automatic);
     }
     ActorContext context{*this, scene};
-    const int previousKills = society.Player().kills;
     const auto previousIncarnation = society.Player().incarnation;
     scene.Update(dt, context);
     if (auto player = Player())
@@ -394,10 +393,10 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
             const auto p = player->WorldPosition();
             society.Player().position = {p.x, p.y};
         }
-        society.Update(dt, !Indoors());
         auto& stats = player->Stats();
+        society.Update(dt, !Indoors(), stats.Defense());
         stats.health = society.Player().health;
-        stats.AddExperience((society.Player().kills - previousKills) * 8);
+        stats.AddExperience(society.TakeHuntExperience());
         society.Player().maxHealth = stats.MaxHealth();
         society.Player().health = stats.health;
         stats.weapon = society.Player().weapon;

@@ -283,16 +283,10 @@ int main()
     society.Player().cargo = 3;
     society.Interact('e');
     assert(society.Player().cargo == 0 && society.Player().gold == 84);
-    society.Interact('y');
-    assert(society.Player().weapon == 1 && society.Player().gold == 54);
     society.Player().health = 1;
     society.Interact('t');
     assert(society.Player().health == society.Player().maxHealth);
     assert(TotalGold(society) == totalGold);
-    society.Player().position = {5000, 5000};
-    const int beforeGold = society.Player().gold;
-    society.Interact('y');
-    assert(society.Player().gold == beforeGold && society.Player().weapon == 1);
 
     // A civilian cannot be hit with PK off, and walls reject all shots.
     society.Reset(123);
@@ -317,6 +311,7 @@ int main()
     assert(society.Selected()->id == victimId && society.Selected()->alive);
     assert(society.Selected()->name == victimName);
     assert(society.Selected()->gold == 0 && society.Player().gold == 60 + victimGold);
+    assert(society.MaterialDrops().empty() && society.TakeHuntExperience() == 0);
     assert(society.Respawns() == 1);
     assert(Society::Distance(society.RenderPosition(*society.Selected()), society.Selected()->position) == 0);
     CheckPopulation(society);
@@ -330,10 +325,43 @@ int main()
     assert(monster.job == Society::Job::Machine);
     assert(Society::Distance(society.RenderPosition(monster), monster.position) > 0);
     society.Player().position = monster.position;
+    const auto location = monster.position;
+    const auto kind = monster.monsterKind;
+    assert(society.LockTarget(monster.id));
     assert(society.Fire(40, 999, clear));
-    assert(society.Player().cargo == 2 && society.Respawns() == 1);
+    assert(society.Player().cargo == 0 && society.Player().gold == 66 && society.Respawns() == 1);
+    assert(society.TakeHuntExperience() == 8 && society.TakeHuntExperience() == 0);
+    assert(society.MaterialDrops().size() == 1);
+    const auto drop = society.MaterialDrops().front();
+    assert(drop.kind == kind && Society::Distance(drop.position, location) == 0);
+    assert(!society.CollectMaterial(drop.id, {location.x + 200, location.y}));
+    assert(society.CollectMaterial(drop.id, location) && society.MaterialCount(kind) == 1);
+    assert(!society.CollectMaterial(drop.id, location) && society.MaterialDrops().empty());
     assert(Society::Distance(society.RenderPosition(monster), monster.position) == 0);
     CheckPopulation(society);
+
+    const auto& merchant = society.People()[11];
+    assert(merchant.job == Society::Job::Merchant);
+    const_cast<Society::Person&>(merchant).position = society.Towns()[0].position;
+    society.Player().position = merchant.position;
+    using Offer = Society::GrowthOffer;
+    const auto growth = kind == Society::MonsterKind::Winged ? Offer::Speed : Offer::Damage;
+    const int balance = society.Player().gold;
+    int speed = 0;
+    assert(!society.BuyGrowth(merchant.id, growth, 1, speed).trade.available);
+    assert(society.Player().gold == balance && society.MaterialCount(kind) == 1);
+    if (kind != Society::MonsterKind::Armored)
+    {
+        assert(society.BuyGrowth(merchant.id, growth, 2, speed).trade.available);
+        assert(society.Player().gold == balance - 20 && society.MaterialCount(kind) == 0);
+        assert(speed == (growth == Offer::Speed ? 1 : 0));
+        assert(society.Player().weapon == (growth == Offer::Damage ? 1 : 0));
+    }
+    else
+    {
+        assert(!society.BuyGrowth(merchant.id, growth, 2, speed).trade.available);
+        assert(society.Player().gold == balance);
+    }
 
     // Offscreen population keeps hunting, trading, growing and reflecting for 10 minutes.
     society.Reset(123);
