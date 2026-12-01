@@ -1088,14 +1088,6 @@ void PrototypeWorld::DrawMayorFight(Renderer& renderer) const
                     const double farX = (std::max)(p.x, room.width - p.x);
                     const double farY = (std::max)(p.y, room.depth - p.y);
                     const double radius = std::hypot(farX, farY);
-                    constexpr double inset = 4, border = 2, z = 1;
-                    ActorDrawing::Floor(renderer, inset, inset, room.width - 2 * inset, border, z, color);
-                    ActorDrawing::Floor(renderer, inset, room.depth - inset - border,
-                                        room.width - 2 * inset, border, z, color);
-                    ActorDrawing::Floor(renderer, inset, inset + border, border,
-                                        room.depth - 2 * (inset + border), z, color);
-                    ActorDrawing::Floor(renderer, room.width - inset - border, inset + border, border,
-                                        room.depth - 2 * (inset + border), z, color);
                     const double progress = impact ? 1 : 1 - mayorWarning / mayorWarningDuration;
                     DrawShockFront(renderer, center, radius * progress, color);
                 }
