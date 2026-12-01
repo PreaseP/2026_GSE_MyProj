@@ -1,0 +1,173 @@
+{
+  "status": "PASS",
+  "buildingTypes": 5,
+  "variantPrefabs": 15,
+  "checkedSlots": 597,
+  "checks": [
+    {
+      "id": "ENV_Building_TransitDepot_A",
+      "floors": 1,
+      "slotCount": 13,
+      "windows": 13,
+      "solidInserts": 0,
+      "maxSlotRecessErrorM": 2.9563907408269863e-07,
+      "allSolidInsertsCoverOpenings": true,
+      "shellSharedAcrossVariants": true,
+      "fixedDetailsSharedAcrossVariants": true
+    },
+    {
+      "id": "ENV_Building_TransitDepot_B",
+      "floors": 1,
+      "slotCount": 13,
+      "windows": 8,
+      "solidInserts": 5,
+      "maxSlotRecessErrorM": 6.580352783225329e-07,
+      "allSolidInsertsCoverOpenings": true,
+      "shellSharedAcrossVariants": true,
+      "fixedDetailsSharedAcrossVariants": true
+    },
+    {
+      "id": "ENV_Building_TransitDepot_C",
+      "floors": 1,
+      "slotCount": 13,
+      "windows": 9,
+      "solidInserts": 4,
+      "maxSlotRecessErrorM": 5.340576261780861e-07,
+      "allSolidInsertsCoverOpenings": true,
+      "shellSharedAcrossVariants": true,
+      "fixedDetailsSharedAcrossVariants": true
+    },
+    {
+      "id": "ENV_Building_CornerMarket_A",
+      "floors": 2,
+      "slotCount": 26,
+      "windows": 26,
+      "solidInserts": 0,
+      "maxSlotRecessErrorM": 2.9563903808371705e-07,
+      "allSolidInsertsCoverOpenings": true,
+      "shellSharedAcrossVariants": true,
+      "fixedDetailsSharedAcrossVariants": true
+    },
+    {
+      "id": "ENV_Building_CornerMarket_B",
+      "floors": 2,
+      "slotCount": 26,
+      "windows": 16,
+      "solidInserts": 10,
+      "maxSlotRecessErrorM": 5.340576244017292e-07,
+      "allSolidInsertsCoverOpenings": true,
+      "shellSharedAcrossVariants": true,
+      "fixedDetailsSharedAcrossVariants": true
+    },
+    {
+      "id": "ENV_Building_CornerMarket_C",
+      "floors": 2,
+      "slotCount": 26,
+      "windows": 15,
+      "solidInserts": 11,
+      "maxSlotRecessErrorM": 4.1961669922097045e-07,
+      "allSolidInsertsCoverOpenings": true,
+      "shellSharedAcrossVariants": true,
+      "fixedDetailsSharedAcrossVariants": true
+    },
+    {
+      "id": "ENV_Building_BrickTenement_A",
+      "floors": 3,
+      "slotCount": 38,
+      "windows": 38,
+      "solidInserts": 0,
+      "maxSlotRecessErrorM": 2.9563903808371705e-07,
+      "allSolidInsertsCoverOpenings": true,
+      "shellSharedAcrossVariants": true,
+      "fixedDetailsSharedAcrossVariants": true
+    },
+    {
+      "id": "ENV_Building_BrickTenement_B",
+      "floors": 3,
+      "slotCount": 38,
+      "windows": 25,
+      "solidInserts": 13,
+      "maxSlotRecessErrorM": 5.340576244017292e-07,
+      "allSolidInsertsCoverOpenings": true,
+      "shellSharedAcrossVariants": true,
+      "fixedDetailsSharedAcrossVariants": true
+    },
+    {
+      "id": "ENV_Building_BrickTenement_C",
+      "floors": 3,
+      "slotCount": 38,
+      "windows": 20,
+      "solidInserts": 18,
+      "maxSlotRecessErrorM": 4.1961669922097045e-07,
+      "allSolidInsertsCoverOpenings": true,
+      "shellSharedAcrossVariants": true,
+      "fixedDetailsSharedAcrossVariants": true
+    },
+    {
+      "id": "ENV_Building_DataExchange_A",
+      "floors": 4,
+      "slotCount": 54,
+      "windows": 54,
+      "solidInserts": 0,
+      "maxSlotRecessErrorM": 2.956390453001667e-07,
+      "allSolidInsertsCoverOpenings": true,
+      "shellSharedAcrossVariants": true,
+      "fixedDetailsSharedAcrossVariants": true
+    },
+    {
+      "id": "ENV_Building_DataExchange_B",
+      "floors": 4,
+      "slotCount": 54,
+      "windows": 35,
+      "solidInserts": 19,
+      "maxSlotRecessErrorM": 2.9563903808371705e-07,
+      "allSolidInsertsCoverOpenings": true,
+      "shellSharedAcrossVariants": true,
+      "fixedDetailsSharedAcrossVariants": true
+    },
+    {
+      "id": "ENV_Building_DataExchange_C",
+      "floors": 4,
+      "slotCount": 54,
+      "windows": 29,
+      "solidInserts": 25,
+      "maxSlotRecessErrorM": 1.0108947826048542e-06,
+      "allSolidInsertsCoverOpenings": true,
+      "shellSharedAcrossVariants": true,
+      "fixedDetailsSharedAcrossVariants": true
+    },
+    {
+      "id": "ENV_Building_CorporateResidence_A",
+      "floors": 5,
+      "slotCount": 68,
+      "windows": 68,
+      "solidInserts": 0,
+      "maxSlotRecessErrorM": 2.9563903808371705e-07,
+      "allSolidInsertsCoverOpenings": true,
+      "shellSharedAcrossVariants": true,
+      "fixedDetailsSharedAcrossVariants": true
+    },
+    {
+      "id": "ENV_Building_CorporateResidence_B",
+      "floors": 5,
+      "slotCount": 68,
+      "windows": 44,
+      "solidInserts": 24,
+      "maxSlotRecessErrorM": 4.1961669922097045e-07,
+      "allSolidInsertsCoverOpenings": true,
+      "shellSharedAcrossVariants": true,
+      "fixedDetailsSharedAcrossVariants": true
+    },
+    {
+      "id": "ENV_Building_CorporateResidence_C",
+      "floors": 5,
+      "slotCount": 68,
+      "windows": 35,
+      "solidInserts": 33,
+      "maxSlotRecessErrorM": 5.340576261780861e-07,
+      "allSolidInsertsCoverOpenings": true,
+      "shellSharedAcrossVariants": true,
+      "fixedDetailsSharedAcrossVariants": true
+    }
+  ]
+}

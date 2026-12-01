@@ -1,0 +1,279 @@
+{
+  "version": "4.0.0",
+  "newBuildingTypes": 5,
+  "variantPrefabs": 15,
+  "fixedFloors": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "files": [
+    {
+      "file": "blend/Building_Expansion_Library.blend",
+      "bytes": 287830,
+      "sha256": "75d0f3404e389d6ef58437dd5f953502d9a7da7a5c3957bdf2cbf39e92943ae2"
+    },
+    {
+      "file": "blend/ENV_Building_BrickTenement.blend",
+      "bytes": 138503,
+      "sha256": "887138786e12d016327bb67ef13ca23a03b8f7c02763227e497441144112ad5e"
+    },
+    {
+      "file": "blend/ENV_Building_CornerMarket.blend",
+      "bytes": 125552,
+      "sha256": "00ee8e236aa99a3e0929df9802f553b29c52238dc1c613012585952c578e3435"
+    },
+    {
+      "file": "blend/ENV_Building_CorporateResidence.blend",
+      "bytes": 154139,
+      "sha256": "df42a3942292ec79a97cab705cbf17b98c0b108a95c419ead7ccfd010c9ad425"
+    },
+    {
+      "file": "blend/ENV_Building_DataExchange.blend",
+      "bytes": 141694,
+      "sha256": "78c27ee0ce6d5a2c1b186b074c7edab2644c4b9d1c455bdf6c9e1125357484c9"
+    },
+    {
+      "file": "blend/ENV_Building_TransitDepot.blend",
+      "bytes": 115760,
+      "sha256": "9848b453a4f618210a8578f3113be32d81fa162ba1526cea63f97a0529972b42"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_BrickTenement_A.glb",
+      "bytes": 282816,
+      "sha256": "9534be7d23b852667c8713838e7e2bb7bb6479d80b0a8c5e55b90aaed5c44a5e"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_BrickTenement_B.glb",
+      "bytes": 283000,
+      "sha256": "96a1545948687362a30a04ef2e0276d1f64c939f85da15971f603f78e216f687"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_BrickTenement_C.glb",
+      "bytes": 283064,
+      "sha256": "76350ff0e4b7c4a6cf81ffe85a1f94f1e945fcad2b642bbff9c86e26b13950f2"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_CornerMarket_A.glb",
+      "bytes": 159320,
+      "sha256": "fa57c93d1b5f1778d37d5ebc7688803d2320300c6d851313c3b9f55bccc7ddc3"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_CornerMarket_B.glb",
+      "bytes": 159152,
+      "sha256": "ce4a59452a484e79d887d0b1dde4270a0c135bff651fe53defdbb1f0b81710ad"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_CornerMarket_C.glb",
+      "bytes": 159540,
+      "sha256": "daf3e35d9ca8dcf89c82a8971a1882116eada5bc55000db9c879cfde5e77fcf2"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_CorporateResidence_A.glb",
+      "bytes": 522528,
+      "sha256": "5c864ffb5f5850df2e123b4d10cc28a59536e4bda3b5832152c4b09517b91578"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_CorporateResidence_B.glb",
+      "bytes": 522904,
+      "sha256": "55d5d3aa34978ac3365647e59c90eb23095cfc5fc84536a8ae383f732c942535"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_CorporateResidence_C.glb",
+      "bytes": 522976,
+      "sha256": "de42205b82a00189315ece684da0dd6eafe62f0c3ad57bf82e8778c117100330"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_DataExchange_A.glb",
+      "bytes": 396404,
+      "sha256": "fae87c3ba138a9aaefaed4108c307d62eca8a5024011bf6155a30e1d1eb95b48"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_DataExchange_B.glb",
+      "bytes": 397120,
+      "sha256": "18f3e9d4ef2c4423a9fc50e1c77e0ffd64033aa48b302037d4138de2ad006b85"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_DataExchange_C.glb",
+      "bytes": 396776,
+      "sha256": "0a6febf645f2a98987d60351a26cc2d3daa569aa082b1d3593bbc7dbb50991ac"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_TransitDepot_A.glb",
+      "bytes": 75100,
+      "sha256": "9ab690f669e2432ace056c9a5435372bd4fc909d88705a18293f95dcb3703fc0"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_TransitDepot_B.glb",
+      "bytes": 85536,
+      "sha256": "9e539da39ce41ebf5b3a7cde1155c6bc36e2dcf03e842aabd3d3dfd772216ca5"
+    },
+    {
+      "file": "exports/buildings/ENV_Building_TransitDepot_C.glb",
+      "bytes": 76512,
+      "sha256": "8fc974512732e19d52f3ff69911cbb61962991f31f6412b9204a51be61f02937"
+    },
+    {
+      "file": "exports/modules/ENV_FacadeV4_SolidInsert.glb",
+      "bytes": 523076,
+      "sha256": "a8f4d9e878eac45b00269f767029902fe11aaee10adf5906bd66ace3fbf3de03"
+    },
+    {
+      "file": "exports/modules/ENV_WindowV4_Casement.glb",
+      "bytes": 10704,
+      "sha256": "c6e821ab15341ad49f618c49a54964b844165a487649beeaaaf744dfdf2635ad"
+    },
+    {
+      "file": "exports/modules/ENV_WindowV4_Grid.glb",
+      "bytes": 11532,
+      "sha256": "08938e198948c7636a704950b3a621e1d7f403121ffe6e5774094f966dd6deae"
+    },
+    {
+      "file": "exports/modules/ENV_WindowV4_Office.glb",
+      "bytes": 10696,
+      "sha256": "0741ab7de218f96a6ceee57110587fcfec08182b131c1a3ab0da83d9798a29b8"
+    },
+    {
+      "file": "metadata/building_catalog.json",
+      "bytes": 340288,
+      "sha256": "c144ec8169e514a3590235f0d4e18d54384866f9eef692408961fc588d0c346c"
+    },
+    {
+      "file": "metadata/export_validation.json",
+      "bytes": 9313,
+      "sha256": "d547ce9027c45ad05ba91bf2786d2f9730ae570b804c01a72c8654560a852218"
+    },
+    {
+      "file": "metadata/final_geometry_validation.json",
+      "bytes": 5237,
+      "sha256": "e9aa2ee98dbba6d91a788f8f23c6b7180a0c6f689fa8e2a5fd2dc34001277efa"
+    },
+    {
+      "file": "metadata/geometry_validation.json",
+      "bytes": 6123,
+      "sha256": "89093bd00bd06476cd574b84de049d794b29ec04adc7b8fc2a90abe5d4c9f8d3"
+    },
+    {
+      "file": "previews/Building_Types_Overview.png",
+      "bytes": 825339,
+      "sha256": "aaff9c59b36f39d7606f503b7d921e6707038ed01092bc53d849fa76e3f7b657"
+    },
+    {
+      "file": "previews/ENV_Building_BrickTenement_A.png",
+      "bytes": 1025391,
+      "sha256": "94176561a2a9b02f4019a9a8dd13559da108a9c85d46f2dd0ddee911d1048c7f"
+    },
+    {
+      "file": "previews/ENV_Building_BrickTenement_B.png",
+      "bytes": 997652,
+      "sha256": "8d92ca14b595bf3d1b703c0835d11048c1d14a4df5797e288ae1b90cf317dfd0"
+    },
+    {
+      "file": "previews/ENV_Building_BrickTenement_C.png",
+      "bytes": 978192,
+      "sha256": "33cc5c831e92bb93fb7420b6485c0f7f7c8c5ef66305f853bf27899658bbf952"
+    },
+    {
+      "file": "previews/ENV_Building_BrickTenement_Variants.png",
+      "bytes": 1678172,
+      "sha256": "b073e687d9f1a9133aadb2a21f275b490b8e535c47d2f97838eb2b923e474024"
+    },
+    {
+      "file": "previews/ENV_Building_CornerMarket_A.png",
+      "bytes": 955421,
+      "sha256": "9f3b1604585638c631d967be218f76a03bdff42239b7f3270461694fa6b8c43a"
+    },
+    {
+      "file": "previews/ENV_Building_CornerMarket_B.png",
+      "bytes": 931131,
+      "sha256": "c4af893a4f977ecd8ef1c21cdff355de365e5cab7f5b76f99f438a197d9cabcb"
+    },
+    {
+      "file": "previews/ENV_Building_CornerMarket_C.png",
+      "bytes": 924904,
+      "sha256": "23a14ccc426ec372eaa9dcdebfadb960826e2545cadf89f8875b03ccb613fd20"
+    },
+    {
+      "file": "previews/ENV_Building_CornerMarket_Variants.png",
+      "bytes": 1600951,
+      "sha256": "2ae5f9e485283f5b1bed602ea115c9909c9b5e13a2db6e52531a0b4bac14adc2"
+    },
+    {
+      "file": "previews/ENV_Building_CorporateResidence_A.png",
+      "bytes": 988425,
+      "sha256": "e2c8c5695924fce2fee211c4d0d6e3c7b959a91402fd3f80b04b30fe04a8eef6"
+    },
+    {
+      "file": "previews/ENV_Building_CorporateResidence_B.png",
+      "bytes": 949537,
+      "sha256": "b9bb88619a83252beae1539516285b6b87364a6e8b829da2847638655c2d8f7b"
+    },
+    {
+      "file": "previews/ENV_Building_CorporateResidence_C.png",
+      "bytes": 939033,
+      "sha256": "26011dc5abf54bd28acf0492007570fb46b3db1f76e76acd5755abd8239dfe30"
+    },
+    {
+      "file": "previews/ENV_Building_CorporateResidence_Variants.png",
+      "bytes": 1749730,
+      "sha256": "b9858a09ed97a12b08215fd1fa0774a8604cc709bc3d9d83ae369b059e6f8e7d"
+    },
+    {
+      "file": "previews/ENV_Building_DataExchange_A.png",
+      "bytes": 999939,
+      "sha256": "9548cfe33b269a929ac22a2744bedc6546f264827ed11515b9792448794cd2c5"
+    },
+    {
+      "file": "previews/ENV_Building_DataExchange_B.png",
+      "bytes": 958985,
+      "sha256": "8d02b423078cd3a015e8b5bd3cd781c7f6b40d88f16dbbfc37d651938bb65070"
+    },
+    {
+      "file": "previews/ENV_Building_DataExchange_C.png",
+      "bytes": 951486,
+      "sha256": "6252fc835f1efce41af3a3959387b140cacf797e343d2996739442f2392c1a15"
+    },
+    {
+      "file": "previews/ENV_Building_DataExchange_Variants.png",
+      "bytes": 1713761,
+      "sha256": "ca9b23128a2e571ae69ea744d0f42ca84b4b65530ff6c7ecb0339be9aadb7f4d"
+    },
+    {
+      "file": "previews/ENV_Building_TransitDepot_A.png",
+      "bytes": 890498,
+      "sha256": "d3bb2410f5a0db49b85762678eab0cadc3f643fd722724e99bae18e14c1968c2"
+    },
+    {
+      "file": "previews/ENV_Building_TransitDepot_B.png",
+      "bytes": 880089,
+      "sha256": "9b272f3b88541c09d632d4913308097a4491ffb5a08954117a16867a73c0e65a"
+    },
+    {
+      "file": "previews/ENV_Building_TransitDepot_C.png",
+      "bytes": 882972,
+      "sha256": "909e3292a66e30147fd50fe61d541d9dfa98ab50fb1146eda07cac7dca1b65bb"
+    },
+    {
+      "file": "previews/ENV_Building_TransitDepot_Variants.png",
+      "bytes": 1520788,
+      "sha256": "3d2f00edee31a421265dace2f1bcd309523412dbaac84f96596d354b6958d778"
+    },
+    {
+      "file": "previews/Variant_Comparison.png",
+      "bytes": 719471,
+      "sha256": "0f6faff7586f8378d9771de11575a829378c48a3757791dc22ce42147414834c"
+    },
+    {
+      "file": "previews/Window_Modules.png",
+      "bytes": 803274,
+      "sha256": "dd2f2f6ff9fd32efcaa7c96c69d1820868433c4eed767a7ba3a4b44a0f3bf466"
+    },
+    {
+      "file": "README.md",
+      "bytes": 6342,
+      "sha256": "3f75a6ccf6da9dfd6a971071a8aa25ad51fea31ec47aa1309ee944e09bf3a7d6"
+    }
+  ]
+}

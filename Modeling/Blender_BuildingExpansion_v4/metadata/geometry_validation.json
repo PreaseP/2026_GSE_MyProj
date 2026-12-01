@@ -1,0 +1,178 @@
+{
+  "status": "PASS",
+  "checks": [
+    "Fixed floor counts",
+    "Closed shared shells",
+    "Every slot has a real 19cm recess",
+    "All slots filled by a window or a solid wall insert",
+    "Three distinct slot occupancy layouts for each archetype",
+    "All variant shells share one mesh datablock per archetype"
+  ],
+  "archetypes": [
+    {
+      "id": "ENV_Building_TransitDepot",
+      "fixedFloors": 1,
+      "slotCount": 13,
+      "sharedShellManifold": true,
+      "allSlotRecessesVerified": true,
+      "variants": [
+        {
+          "id": "ENV_Building_TransitDepot_A",
+          "windowCount": 13,
+          "solidInsertCount": 0,
+          "noEmptyUnfilledSlots": true,
+          "shellData": "ENV_Building_TransitDepot__Shell",
+          "fixedDetailsData": "ENV_Building_TransitDepot__FixedDetails"
+        },
+        {
+          "id": "ENV_Building_TransitDepot_B",
+          "windowCount": 8,
+          "solidInsertCount": 5,
+          "noEmptyUnfilledSlots": true,
+          "shellData": "ENV_Building_TransitDepot__Shell",
+          "fixedDetailsData": "ENV_Building_TransitDepot__FixedDetails"
+        },
+        {
+          "id": "ENV_Building_TransitDepot_C",
+          "windowCount": 9,
+          "solidInsertCount": 4,
+          "noEmptyUnfilledSlots": true,
+          "shellData": "ENV_Building_TransitDepot__Shell",
+          "fixedDetailsData": "ENV_Building_TransitDepot__FixedDetails"
+        }
+      ]
+    },
+    {
+      "id": "ENV_Building_CornerMarket",
+      "fixedFloors": 2,
+      "slotCount": 26,
+      "sharedShellManifold": true,
+      "allSlotRecessesVerified": true,
+      "variants": [
+        {
+          "id": "ENV_Building_CornerMarket_A",
+          "windowCount": 26,
+          "solidInsertCount": 0,
+          "noEmptyUnfilledSlots": true,
+          "shellData": "ENV_Building_CornerMarket__Shell",
+          "fixedDetailsData": "ENV_Building_CornerMarket__FixedDetails"
+        },
+        {
+          "id": "ENV_Building_CornerMarket_B",
+          "windowCount": 16,
+          "solidInsertCount": 10,
+          "noEmptyUnfilledSlots": true,
+          "shellData": "ENV_Building_CornerMarket__Shell",
+          "fixedDetailsData": "ENV_Building_CornerMarket__FixedDetails"
+        },
+        {
+          "id": "ENV_Building_CornerMarket_C",
+          "windowCount": 15,
+          "solidInsertCount": 11,
+          "noEmptyUnfilledSlots": true,
+          "shellData": "ENV_Building_CornerMarket__Shell",
+          "fixedDetailsData": "ENV_Building_CornerMarket__FixedDetails"
+        }
+      ]
+    },
+    {
+      "id": "ENV_Building_BrickTenement",
+      "fixedFloors": 3,
+      "slotCount": 38,
+      "sharedShellManifold": true,
+      "allSlotRecessesVerified": true,
+      "variants": [
+        {
+          "id": "ENV_Building_BrickTenement_A",
+          "windowCount": 38,
+          "solidInsertCount": 0,
+          "noEmptyUnfilledSlots": true,
+          "shellData": "ENV_Building_BrickTenement__Shell",
+          "fixedDetailsData": "ENV_Building_BrickTenement__FixedDetails"
+        },
+        {
+          "id": "ENV_Building_BrickTenement_B",
+          "windowCount": 25,
+          "solidInsertCount": 13,
+          "noEmptyUnfilledSlots": true,
+          "shellData": "ENV_Building_BrickTenement__Shell",
+          "fixedDetailsData": "ENV_Building_BrickTenement__FixedDetails"
+        },
+        {
+          "id": "ENV_Building_BrickTenement_C",
+          "windowCount": 20,
+          "solidInsertCount": 18,
+          "noEmptyUnfilledSlots": true,
+          "shellData": "ENV_Building_BrickTenement__Shell",
+          "fixedDetailsData": "ENV_Building_BrickTenement__FixedDetails"
+        }
+      ]
+    },
+    {
+      "id": "ENV_Building_DataExchange",
+      "fixedFloors": 4,
+      "slotCount": 54,
+      "sharedShellManifold": true,
+      "allSlotRecessesVerified": true,
+      "variants": [
+        {
+          "id": "ENV_Building_DataExchange_A",
+          "windowCount": 54,
+          "solidInsertCount": 0,
+          "noEmptyUnfilledSlots": true,
+          "shellData": "ENV_Building_DataExchange__Shell",
+          "fixedDetailsData": "ENV_Building_DataExchange__FixedDetails"
+        },
+        {
+          "id": "ENV_Building_DataExchange_B",
+          "windowCount": 35,
+          "solidInsertCount": 19,
+          "noEmptyUnfilledSlots": true,
+          "shellData": "ENV_Building_DataExchange__Shell",
+          "fixedDetailsData": "ENV_Building_DataExchange__FixedDetails"
+        },
+        {
+          "id": "ENV_Building_DataExchange_C",
+          "windowCount": 29,
+          "solidInsertCount": 25,
+          "noEmptyUnfilledSlots": true,
+          "shellData": "ENV_Building_DataExchange__Shell",
+          "fixedDetailsData": "ENV_Building_DataExchange__FixedDetails"
+        }
+      ]
+    },
+    {
+      "id": "ENV_Building_CorporateResidence",
+      "fixedFloors": 5,
+      "slotCount": 68,
+      "sharedShellManifold": true,
+      "allSlotRecessesVerified": true,
+      "variants": [
+        {
+          "id": "ENV_Building_CorporateResidence_A",
+          "windowCount": 68,
+          "solidInsertCount": 0,
+          "noEmptyUnfilledSlots": true,
+          "shellData": "ENV_Building_CorporateResidence__Shell",
+          "fixedDetailsData": "ENV_Building_CorporateResidence__FixedDetails"
+        },
+        {
+          "id": "ENV_Building_CorporateResidence_B",
+          "windowCount": 44,
+          "solidInsertCount": 24,
+          "noEmptyUnfilledSlots": true,
+          "shellData": "ENV_Building_CorporateResidence__Shell",
+          "fixedDetailsData": "ENV_Building_CorporateResidence__FixedDetails"
+        },
+        {
+          "id": "ENV_Building_CorporateResidence_C",
+          "windowCount": 35,
+          "solidInsertCount": 33,
+          "noEmptyUnfilledSlots": true,
+          "shellData": "ENV_Building_CorporateResidence__Shell",
+          "fixedDetailsData": "ENV_Building_CorporateResidence__FixedDetails"
+        }
+      ]
+    }
+  ]
+}

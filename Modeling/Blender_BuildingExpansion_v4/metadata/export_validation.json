@@ -1,0 +1,282 @@
+{
+  "status": "PASS",
+  "glbFiles": 19,
+  "buildingPrefabs": 15,
+  "newArchetypes": 5,
+  "totalWindowsAcross15Prefabs": 435,
+  "totalSolidInsertsAcross15Prefabs": 162,
+  "checks": [
+    "GLB headers and binary bounds",
+    "Finite geometry and normalized normals",
+    "Valid indices and nondegenerate triangles",
+    "Correct fixed floor count on every prefab root",
+    "Every slot node, material state and solid insert preserved",
+    "Identical exported shell geometry hash across A/B/C of each type",
+    "All prefab roots exported at zero translation"
+  ],
+  "shellSignaturesPerType": {
+    "ENV_Building_BrickTenement": [
+      "640c612201dda39aaaf395dff7cfd6bf52a305abd74ed54dfa8f27cab903b70b"
+    ],
+    "ENV_Building_CornerMarket": [
+      "15213101fc87fed5021c014c0f6850e7c682ccd35fb4e270f2d6bb998eb7edbf"
+    ],
+    "ENV_Building_CorporateResidence": [
+      "844df5fcbe7a34103c2ecf59fe009a48471fceff7ca37ea7ff42cafafb72c6f8"
+    ],
+    "ENV_Building_DataExchange": [
+      "78187b933891cf2cb98ebc3a02f2f519170a1947b38c8334b900477b1824b132"
+    ],
+    "ENV_Building_TransitDepot": [
+      "ec85aaf9e093a8662041c0ba950f73a74dc88c09feae17f20e208910edabb1a7"
+    ]
+  },
+  "files": [
+    {
+      "file": "exports/buildings/ENV_Building_BrickTenement_A.glb",
+      "nodes": 86,
+      "uniqueMeshes": 13,
+      "trianglesStored": 3958,
+      "trianglesInstanced": 10198,
+      "bytes": 282816,
+      "sha256": "9534be7d23b852667c8713838e7e2bb7bb6479d80b0a8c5e55b90aaed5c44a5e",
+      "archetype": "ENV_Building_BrickTenement",
+      "variant": "A",
+      "floorCount": 3,
+      "windowCount": 38,
+      "solidInsertCount": 0
+    },
+    {
+      "file": "exports/buildings/ENV_Building_BrickTenement_B.glb",
+      "nodes": 86,
+      "uniqueMeshes": 14,
+      "trianglesStored": 3970,
+      "trianglesInstanced": 9074,
+      "bytes": 283000,
+      "sha256": "96a1545948687362a30a04ef2e0276d1f64c939f85da15971f603f78e216f687",
+      "archetype": "ENV_Building_BrickTenement",
+      "variant": "B",
+      "floorCount": 3,
+      "windowCount": 25,
+      "solidInsertCount": 13
+    },
+    {
+      "file": "exports/buildings/ENV_Building_BrickTenement_C.glb",
+      "nodes": 86,
+      "uniqueMeshes": 14,
+      "trianglesStored": 3970,
+      "trianglesInstanced": 8542,
+      "bytes": 283064,
+      "sha256": "76350ff0e4b7c4a6cf81ffe85a1f94f1e945fcad2b642bbff9c86e26b13950f2",
+      "archetype": "ENV_Building_BrickTenement",
+      "variant": "C",
+      "floorCount": 3,
+      "windowCount": 20,
+      "solidInsertCount": 18
+    },
+    {
+      "file": "exports/buildings/ENV_Building_CornerMarket_A.glb",
+      "nodes": 45,
+      "uniqueMeshes": 10,
+      "trianglesStored": 2300,
+      "trianglesInstanced": 5672,
+      "bytes": 159320,
+      "sha256": "fa57c93d1b5f1778d37d5ebc7688803d2320300c6d851313c3b9f55bccc7ddc3",
+      "archetype": "ENV_Building_CornerMarket",
+      "variant": "A",
+      "floorCount": 2,
+      "windowCount": 26,
+      "solidInsertCount": 0
+    },
+    {
+      "file": "exports/buildings/ENV_Building_CornerMarket_B.glb",
+      "nodes": 45,
+      "uniqueMeshes": 10,
+      "trianglesStored": 2196,
+      "trianglesInstanced": 4668,
+      "bytes": 159152,
+      "sha256": "ce4a59452a484e79d887d0b1dde4270a0c135bff651fe53defdbb1f0b81710ad",
+      "archetype": "ENV_Building_CornerMarket",
+      "variant": "B",
+      "floorCount": 2,
+      "windowCount": 16,
+      "solidInsertCount": 10
+    },
+    {
+      "file": "exports/buildings/ENV_Building_CornerMarket_C.glb",
+      "nodes": 45,
+      "uniqueMeshes": 11,
+      "trianglesStored": 2312,
+      "trianglesInstanced": 4600,
+      "bytes": 159540,
+      "sha256": "daf3e35d9ca8dcf89c82a8971a1882116eada5bc55000db9c879cfde5e77fcf2",
+      "archetype": "ENV_Building_CornerMarket",
+      "variant": "C",
+      "floorCount": 2,
+      "windowCount": 15,
+      "solidInsertCount": 11
+    },
+    {
+      "file": "exports/buildings/ENV_Building_CorporateResidence_A.glb",
+      "nodes": 214,
+      "uniqueMeshes": 22,
+      "trianglesStored": 7392,
+      "trianglesInstanced": 22028,
+      "bytes": 522528,
+      "sha256": "5c864ffb5f5850df2e123b4d10cc28a59536e4bda3b5832152c4b09517b91578",
+      "archetype": "ENV_Building_CorporateResidence",
+      "variant": "A",
+      "floorCount": 5,
+      "windowCount": 68,
+      "solidInsertCount": 0
+    },
+    {
+      "file": "exports/buildings/ENV_Building_CorporateResidence_B.glb",
+      "nodes": 214,
+      "uniqueMeshes": 23,
+      "trianglesStored": 7404,
+      "trianglesInstanced": 19820,
+      "bytes": 522904,
+      "sha256": "55d5d3aa34978ac3365647e59c90eb23095cfc5fc84536a8ae383f732c942535",
+      "archetype": "ENV_Building_CorporateResidence",
+      "variant": "B",
+      "floorCount": 5,
+      "windowCount": 44,
+      "solidInsertCount": 24
+    },
+    {
+      "file": "exports/buildings/ENV_Building_CorporateResidence_C.glb",
+      "nodes": 214,
+      "uniqueMeshes": 23,
+      "trianglesStored": 7404,
+      "trianglesInstanced": 18992,
+      "bytes": 522976,
+      "sha256": "de42205b82a00189315ece684da0dd6eafe62f0c3ad57bf82e8778c117100330",
+      "archetype": "ENV_Building_CorporateResidence",
+      "variant": "C",
+      "floorCount": 5,
+      "windowCount": 35,
+      "solidInsertCount": 33
+    },
+    {
+      "file": "exports/buildings/ENV_Building_DataExchange_A.glb",
+      "nodes": 143,
+      "uniqueMeshes": 18,
+      "trianglesStored": 5602,
+      "trianglesInstanced": 15582,
+      "bytes": 396404,
+      "sha256": "fae87c3ba138a9aaefaed4108c307d62eca8a5024011bf6155a30e1d1eb95b48",
+      "archetype": "ENV_Building_DataExchange",
+      "variant": "A",
+      "floorCount": 4,
+      "windowCount": 54,
+      "solidInsertCount": 0
+    },
+    {
+      "file": "exports/buildings/ENV_Building_DataExchange_B.glb",
+      "nodes": 143,
+      "uniqueMeshes": 20,
+      "trianglesStored": 5718,
+      "trianglesInstanced": 13834,
+      "bytes": 397120,
+      "sha256": "18f3e9d4ef2c4423a9fc50e1c77e0ffd64033aa48b302037d4138de2ad006b85",
+      "archetype": "ENV_Building_DataExchange",
+      "variant": "B",
+      "floorCount": 4,
+      "windowCount": 35,
+      "solidInsertCount": 19
+    },
+    {
+      "file": "exports/buildings/ENV_Building_DataExchange_C.glb",
+      "nodes": 143,
+      "uniqueMeshes": 19,
+      "trianglesStored": 5614,
+      "trianglesInstanced": 13282,
+      "bytes": 396776,
+      "sha256": "0a6febf645f2a98987d60351a26cc2d3daa569aa082b1d3593bbc7dbb50991ac",
+      "archetype": "ENV_Building_DataExchange",
+      "variant": "C",
+      "floorCount": 4,
+      "windowCount": 29,
+      "solidInsertCount": 25
+    },
+    {
+      "file": "exports/buildings/ENV_Building_TransitDepot_A.glb",
+      "nodes": 16,
+      "uniqueMeshes": 4,
+      "trianglesStored": 1032,
+      "trianglesInstanced": 2308,
+      "bytes": 75100,
+      "sha256": "9ab690f669e2432ace056c9a5435372bd4fc909d88705a18293f95dcb3703fc0",
+      "archetype": "ENV_Building_TransitDepot",
+      "variant": "A",
+      "floorCount": 1,
+      "windowCount": 13,
+      "solidInsertCount": 0
+    },
+    {
+      "file": "exports/buildings/ENV_Building_TransitDepot_B.glb",
+      "nodes": 16,
+      "uniqueMeshes": 6,
+      "trianglesStored": 1136,
+      "trianglesInstanced": 1752,
+      "bytes": 85536,
+      "sha256": "9e539da39ce41ebf5b3a7cde1155c6bc36e2dcf03e842aabd3d3dfd772216ca5",
+      "archetype": "ENV_Building_TransitDepot",
+      "variant": "B",
+      "floorCount": 1,
+      "windowCount": 8,
+      "solidInsertCount": 5
+    },
+    {
+      "file": "exports/buildings/ENV_Building_TransitDepot_C.glb",
+      "nodes": 16,
+      "uniqueMeshes": 5,
+      "trianglesStored": 1044,
+      "trianglesInstanced": 1892,
+      "bytes": 76512,
+      "sha256": "8fc974512732e19d52f3ff69911cbb61962991f31f6412b9204a51be61f02937",
+      "archetype": "ENV_Building_TransitDepot",
+      "variant": "C",
+      "floorCount": 1,
+      "windowCount": 9,
+      "solidInsertCount": 4
+    },
+    {
+      "file": "exports/modules/ENV_FacadeV4_SolidInsert.glb",
+      "nodes": 215,
+      "uniqueMeshes": 23,
+      "trianglesStored": 7404,
+      "trianglesInstanced": 19004,
+      "bytes": 523076,
+      "sha256": "a8f4d9e878eac45b00269f767029902fe11aaee10adf5906bd66ace3fbf3de03"
+    },
+    {
+      "file": "exports/modules/ENV_WindowV4_Casement.glb",
+      "nodes": 1,
+      "uniqueMeshes": 1,
+      "trianglesStored": 104,
+      "trianglesInstanced": 104,
+      "bytes": 10704,
+      "sha256": "c6e821ab15341ad49f618c49a54964b844165a487649beeaaaf744dfdf2635ad"
+    },
+    {
+      "file": "exports/modules/ENV_WindowV4_Grid.glb",
+      "nodes": 1,
+      "uniqueMeshes": 1,
+      "trianglesStored": 116,
+      "trianglesInstanced": 116,
+      "bytes": 11532,
+      "sha256": "08938e198948c7636a704950b3a621e1d7f403121ffe6e5774094f966dd6deae"
+    },
+    {
+      "file": "exports/modules/ENV_WindowV4_Office.glb",
+      "nodes": 1,
+      "uniqueMeshes": 1,
+      "trianglesStored": 104,
+      "trianglesInstanced": 104,
+      "bytes": 10696,
+      "sha256": "0741ab7de218f96a6ceee57110587fcfec08182b131c1a3ab0da83d9798a29b8"
+    }
+  ]
+}
