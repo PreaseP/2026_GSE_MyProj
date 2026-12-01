@@ -39,7 +39,6 @@ namespace InteractionGeometry
 
     constexpr Rect TradePanel{140, 90, 1000, 620}, Exchange{650, 390, 300, 48}, Close{1044, 110, 72, 36};
     constexpr Rect DialoguePanel{140, 230, 1000, 480}, DialogueClose{1044, 250, 72, 36};
-    constexpr Rect SpeechBubble{170, 296, 920, 219};
     constexpr Rect QuestButton{170, 544, 920, 36};
 
     inline Rect Topic(int row)

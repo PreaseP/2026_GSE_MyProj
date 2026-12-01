@@ -56,6 +56,7 @@ private:
     void QuestAction(PrototypeWorld& world);
     void ConfirmEncounter(PrototypeWorld& world);
     void AdvanceEncounter(PrototypeWorld& world);
+    void DrawEncounter(KoreanText& font, const PrototypeWorld& world, int width, int height) const;
     size_t VisibleDialogueCharacters() const;
     void Notice(std::wstring text);
     InteractionPath route;
@@ -75,9 +76,15 @@ private:
     std::vector<NpcInteraction::Definition> menuActions;
     std::wstring dialogueText;
 
+    enum class Speaker
+    {
+        Player,
+        Girl,
+        Mayor
+    };
     struct Speech
     {
-        const wchar_t* speaker;
+        Speaker speaker;
         const wchar_t* text;
     };
 

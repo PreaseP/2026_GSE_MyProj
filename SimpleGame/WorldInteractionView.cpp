@@ -5,6 +5,7 @@
 #include "PlayerActor.h"
 #include "KoreanText.h"
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 namespace
@@ -35,12 +36,34 @@ namespace
         glEnd();
     }
 
-    void Letterbox(int width, int height)
+    constexpr double StoryBarFraction = .19;
+
+    void Letterbox(int width, int height, double fraction = .10)
     {
-        const double bar = height * .10;
-        const Color black(.007f, .012f, .018f);
+        const double bar = height * fraction;
+        const Color black(0, 0, 0);
         Rect(0, 0, width, bar, black);
         Rect(0, height - bar, width, bar, black);
+    }
+
+    void RoundedRect(double x, double y, double width, double height, double radius, Color color)
+    {
+        const ScreenPoint corners[] = {{x + width - radius, y + height - radius},
+                                       {x + radius, y + height - radius},
+                                       {x + radius, y + radius},
+                                       {x + width - radius, y + radius}};
+        glColor3f(color.r, color.g, color.b);
+        glBegin(GL_POLYGON);
+        for (int corner = 0; corner < 4; ++corner)
+        {
+            for (int step = 0; step <= 5; ++step)
+            {
+                const double angle = (corner * 5 + step) * 3.141592653589793 / 10;
+                glVertex2d(corners[corner].x + radius * std::cos(angle),
+                           corners[corner].y + radius * std::sin(angle));
+            }
+        }
+        glEnd();
     }
 
     void BeginScreenOverlay(int width, int height)
@@ -217,13 +240,119 @@ namespace
     }
 } // namespace
 
+void WorldInteraction::DrawEncounter(KoreanText& font, const PrototypeWorld& world, int width,
+                                     int height) const
+{
+    if (width < 64 || height < 120)
+    {
+        return;
+    }
+    const bool story = StoryDialogue();
+    if (story)
+    {
+        Letterbox(width, height, StoryBarFraction);
+    }
+
+    const auto& line = encounterLines[dialogueLine];
+    WorldSociety::Position position{world.PlayerX(), world.PlayerY()};
+    if (line.speaker == Speaker::Girl)
+    {
+        const auto girl = world.Indoors() ? Object::FarewellGirl : Object::Girl;
+        position = world.Quests().ObjectPosition(world.Society(), girl);
+    }
+    else if (line.speaker == Speaker::Mayor)
+    {
+        const auto mayor = targetObject == Object::MemorialMayor ? Object::MemorialMayor : Object::Mayor;
+        position = world.Quests().ObjectPosition(world.Society(), mayor);
+    }
+    const auto anchor = InteractionGeometry::Project(position.x, position.y, 43, world.CameraX(),
+                                                     world.CameraY(), world.Scale(), width, height);
+    const size_t visible = VisibleDialogueCharacters();
+    const std::wstring body = line.text;
+    const bool complete = visible == body.size();
+    const wchar_t* prompt = L"클릭  ▸";
+    if (dialogueLine + 1 == encounterLines.size())
+    {
+        const auto phase = world.Quests().Data().story;
+        using Phase = QuestJournal::StoryPhase;
+        prompt = targetObject == Object::MemorialMayor ? L"대화를 마친다  ▸"
+                 : phase == Phase::ShutdownDecided     ? L"작별을 고한다  ▸"
+                 : phase == Phase::ChamberExamined     ? L"시장의 결심을 확인한다  ▸"
+                 : phase == Phase::MayorReturned       ? L"소녀의 이야기를 듣는다  ▸"
+                 : targetObject == Object::Mayor       ? L"물러서지 않는다  ▸"
+                 : phase == Phase::ResearchReport      ? L"수신 기록 확인  ▸"
+                 : phase == Phase::ReportTrace         ? L"중계 기록 확인  ▸"
+                                                       : L"함께 조사하겠다고 답한다  ▸";
+    }
+
+    constexpr int margin = 10, padding = 14, lineHeight = 21, tail = 11;
+    const int available = (std::min)(336, width - 2 * (margin + padding));
+    const auto lines = Wrap(font, body, available);
+    const auto footer = Fit(font, prompt, available);
+    int contentWidth = font.MeasureWidth(footer);
+    for (const auto& text : lines)
+    {
+        contentWidth = (std::max)(contentWidth, font.MeasureWidth(text));
+    }
+    const double boxWidth = (std::max)((std::min)(108, available), contentWidth) + 2 * padding;
+    const double top = margin, bottom = height - margin;
+    const int capacity = (std::max)(1, static_cast<int>((bottom - top - 43) / lineHeight));
+    const int rows = (std::min)(capacity, static_cast<int>(lines.size()));
+    const double boxHeight = 36 + rows * lineHeight;
+    const double targetX = (std::max)(double(margin), (std::min)(anchor.x, double(width - margin)));
+    const double targetY = (std::max)(top, (std::min)(anchor.y, bottom));
+    const bool above = targetY - boxHeight - tail >= top || targetY - top >= bottom - targetY;
+    const double x =
+        (std::max)(double(margin), (std::min)(targetX - boxWidth * .5, width - boxWidth - margin));
+    const double y =
+        (std::max)(top, (std::min)(above ? targetY - boxHeight - tail : targetY + tail, bottom - boxHeight));
+    const double edge = above ? y + boxHeight - 2 : y + 2;
+    const double baseX = (std::max)(x + 17, (std::min)(targetX, x + boxWidth - 17));
+    const double tipY = edge + (above ? tail : -tail);
+    const Color outline(.02f, .024f, .03f), paper(.985f, .985f, .975f);
+    RoundedRect(x, y, boxWidth, boxHeight, 11, outline);
+    glColor3f(outline.r, outline.g, outline.b);
+    glBegin(GL_TRIANGLES);
+    glVertex2d(baseX - 9, edge);
+    glVertex2d(baseX + 9, edge);
+    glVertex2d(targetX, tipY);
+    glEnd();
+    RoundedRect(x + 2, y + 2, boxWidth - 4, boxHeight - 4, 9, paper);
+    glColor3f(paper.r, paper.g, paper.b);
+    glBegin(GL_TRIANGLES);
+    glVertex2d(baseX - 6, edge + (above ? -2 : 2));
+    glVertex2d(baseX + 6, edge + (above ? -2 : 2));
+    glVertex2d(targetX, tipY + (above ? -4 : 4));
+    glEnd();
+
+    size_t remaining = visible;
+    for (int row = 0; row < rows && remaining; ++row)
+    {
+        auto text = lines[row].substr(0, remaining);
+        remaining -= text.size();
+        if (row + 1 == rows && remaining)
+        {
+            text = Fit(font, text + L"…", available);
+        }
+        font.Draw(static_cast<int>(x) + padding, static_cast<int>(y) + 24 + row * lineHeight, height, text,
+                  outline);
+    }
+    if (complete)
+    {
+        font.Draw(static_cast<int>(x + boxWidth) - padding - font.MeasureWidth(footer),
+                  static_cast<int>(y + boxHeight) - 11, height, footer, Color(.26f, .30f, .36f));
+    }
+}
+
 void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const PrototypeWorld& world) const
 {
     const int width = renderer.Width(), height = renderer.Height();
     BeginScreenOverlay(width, height);
-    if (StoryDialogue())
+    if (talking && !encounterLines.empty())
     {
-        Letterbox(width, height);
+        DrawEncounter(font, world, width, height);
+        EndScreenOverlay();
+        return;
     }
     if (!Modal())
     {
@@ -445,8 +574,7 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
     if (talking)
     {
         const auto person = Target(world.Society());
-        const bool encounter = targetObject != Object::None;
-        if (person || encounter)
+        if (person)
         {
             const InteractionGeometry::Canvas layout(width, height);
             const auto bounds = InteractionGeometry::DialoguePanel;
@@ -466,62 +594,26 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
             ScreenRect(bounds, Color(.018f, .04f, .06f), .98f);
             Border(layout.left + bounds.x * layout.scale, layout.top + bounds.y * layout.scale,
                    bounds.width * layout.scale, bounds.height * layout.scale, Cyan);
-            Label(170, 269,
-                  encounter ? QuestJournal::ObjectName(targetObject)
-                            : person->name + L" · " + WorldSociety::JobName(person->job),
-                  Cyan, 830);
+            Label(170, 269, person->name + L" · " + WorldSociety::JobName(person->job), Cyan, 830);
             ScreenRect(close, Color(.12f, .065f, .075f));
             Label(1054, 275, L"닫기", TextColor, 62);
             const int lineHeight = 24;
             const int bodyTop = static_cast<int>(layout.top + 322 * layout.scale);
-            const bool hasQuest = encounter || world.Quests().IsClient(target);
+            const bool hasQuest = world.Quests().IsClient(target);
             const int bodyBottom = static_cast<int>(layout.top + (hasQuest ? 530 : 575) * layout.scale);
-            const bool speeches = encounter && !encounterLines.empty();
-            std::wstring body = dialogueText;
-            size_t remaining = body.size();
-            bool speechComplete = false;
-            if (speeches)
+            const auto lines = Wrap(font, dialogueText, static_cast<int>(928 * layout.scale));
+            const int capacity = (std::max)(1, (bodyBottom - bodyTop) / lineHeight);
+            for (int row = 0; row < static_cast<int>(lines.size()) && row < capacity; ++row)
             {
-                const auto& line = encounterLines[dialogueLine];
-                body = line.text;
-                remaining = VisibleDialogueCharacters();
-                speechComplete = remaining == body.size();
-                const auto bubble = InteractionGeometry::SpeechBubble;
-                const bool playerSpeaking = std::wstring(line.speaker) == L"주인공";
-                const Color bubbleColor = playerSpeaking ? Color(.08f, .16f, .23f) : Color(.045f, .11f, .14f);
-                const double tail = playerSpeaking ? bubble.x + bubble.width - 52 : bubble.x + 28;
-                ScreenRect(bubble, bubbleColor);
-                glColor3f(bubbleColor.r, bubbleColor.g, bubbleColor.b);
-                glBegin(GL_TRIANGLES);
-                glVertex2d(layout.left + tail * layout.scale,
-                           layout.top + (bubble.y + bubble.height) * layout.scale);
-                glVertex2d(layout.left + (tail + 24) * layout.scale,
-                           layout.top + (bubble.y + bubble.height) * layout.scale);
-                glVertex2d(layout.left + (tail + 12) * layout.scale,
-                           layout.top + (bubble.y + bubble.height + 16) * layout.scale);
-                glEnd();
-                Label(bubble.x + 24, 328, line.speaker, playerSpeaking ? Yellow : Cyan, 360);
-            }
-            const int indent = speeches ? 24 : 0;
-            const int lineTop = bodyTop + (speeches ? static_cast<int>(42 * layout.scale) : 0);
-            const auto lines = Wrap(font, body, static_cast<int>((928 - 2 * indent) * layout.scale));
-            const int capacity = (std::max)(1, 1 + (bodyBottom - lineTop) / lineHeight);
-            for (int line = 0; line < static_cast<int>(lines.size()) && line < capacity; ++line)
-            {
-                if (remaining == 0)
-                {
-                    break;
-                }
-                auto value = lines[line].substr(0, remaining);
-                remaining -= value.size();
-                if (line + 1 == capacity && line + 1 < static_cast<int>(lines.size()) && remaining)
+                auto value = lines[row];
+                if (row + 1 == capacity && row + 1 < static_cast<int>(lines.size()))
                 {
                     value = Fit(font, value + L"…", static_cast<int>(928 * layout.scale));
                 }
-                font.Draw(static_cast<int>(layout.left + (170 + indent) * layout.scale),
-                          lineTop + line * lineHeight, height, value, TextColor);
+                font.Draw(static_cast<int>(layout.left + 170 * layout.scale), bodyTop + row * lineHeight,
+                          height, value, TextColor);
             }
-            for (int row = 0; !encounter && row < 3; ++row)
+            for (int row = 0; row < 3; ++row)
             {
                 const auto button = InteractionGeometry::Topic(row);
                 ScreenRect(button, topic == row ? Color(.08f, .18f, .21f) : Color(.025f, .055f, .07f));
@@ -532,21 +624,8 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
             {
                 const auto button = InteractionGeometry::QuestButton;
                 const auto phase = world.Quests().Data().phase;
-                const auto story = world.Quests().Data().story;
-                const auto encounterLabel =
-                    targetObject == Object::MemorialMayor                ? L"대화를 마친다"
-                    : story == QuestJournal::StoryPhase::ShutdownDecided ? L"작별을 고한다"
-                    : story == QuestJournal::StoryPhase::ChamberExamined ? L"시장의 결심을 확인한다"
-                    : story == QuestJournal::StoryPhase::MayorReturned   ? L"소녀의 이야기를 듣는다"
-                    : targetObject == Object::Mayor                      ? L"물러서지 않는다"
-                    : story == QuestJournal::StoryPhase::ResearchReport  ? L"수신 기록 확인"
-                    : story == QuestJournal::StoryPhase::ReportTrace     ? L"중계 기록 확인"
-                                                                         : L"함께 조사하겠다고 답한다";
-                const std::wstring label =
-                    speeches && !speechComplete                            ? L"대사 모두 보기"
-                    : speeches && dialogueLine + 1 < encounterLines.size() ? L"다음"
-                    : encounter                                            ? encounterLabel
-                    : phase == QuestJournal::Phase::Available
+                const wchar_t* label =
+                    phase == QuestJournal::Phase::Available
                         ? (questPresented ? L"의뢰 수락 · 보상 20 Cr / 경험치 8" : L"의뢰 이야기")
                     : phase == QuestJournal::Phase::Report    ? L"수리 완료 보고 · 보상 받기"
                     : phase == QuestJournal::Phase::Completed ? L"완료한 의뢰"
@@ -554,10 +633,7 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                 ScreenRect(button, topic == 3 ? Color(.08f, .18f, .21f) : Color(.025f, .055f, .07f));
                 Label(button.x + 12, button.y + 25, label, topic == 3 ? Yellow : Cyan, button.width - 24);
             }
-            Label(170, 703,
-                  encounter ? L"말풍선 클릭 / Enter · Esc로 닫기"
-                            : L"↑ ↓ / Tab: 주제 선택    Enter: 대화    Esc: 닫기",
-                  Muted, 920);
+            Label(170, 703, L"↑ ↓ / Tab: 주제 선택    Enter: 대화    Esc: 닫기", Muted, 920);
         }
     }
     if (trading)
