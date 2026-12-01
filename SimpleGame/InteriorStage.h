@@ -14,9 +14,11 @@ namespace Interior
         Workshop,
         Inspection,
         Passage,
-        Facility
+        Facility,
+        Hospital
     };
-    constexpr Area Rooms[] = {Area::Workshop, Area::Inspection, Area::Passage, Area::Facility};
+    constexpr Area Rooms[] = {Area::Workshop, Area::Inspection, Area::Passage, Area::Facility,
+                              Area::Hospital};
     constexpr double DoorRange = 34, PlayerRadius = 8;
 
     struct Fixture
@@ -127,6 +129,21 @@ namespace Interior
         return {160, 122};
     }
 
+    inline const Layout& Hospital()
+    {
+        static const Layout room{"prototype.city_hospital",
+                                 232,
+                                 176,
+                                 {136, 70},
+                                 {116, 156},
+                                 {102, 88},
+                                 {{{37, 65, 44, 28, 14}, {151, 65, 44, 28, 14}, {41, 30, 150, 14, 24}}}};
+        return room;
+    }
+
+    constexpr Position MemorialMayor{122, 2908};
+    constexpr Position MayorGrave{145, 2908};
+
     constexpr Position MayorRelays[] = {{104, 183}, {216, 183}};
 
     inline Position ReturnedMayor()
@@ -161,6 +178,8 @@ namespace Interior
                 return &Passage();
             case Area::Facility:
                 return &Facility();
+            case Area::Hospital:
+                return &Hospital();
             default:
                 return nullptr;
         }

@@ -75,12 +75,22 @@ namespace NpcInteraction
         const auto& home = society.Towns()[person.home];
         if (topic == 0)
         {
+            if (society.ProjectEnded() && person.id > WorldSociety::StartingPopulation)
+            {
+                return L"난 " + person.name + L". 도시 밖에서 왔어. 이제 " + home.name +
+                       L"에 집이 생겼으니 이곳에서 살아 보려고 해.";
+            }
             return L"난 " + person.name + L". " + home.name + L"에 살고 있어. 지금은 " +
                    WorldSociety::ActivityName(person.activity) + L" 중이야.";
         }
         if (topic == 1)
         {
             const int here = society.TownAt(person.position);
+            if (society.ProjectEnded() && here == 2)
+            {
+                return L"시장이 재산을 전부 도시 발전에 기부했대. 요즘은 광장 남쪽 집 앞의 작은 묘비에서 "
+                       L"그를 볼 수 있어.";
+            }
             const WorldSociety::News* report = nullptr;
             for (const auto& known : person.news)
             {

@@ -400,6 +400,8 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
     {
         Require(snapshot.cityCycleMinutes >= 0 && snapshot.cityCycleMinutes < 1440);
         data["cityCycleMinutes"] = snapshot.cityCycleMinutes;
+        data["homecomingSeen"] = snapshot.homecomingSeen;
+        data["society"]["arrivalTime"] = s.arrivalTime;
     }
     Require(ValidStage(snapshot));
     const auto room = Interior::Find(snapshot.area);
@@ -491,7 +493,9 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
         Require(s.nextMaterial > previous && s.nextMaterial < (std::numeric_limits<std::uint64_t>::max)() &&
                 s.huntExperience >= 0 && s.huntExperience <= 2400);
     }
-    Require(state.at("people").is_array() && state.at("people").size() == 281 &&
+    const auto population = state.at("people").size();
+    Require(state.at("people").is_array() && population >= Society::StartingPopulation &&
+            population <= Society::StartingPopulation + Society::FirstArrivalCount &&
             state.at("towns").is_array() && state.at("towns").size() == 7 && state.at("houses").is_array() &&
             state.at("houses").size() == 280 && state.at("letters").is_array() &&
             state.at("letters").size() <= 512 && state.at("events").is_array() &&
@@ -722,7 +726,10 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
         }
         if (p.job != Society::Job::Player && p.job != Society::Job::Machine)
         {
-            Require(p.house >= 0 && s.houses[p.house].owner == p.id && s.houses[p.house].town == p.home);
+            const bool departed = !p.alive && p.house == -1 && p.health == 0 &&
+                                  p.activity == Society::Activity::Dead && p.reservedHouse == -1;
+            Require(departed ||
+                    (p.house >= 0 && s.houses[p.house].owner == p.id && s.houses[p.house].town == p.home));
         }
         if (p.reservedHouse >= 0)
         {
@@ -800,6 +807,26 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
         Require(snapshot.quests.EndingComplete() && snapshot.cityCycleMinutes >= 0 &&
                 snapshot.cityCycleMinutes < 1440);
     }
+    if (j.contains("homecomingSeen"))
+    {
+        Scalar(j.at("homecomingSeen"), snapshot.homecomingSeen);
+        Require(snapshot.quests.EndingComplete());
+    }
+    if (state.contains("arrivalTime"))
+    {
+        Scalar(state.at("arrivalTime"), s.arrivalTime);
+        Require(snapshot.quests.EndingComplete() && s.arrivalTime >= 0 && s.arrivalTime <= 75);
+    }
+    Require(snapshot.quests.EndingComplete() || population == Society::StartingPopulation);
+    if (!snapshot.quests.EndingComplete())
+    {
+        for (const auto& person : s.people)
+        {
+            Require(person.job == Society::Job::Machine || person.job == Society::Job::Player ||
+                    person.house >= 0);
+        }
+    }
+    s.SetProjectEnded(snapshot.quests.EndingComplete());
     if (version == 3)
     {
         const auto& stage = j.at("stage");
@@ -838,6 +865,10 @@ bool SaveGame::ValidStage(const Snapshot& snapshot)
     }
     using Story = QuestJournal::StoryPhase;
     const auto story = snapshot.quests.Data().story;
+    if (snapshot.area == Interior::Area::Hospital)
+    {
+        return snapshot.quests.EndingComplete();
+    }
     if (snapshot.area == Interior::Area::Facility)
     {
         return story >= Story::FacilityEntered;

@@ -39,6 +39,7 @@ SaveGame::Snapshot SaveGame::Capture(const PrototypeWorld& world)
     snapshot.zoom = world.zoom;
     snapshot.visualTime = world.visualTime;
     snapshot.cityCycleMinutes = world.cityCycleMinutes;
+    snapshot.homecomingSeen = world.homecomingSeen;
     const auto weapons = world.scene.Query<AutoWeaponActor>();
     if (!weapons.empty())
     {
@@ -71,6 +72,10 @@ SaveGame::Snapshot SaveGame::Capture(const PrototypeWorld& world)
     else if (snapshot.area == Interior::Area::Inspection)
     {
         snapshot.town += L" · 폐쇄된 점검 구역";
+    }
+    else if (snapshot.area == Interior::Area::Hospital)
+    {
+        snapshot.town += L" · 병원";
     }
     else if (snapshot.area == Interior::Area::Workshop)
     {
@@ -106,6 +111,7 @@ void SaveGame::Restore(const Snapshot& snapshot, PrototypeWorld& world, int widt
     world.zoom = snapshot.zoom;
     world.visualTime = snapshot.visualTime;
     world.cityCycleMinutes = snapshot.cityCycleMinutes;
+    world.homecomingSeen = snapshot.homecomingSeen;
     auto player = world.Player();
     Require(player != nullptr);
     player->Stats() = snapshot.stats;

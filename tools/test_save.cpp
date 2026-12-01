@@ -66,6 +66,7 @@ namespace
         assert(loaded.quests.Data().story == snapshot.quests.Data().story);
         assert(loaded.quests.Data().mayorHealth == snapshot.quests.Data().mayorHealth);
         assert(loaded.cityCycleMinutes == snapshot.cityCycleMinutes);
+        assert(loaded.homecomingSeen == snapshot.homecomingSeen);
         assert(loaded.area == snapshot.area);
         if (snapshot.area != Interior::Area::Outside)
         {
@@ -560,6 +561,7 @@ namespace
         assert(!farewell(true) && !inspectCore(true) && !game.quests.DamageMayor(14));
         assert(!game.quests.GuideTarget(game.society, guide, game.area));
         game.area = Area::Outside;
+        game.homecomingSeen = true;
         game = RoundTrip(saves, game);
         assert(passage.ValidReturn(game.society.Player().position));
         assert(game.society.Time() == worldTime && game.society.People().size() == population);
@@ -569,12 +571,23 @@ namespace
         auto ended = Json::parse(Read(first));
         auto legacyEnded = ended;
         legacyEnded.erase("cityCycleMinutes");
+        legacyEnded.erase("homecomingSeen");
+        legacyEnded["society"].erase("arrivalTime");
         Write(third, legacyEnded.dump());
         SaveGame::Snapshot oldEnding;
         assert(saves.Load(2, oldEnding, error) && oldEnding.quests.EndingComplete() &&
-               oldEnding.cityCycleMinutes == 0);
+               oldEnding.cityCycleMinutes == 0 && !oldEnding.homecomingSeen);
         ended["cityCycleMinutes"] = 1440;
         Reject(saves, third, ended);
+
+        auto hospital = game;
+        hospital.area = Area::Hospital;
+        hospital.interiorPosition = Interior::Hospital().spawn;
+        hospital.society.RecoverAtHospital(Interior::Hospital().entrance);
+        hospital.stats.health = hospital.society.Player().health;
+        hospital = RoundTrip(saves, hospital);
+        assert(hospital.quests.CanEnter(Area::Hospital) && hospital.homecomingSeen);
+        assert(Interior::Hospital().ValidReturn(hospital.society.Player().position));
 
         QuestJournal invalid;
         auto state = game.quests.Data();

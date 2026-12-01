@@ -163,8 +163,10 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
     auto& root = scene.Spawn<Actor>(terrainRoot, "Chunk");
     root.SetLocalPosition(
         {static_cast<double>(key.first) * ChunkSize, static_cast<double>(key.second) * ChunkSize, 0});
-    auto& cached =
-        scene.Spawn<CachedGroupActor>(root.Id(), Renderer::MeshKey{worldSeed, key.first, key.second, 0});
+    // The hospital and the mayor's house add geometry to these two existing chunks.
+    const std::uint64_t layoutRevision = key == Key{0, 0} || (townHub && district == 2) ? 1 : 0;
+    auto& cached = scene.Spawn<CachedGroupActor>(
+        root.Id(), Renderer::MeshKey{worldSeed, key.first, key.second, layoutRevision});
     auto& ground = scene.Spawn<GeometryActor>(cached.Id(), "Terrain");
     AddTerrainGeometry(ground, plaza, seed);
     const Color cyan(.10f, .88f, .95f), pink(.95f, .16f, .53f);
@@ -178,7 +180,9 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
     {
         for (int i = 0; i < 2; ++i)
         {
-            if (plaza && i == 0 && j == 0)
+            const bool hospitalLot = key == Key{0, 0} && i == 0 && j == 0;
+            const bool mayorHome = townHub && district == 2 && i == 0 && j == 1;
+            if (plaza && i == 0 && j == 0 && !hospitalLot)
             {
                 continue;
             }
@@ -202,7 +206,7 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
             }
             // Keep the building behind the entrance lane and leave the other non-residential town lots open.
             const bool entranceLot = (townHub || passageChunk) && i == 1 && j == 0;
-            if (!residence && !entranceLot && (district >= 0 || i != j))
+            if (!residence && !entranceLot && !hospitalLot && !mayorHome && (district >= 0 || i != j))
             {
                 continue;
             }
@@ -245,7 +249,7 @@ void PrototypeWorld::Stream(int width, int height)
 {
     // Inverse isometric projection bounds, plus tall-building and camera margins.
     const int radius =
-        static_cast<int>(std::ceil((width * .25 / zoom + height * .5 / zoom + 360) / ChunkSize)) + 1;
+        static_cast<int>(std::ceil((width * .25 / Scale() + height * .5 / Scale() + 360) / ChunkSize)) + 1;
     const auto cx = ChunkX(), cy = ChunkY();
 
     for (auto it = chunks.begin(); it != chunks.end();)
@@ -394,6 +398,12 @@ void PrototypeWorld::MoveActor(double& x, double& y, double dx, double dy, doubl
 void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool running, int width, int height)
 {
     navigation.ResetMetrics();
+    society.SetProjectEnded(quests.EndingComplete());
+    const bool cinematicFrame = CinematicActive();
+    if (cinematicFrame && dt > 0)
+    {
+        UpdateCinematic(dt);
+    }
     if (!Indoors())
     {
         Stream(width, height);
@@ -404,6 +414,11 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
         return;
     }
     visualTime += dt;
+    if (cinematicFrame)
+    {
+        society.Update(dt, false);
+        return;
+    }
     if (quests.EndingComplete())
     {
         cityCycleMinutes = std::fmod(cityCycleMinutes + dt * 3.0, 1440.0);
@@ -435,6 +450,18 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
         society.Player().maxHealth = stats.MaxHealth();
         society.Player().health = stats.health;
         stats.weapon = society.Player().weapon;
+        if (quests.EndingComplete() && !society.Player().alive)
+        {
+            const auto& hospital = Interior::Hospital();
+            society.RecoverAtHospital(hospital.entrance);
+            stats.health = society.Player().health;
+            stats.invulnerability = 0;
+            SetInterior(Interior::Area::Hospital, hospital.spawn);
+            cinematic = Cinematic::Hospital;
+            cinematicTime = 0;
+            cinematicZoom = zoom;
+            return;
+        }
         if (!Indoors())
         {
             const auto position = society.Player().position;
@@ -718,6 +745,17 @@ ActorId PrototypeWorld::BuildInterior(Interior::Area roomArea)
         room.AddBox(f.x + 2, f.y + 2, f.height, f.width - 4, f.depth - 4, 1, wall);
         room.AddBox(f.x + 3, f.y + f.depth - 1, f.height - 5, f.width - 6, 1.5, 2, light.Glow(.7f));
     }
+    if (roomArea == Interior::Area::Hospital)
+    {
+        for (const auto& bed : {layout.fixtures[0], layout.fixtures[1]})
+        {
+            room.AddBox(bed.x + 3, bed.y + 3, bed.height, bed.width - 6, bed.depth - 6, 3,
+                        Color(.64f, .80f, .80f));
+            room.AddBox(bed.x + 4, bed.y + 5, bed.height + 3, 10, bed.depth - 10, 2, Color(.86f, .94f, .94f));
+        }
+        room.AddBox(105, 20, 25, 22, 2, 6, cyan.Glow(1.4f));
+        room.AddBox(113, 20, 17, 6, 2, 22, cyan.Glow(1.4f));
+    }
     const auto object = facility ? QuestJournal::Object::CoreTerminal : quests.InteriorObject(roomArea);
     if (facility)
     {
@@ -798,6 +836,10 @@ Interior::Area PrototypeWorld::DoorInReach() const
 
 bool PrototypeWorld::UseInteriorDoor()
 {
+    if (CinematicActive())
+    {
+        return false;
+    }
     const auto door = DoorInReach();
     const auto room = Interior::Find(door);
     if (!room)
@@ -813,6 +855,12 @@ bool PrototypeWorld::UseInteriorDoor()
         else
         {
             SetInterior(Interior::Area::Outside, society.Player().position);
+            if (door == Interior::Area::Passage && quests.EndingComplete() && !homecomingSeen)
+            {
+                cinematic = Cinematic::Homecoming;
+                cinematicTime = 0;
+                cinematicZoom = zoom;
+            }
         }
     }
     else
@@ -848,6 +896,7 @@ void PrototypeWorld::SetInterior(Interior::Area nextArea, WorldSociety::Position
     scene.SetEnabled(inspectionRoot, area == Interior::Area::Inspection);
     scene.SetEnabled(passageRoot, area == Interior::Area::Passage);
     scene.SetEnabled(facilityRoot, area == Interior::Area::Facility);
+    scene.SetEnabled(hospitalRoot, area == Interior::Area::Hospital);
     auto player = Player();
     player->SetInput(0, 0, false);
     player->SetWorldPosition({position.x, position.y, 0});
@@ -875,6 +924,9 @@ void PrototypeWorld::Reset()
     cameraX = cameraY = 32;
     visualTime = 0;
     cityCycleMinutes = 0;
+    cinematic = Cinematic::None;
+    cinematicTime = 0;
+    homecomingSeen = false;
     worldSeed = static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
     society.Reset(static_cast<unsigned>(worldSeed ^ (worldSeed >> 32)));
     quests.Reset(society);
@@ -886,6 +938,7 @@ void PrototypeWorld::Reset()
     inspectionRoot = BuildInterior(Interior::Area::Inspection);
     passageRoot = BuildInterior(Interior::Area::Passage);
     facilityRoot = BuildInterior(Interior::Area::Facility);
+    hospitalRoot = BuildInterior(Interior::Area::Hospital);
     playerId = scene.Spawn<PlayerActor>(0).Id();
     scene.Spawn<AutoWeaponActor>(playerId, playerId);
     scene.Spawn<CompanionDroneActor>(playerId, playerId);
@@ -899,6 +952,40 @@ void PrototypeWorld::Reset()
 void PrototypeWorld::Zoom(float delta)
 {
     zoom = (std::max)(.65f, (std::min)(1.8f, zoom + delta));
+}
+
+bool PrototypeWorld::CinematicActive() const
+{
+    return cinematic != Cinematic::None;
+}
+
+void PrototypeWorld::FinishCinematic()
+{
+    homecomingSeen = homecomingSeen || cinematic == Cinematic::Homecoming;
+    cinematic = Cinematic::None;
+    cameraX = PlayerX();
+    cameraY = PlayerY();
+}
+
+void PrototypeWorld::UpdateCinematic(float dt)
+{
+    constexpr float travel = 1.65f, hold = 1.9f;
+    cinematicTime += dt;
+    if (cinematic == Cinematic::Hospital ? cinematicTime >= 2.4f : cinematicTime >= 2 * travel + hold)
+    {
+        FinishCinematic();
+        return;
+    }
+    if (cinematic == Cinematic::Homecoming)
+    {
+        const float amount =
+            (std::min)(1.0f, (std::min)(cinematicTime, 2 * travel + hold - cinematicTime) / travel);
+        const double eased = amount * amount * (3 - 2 * amount);
+        const auto plaza = society.Towns()[2].position;
+        cameraX = PlayerX() + (plaza.x + 52 - PlayerX()) * eased;
+        cameraY = PlayerY() + (plaza.y + 28 - PlayerY()) * eased;
+        cinematicZoom = zoom + ((std::min)(zoom, .85f) - zoom) * static_cast<float>(eased);
+    }
 }
 
 double PrototypeWorld::CityMinute() const
@@ -966,7 +1053,7 @@ void PrototypeWorld::Draw(Renderer& renderer) const
                 const auto terminal = Interior::CoreTerminal();
                 renderer.Box(terminal.x - 6, terminal.y + 6, 15, 12, 2, 6, glow.Glow(1.5f));
             }
-            if (quests.ObjectVisible(QuestJournal::Object::Mayor))
+            if (quests.ObjectVisible(QuestJournal::Object::Mayor) && !homecomingSeen)
             {
                 const auto p = quests.ObjectPosition(society, QuestJournal::Object::Mayor);
                 const std::uint64_t incarnation = story >= QuestJournal::StoryPhase::MayorReturned ? 1 : 0;
@@ -986,6 +1073,35 @@ void PrototypeWorld::Draw(Renderer& renderer) const
         return;
     }
     DrawSociety(renderer);
+    if (quests.EndingComplete())
+    {
+        const auto visible = [&](WorldSociety::Position p)
+        {
+            return WorldSociety::Distance({cameraX, cameraY}, p) <=
+                   (renderer.Width() + renderer.Height()) / Scale();
+        };
+        const auto hospital = Interior::Hospital().entrance;
+        if (visible(hospital))
+        {
+            const Color sign = Color(.2f, 1, .76f).Glow(1.5f);
+            ActorDrawing::Ring(renderer, {hospital.x, hospital.y, 0}, 17, sign);
+            renderer.Box(hospital.x - 10, hospital.y + 14, 30, 20, 3, 5, sign);
+            renderer.Box(hospital.x - 2.5, hospital.y + 14, 22.5, 5, 3, 20, sign);
+        }
+        if (visible(Interior::MayorGrave))
+        {
+            const auto grave = Interior::MayorGrave;
+            renderer.Box(grave.x - 9, grave.y - 6, 0, 18, 12, 4, Color(.26f, .29f, .31f));
+            renderer.Box(grave.x - 6, grave.y - 3, 4, 12, 6, 16, Color(.42f, .45f, .48f));
+            const auto mayor = Interior::MemorialMayor;
+            if (!renderer.DrawCharacter(1000003, static_cast<int>(WorldSociety::Job::Merchant),
+                                        {mayor.x, mayor.y, 0}, visualTime, 2))
+            {
+                renderer.Box(mayor.x - 7, mayor.y - 6, 0, 14, 12, 26, Color(.24f, .32f, .46f));
+                renderer.Box(mayor.x - 4, mayor.y - 4, 26, 8, 8, 8, Color(.82f, .69f, .58f));
+            }
+        }
+    }
     if (quests.CanEnter(Interior::Area::Inspection))
     {
         const auto gate = Interior::Inspection().entrance;
@@ -1135,6 +1251,15 @@ void PrototypeWorld::SocietyAction(char action)
 
 void PrototypeWorld::DrawOverlay(Renderer& renderer, KoreanText& text, bool help, bool paused) const
 {
+    if (CinematicActive())
+    {
+        DrawCinematic(renderer, text);
+        return;
+    }
+    if (interaction.StoryDialogue() && !paused)
+    {
+        return;
+    }
     RenderContext context{renderer, *this, &text, help, paused};
     scene.Draw(context, RenderLayer::Overlay);
 }

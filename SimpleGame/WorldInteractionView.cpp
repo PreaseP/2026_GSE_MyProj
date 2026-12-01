@@ -35,6 +35,44 @@ namespace
         glEnd();
     }
 
+    void Letterbox(int width, int height)
+    {
+        const double bar = height * .10;
+        const Color black(.007f, .012f, .018f);
+        Rect(0, 0, width, bar, black);
+        Rect(0, height - bar, width, bar, black);
+    }
+
+    void BeginScreenOverlay(int width, int height)
+    {
+        glUseProgram(0);
+        glBindVertexArray(0);
+        glActiveTexture(GL_TEXTURE0);
+        glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT | GL_LINE_BIT);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        glDisable(GL_TEXTURE_2D);
+        glDisable(GL_LIGHTING);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glMatrixMode(GL_PROJECTION);
+        glPushMatrix();
+        glLoadIdentity();
+        glOrtho(0, width, height, 0, -1, 1);
+        glMatrixMode(GL_MODELVIEW);
+        glPushMatrix();
+        glLoadIdentity();
+    }
+
+    void EndScreenOverlay()
+    {
+        glPopMatrix();
+        glMatrixMode(GL_PROJECTION);
+        glPopMatrix();
+        glMatrixMode(GL_MODELVIEW);
+        glPopAttrib();
+    }
+
     std::wstring Fit(KoreanText& font, std::wstring text, int width)
     {
         if (width <= 0)
@@ -182,23 +220,11 @@ namespace
 void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const PrototypeWorld& world) const
 {
     const int width = renderer.Width(), height = renderer.Height();
-    glUseProgram(0);
-    glBindVertexArray(0);
-    glActiveTexture(GL_TEXTURE0);
-    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT | GL_LINE_BIT);
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_CULL_FACE);
-    glDisable(GL_TEXTURE_2D);
-    glDisable(GL_LIGHTING);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glMatrixMode(GL_PROJECTION);
-    glPushMatrix();
-    glLoadIdentity();
-    glOrtho(0, width, height, 0, -1, 1);
-    glMatrixMode(GL_MODELVIEW);
-    glPushMatrix();
-    glLoadIdentity();
+    BeginScreenOverlay(width, height);
+    if (StoryDialogue())
+    {
+        Letterbox(width, height);
+    }
     if (!Modal())
     {
         const auto& journal = world.Quests();
@@ -450,17 +476,50 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
             const int bodyTop = static_cast<int>(layout.top + 322 * layout.scale);
             const bool hasQuest = encounter || world.Quests().IsClient(target);
             const int bodyBottom = static_cast<int>(layout.top + (hasQuest ? 530 : 575) * layout.scale);
-            const auto lines = Wrap(font, dialogueText, static_cast<int>(928 * layout.scale));
-            const int capacity = (std::max)(1, (bodyBottom - bodyTop) / lineHeight);
+            const bool speeches = encounter && !encounterLines.empty();
+            std::wstring body = dialogueText;
+            size_t remaining = body.size();
+            bool speechComplete = false;
+            if (speeches)
+            {
+                const auto& line = encounterLines[dialogueLine];
+                body = line.text;
+                remaining = VisibleDialogueCharacters();
+                speechComplete = remaining == body.size();
+                const auto bubble = InteractionGeometry::SpeechBubble;
+                const bool playerSpeaking = std::wstring(line.speaker) == L"주인공";
+                const Color bubbleColor = playerSpeaking ? Color(.08f, .16f, .23f) : Color(.045f, .11f, .14f);
+                const double tail = playerSpeaking ? bubble.x + bubble.width - 52 : bubble.x + 28;
+                ScreenRect(bubble, bubbleColor);
+                glColor3f(bubbleColor.r, bubbleColor.g, bubbleColor.b);
+                glBegin(GL_TRIANGLES);
+                glVertex2d(layout.left + tail * layout.scale,
+                           layout.top + (bubble.y + bubble.height) * layout.scale);
+                glVertex2d(layout.left + (tail + 24) * layout.scale,
+                           layout.top + (bubble.y + bubble.height) * layout.scale);
+                glVertex2d(layout.left + (tail + 12) * layout.scale,
+                           layout.top + (bubble.y + bubble.height + 16) * layout.scale);
+                glEnd();
+                Label(bubble.x + 24, 328, line.speaker, playerSpeaking ? Yellow : Cyan, 360);
+            }
+            const int indent = speeches ? 24 : 0;
+            const int lineTop = bodyTop + (speeches ? static_cast<int>(42 * layout.scale) : 0);
+            const auto lines = Wrap(font, body, static_cast<int>((928 - 2 * indent) * layout.scale));
+            const int capacity = (std::max)(1, 1 + (bodyBottom - lineTop) / lineHeight);
             for (int line = 0; line < static_cast<int>(lines.size()) && line < capacity; ++line)
             {
-                auto value = lines[line];
-                if (line + 1 == capacity && line + 1 < static_cast<int>(lines.size()))
+                if (remaining == 0)
+                {
+                    break;
+                }
+                auto value = lines[line].substr(0, remaining);
+                remaining -= value.size();
+                if (line + 1 == capacity && line + 1 < static_cast<int>(lines.size()) && remaining)
                 {
                     value = Fit(font, value + L"…", static_cast<int>(928 * layout.scale));
                 }
-                font.Draw(static_cast<int>(layout.left + 170 * layout.scale), bodyTop + line * lineHeight,
-                          height, value, TextColor);
+                font.Draw(static_cast<int>(layout.left + (170 + indent) * layout.scale),
+                          lineTop + line * lineHeight, height, value, TextColor);
             }
             for (int row = 0; !encounter && row < 3; ++row)
             {
@@ -475,7 +534,8 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                 const auto phase = world.Quests().Data().phase;
                 const auto story = world.Quests().Data().story;
                 const auto encounterLabel =
-                    story == QuestJournal::StoryPhase::ShutdownDecided   ? L"작별을 고한다"
+                    targetObject == Object::MemorialMayor                ? L"대화를 마친다"
+                    : story == QuestJournal::StoryPhase::ShutdownDecided ? L"작별을 고한다"
                     : story == QuestJournal::StoryPhase::ChamberExamined ? L"시장의 결심을 확인한다"
                     : story == QuestJournal::StoryPhase::MayorReturned   ? L"소녀의 이야기를 듣는다"
                     : targetObject == Object::Mayor                      ? L"물러서지 않는다"
@@ -483,7 +543,9 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                     : story == QuestJournal::StoryPhase::ReportTrace     ? L"중계 기록 확인"
                                                                          : L"함께 조사하겠다고 답한다";
                 const std::wstring label =
-                    encounter ? encounterLabel
+                    speeches && !speechComplete                            ? L"대사 모두 보기"
+                    : speeches && dialogueLine + 1 < encounterLines.size() ? L"다음"
+                    : encounter                                            ? encounterLabel
                     : phase == QuestJournal::Phase::Available
                         ? (questPresented ? L"의뢰 수락 · 보상 20 Cr / 경험치 8" : L"의뢰 이야기")
                     : phase == QuestJournal::Phase::Report    ? L"수리 완료 보고 · 보상 받기"
@@ -493,7 +555,7 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                 Label(button.x + 12, button.y + 25, label, topic == 3 ? Yellow : Cyan, button.width - 24);
             }
             Label(170, 703,
-                  encounter ? L"Enter로 답하기 · Esc로 닫기"
+                  encounter ? L"말풍선 클릭 / Enter · Esc로 닫기"
                             : L"↑ ↓ / Tab: 주제 선택    Enter: 대화    Esc: 닫기",
                   Muted, 920);
         }
@@ -671,9 +733,36 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
             Label(170, 681, L"거래 선택: ↑ ↓ / Tab    실행: Enter / 거래 버튼    닫기: Esc", Muted, 900);
         }
     }
-    glPopMatrix();
-    glMatrixMode(GL_PROJECTION);
-    glPopMatrix();
-    glMatrixMode(GL_MODELVIEW);
-    glPopAttrib();
+    EndScreenOverlay();
+}
+
+void PrototypeWorld::DrawCinematic(Renderer& renderer, KoreanText& font) const
+{
+    const int width = renderer.Width(), height = renderer.Height();
+    BeginScreenOverlay(width, height);
+    const bool homecoming = cinematic == Cinematic::Homecoming;
+    if (homecoming)
+    {
+        Letterbox(width, height);
+    }
+    else
+    {
+        const float fade = (std::max)(0.0f, 1.0f - cinematicTime / 1.4f);
+        Rect(0, 0, width, height, Color(0, 0, 0), fade);
+    }
+    const auto title =
+        Fit(font, homecoming ? L"경계 연구촌 · 프로젝트가 끝난 뒤" : L"새벽 정비촌 병원 · 이송 완료",
+            (std::max)(1, width - 48));
+    const int bottom = static_cast<int>(height * .95) + 6;
+    if (!homecoming && cinematicTime >= 1.0f)
+    {
+        const int titleWidth = font.MeasureWidth(title);
+        Rect((width - titleWidth) / 2 - 10, bottom - 22, titleWidth + 20, 30, Color(.01f, .03f, .05f), .94f);
+    }
+    if (homecoming || cinematicTime >= 1.0f)
+    {
+        font.Draw((width - font.MeasureWidth(title)) / 2, bottom, height, title, TextColor);
+    }
+    font.Draw(24, static_cast<int>(height * .05) + 6, height, L"Enter / Esc  건너뛰기", Muted);
+    EndScreenOverlay();
 }

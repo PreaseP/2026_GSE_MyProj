@@ -28,7 +28,7 @@ namespace
 void PrototypeWorld::DrawSociety(Renderer& renderer) const
 {
     const WorldSociety::Position camera{cameraX, cameraY};
-    const double view = (renderer.Width() + renderer.Height()) / zoom;
+    const double view = (renderer.Width() + renderer.Height()) / Scale();
     for (const auto& drop : society.MaterialDrops())
     {
         const auto p = drop.position;

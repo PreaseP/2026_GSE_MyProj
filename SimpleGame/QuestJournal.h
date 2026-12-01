@@ -60,7 +60,8 @@ public:
         Mayor,
         CoreTerminal,
         SealedChamber,
-        FarewellGirl
+        FarewellGirl,
+        MemorialMayor
     };
 
     struct State

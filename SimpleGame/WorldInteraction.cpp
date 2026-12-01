@@ -6,6 +6,12 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
+#include <cwchar>
+
+namespace
+{
+    constexpr float DialogueCharactersPerSecond = 38;
+}
 
 void WorldInteraction::Reset()
 {
@@ -18,6 +24,9 @@ void WorldInteraction::Reset()
     inside = contextOpen = approaching = trading = talking = false;
     menuActions.clear();
     dialogueText.clear();
+    encounterLines.clear();
+    dialogueLine = 0;
+    dialogueTime = 0;
     topic = 0;
     topicCount = 3;
     hoveredObject = menuObject = targetObject = Object::None;
@@ -97,8 +106,8 @@ WorldInteraction::Hit WorldInteraction::Pick(const PrototypeWorld& world, int wi
         }
     }
     Object picked = Object::None;
-    for (const auto object :
-         {Object::RepairDrone, Object::Wreck, Object::Girl, Object::Relay, Object::Receiver})
+    for (const auto object : {Object::RepairDrone, Object::Wreck, Object::Girl, Object::Relay,
+                              Object::Receiver, Object::MemorialMayor})
     {
         if (!journal.ObjectVisible(object))
         {
@@ -171,9 +180,10 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
         }
         else if (targetObject != Object::None)
         {
-            if (InteractionGeometry::QuestButton.Contains(p.x, p.y))
+            if (InteractionGeometry::SpeechBubble.Contains(p.x, p.y) ||
+                InteractionGeometry::QuestButton.Contains(p.x, p.y))
             {
-                ConfirmEncounter(world);
+                AdvanceEncounter(world);
             }
         }
         else if (world.Quests().IsClient(target) && InteractionGeometry::QuestButton.Contains(p.x, p.y))
@@ -287,8 +297,8 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
     {
         menuObject = hoveredObject;
         menuTarget = 0;
-        const bool speaker =
-            menuObject == Object::Girl || menuObject == Object::Mayor || menuObject == Object::FarewellGirl;
+        const bool speaker = menuObject == Object::Girl || menuObject == Object::Mayor ||
+                             menuObject == Object::FarewellGirl || menuObject == Object::MemorialMayor;
         const auto objectAction = menuObject == Object::RepairDrone ? NpcInteraction::Action::Repair
                                   : speaker                         ? NpcInteraction::Action::Talk
                                                                     : NpcInteraction::Action::Inspect;
@@ -414,47 +424,63 @@ void WorldInteraction::StartAction(PrototypeWorld& world)
                 talking = true;
                 hovered = 0;
                 hoveredObject = Object::None;
+                dialogueLine = 0;
+                dialogueTime = 0;
+                if (targetObject == Object::MemorialMayor)
+                {
+                    encounterLines = {
+                        {L"주인공", L"마을에서 들었습니다. 재산을 전부 내놓으셨다고요."},
+                        {L"시장", L"도시를 다시 세우는 데 쓰일 걸세. 나도 할 수 있는 일을 해야지."},
+                        {L"시장",
+                         L"이 작은 돌이면 충분해. 이제 그 사람을 기억하며 내 삶을 살아가려고 하네."}};
+                    return;
+                }
                 switch (journal.Data().story)
                 {
                     case QuestJournal::StoryPhase::ShutdownDecided:
-                        dialogueText =
-                            L"소녀: 코어가 멈추면 저 안의 존재도, 나도 사라질 거야. "
-                            L"시장: 내가 중단을 실행하겠네. "
-                            L"소녀: 네가 처음 내 말을 들어 줬을 때부터 여기까지 올 수 있었어. 고마워.";
+                        encounterLines = {
+                            {L"소녀", L"코어가 멈추면 저 안의 존재도, 나도 사라질 거야."},
+                            {L"시장", L"내가 중단을 실행하겠네."},
+                            {L"소녀", L"네가 처음 내 말을 들어 줬을 때부터 여기까지 올 수 있었어. 고마워."}};
                         break;
                     case QuestJournal::StoryPhase::ChamberExamined:
-                        dialogueText = L"시장: 저 얼굴을 보고 있으면 아직 그 사람을 붙잡고 있는 것 같아. "
-                                       L"소녀: 코어가 잠잠해진 건 잠깐이야. "
-                                       L"시장: 그 사람을 붙잡겠다고 도시 전체를 이 일에 묶어 뒀어. "
-                                       L"내가 시작한 일이니, 내가 끝내겠네.";
+                        encounterLines = {
+                            {L"시장", L"저 얼굴을 보고 있으면 아직 그 사람을 붙잡고 있는 것 같아."},
+                            {L"소녀", L"코어가 잠잠해진 건 잠깐이야."},
+                            {L"시장", L"그 사람을 붙잡겠다고 도시 전체를 이 일에 묶어 뒀어."},
+                            {L"시장", L"내가 시작한 일이니, 내가 끝내겠네."}};
                         break;
                     case QuestJournal::StoryPhase::MayorReturned:
-                        dialogueText =
-                            L"시장: 눈을 뜨자마자 돌아왔네. 자네 옆에… 왜 그 사람의 얼굴이 보이지? "
-                            L"소녀: 프로젝트가 이어지는 동안 그 사람의 존재가 흩어졌고, 나는 거기서 떨어져 "
-                            L"나왔어. "
-                            L"네 곁에 남은 건 이제 내가 아니야. 그 존재를 놓아주고 네 삶을 살아.";
+                        encounterLines = {
+                            {L"시장", L"눈을 뜨자마자 돌아왔네. 자네 옆에… 왜 그 사람의 얼굴이 보이지?"},
+                            {L"소녀", L"프로젝트가 이어지는 동안 그 사람의 존재가 흩어졌고, 나는 거기서 "
+                                      L"떨어져 나왔어."},
+                            {L"소녀", L"네 곁에 남은 건 이제 내가 아니야. 그 존재를 놓아주고 네 삶을 살아."}};
                         break;
                     case QuestJournal::StoryPhase::FacilityEntered:
-                        dialogueText = L"소녀: 저게 도시의 순환을 유지하는 코어야. "
-                                       L"주인공: 시장님. 이 시설에서 무슨 일을 하고 있습니까? "
-                                       L"시장: 거기서 멈추게. 이 도시를 지키는 일은 내가 책임져.";
+                        encounterLines = {{L"소녀", L"저게 도시의 순환을 유지하는 코어야."},
+                                          {L"주인공", L"시장님. 이 시설에서 무슨 일을 하고 있습니까?"},
+                                          {L"시장", L"거기서 멈추게. 이 도시를 지키는 일은 내가 책임져."}};
                         break;
                     case QuestJournal::StoryPhase::ResearchReport:
-                        dialogueText =
-                            L"주인공: 수신기에 마지막 전송 기록이 남아 있어. 목적지는 폐쇄된 점검 구역이야. "
-                            L"소녀: 드론 기록의 시각과 같아. 그 구역에서 신호를 받던 장비를 찾을 수 있겠어.";
+                        encounterLines = {
+                            {L"주인공",
+                             L"수신기에 마지막 전송 기록이 남아 있어. 목적지는 폐쇄된 점검 구역이야."},
+                            {L"소녀",
+                             L"드론 기록의 시각과 같아. 그 구역에서 신호를 받던 장비를 찾을 수 있겠어."}};
                         break;
                     case QuestJournal::StoryPhase::ReportTrace:
-                        dialogueText =
-                            L"주인공: 중계 기록은 경계 연구촌에서 끊겼어. "
-                            L"소녀: 연구촌 입구에 수신기가 있어. 네가 기록을 확인하면 광장 앞에서 만나자.";
+                        encounterLines = {
+                            {L"주인공", L"중계 기록은 경계 연구촌에서 끊겼어."},
+                            {L"소녀",
+                             L"연구촌 입구에 수신기가 있어. 네가 기록을 확인하면 광장 앞에서 만나자."}};
                         break;
                     default:
-                        dialogueText =
-                            L"주인공: 괜찮아? 그 드론은 내가 살펴볼 수 있어. "
-                            L"소녀: 잠깐, 내가 보여? …이 도시의 프로젝트는 위험해. "
-                            L"같이 조사해 줄래? 우선 이 드론의 신호가 끊기기 전 거친 중계기부터 확인하자.";
+                        encounterLines = {
+                            {L"주인공", L"괜찮아? 그 드론은 내가 살펴볼 수 있어."},
+                            {L"소녀", L"잠깐, 내가 보여? …이 도시의 프로젝트는 위험해."},
+                            {L"소녀",
+                             L"같이 조사해 줄래? 우선 이 드론의 신호가 끊기기 전 거친 중계기부터 확인하자."}};
                         break;
                 }
                 return;
@@ -543,6 +569,7 @@ void WorldInteraction::ClosePanel(WorldSociety& society)
     targetObject = Object::None;
     questPresented = false;
     dialogueText.clear();
+    encounterLines.clear();
 }
 
 void WorldInteraction::Suspend(WorldSociety& society)
@@ -591,7 +618,7 @@ bool WorldInteraction::Key(unsigned char key, PrototypeWorld& world)
         {
             if (key == 13 || key == ' ')
             {
-                ConfirmEncounter(world);
+                AdvanceEncounter(world);
             }
         }
         else if (key == 9)
@@ -738,6 +765,10 @@ void WorldInteraction::Exchange(PrototypeWorld& world)
 bool WorldInteraction::Steer(float dt, PrototypeWorld& world, float& horizontal, float& vertical)
 {
     noticeTime = (std::max)(0.0f, noticeTime - dt);
+    if (talking && !encounterLines.empty())
+    {
+        dialogueTime += dt;
+    }
     if (contextOpen)
     {
         const auto person = world.Society().FindPerson(menuTarget);
@@ -884,6 +915,44 @@ bool WorldInteraction::PointerRay(const PrototypeWorld& world, int width, int he
     x = ray.x;
     y = ray.y;
     return true;
+}
+
+bool WorldInteraction::StoryDialogue() const
+{
+    return talking && !encounterLines.empty() && targetObject != Object::MemorialMayor;
+}
+
+size_t WorldInteraction::VisibleDialogueCharacters() const
+{
+    const size_t length = std::wcslen(encounterLines[dialogueLine].text);
+    return static_cast<size_t>(
+        (std::min)(static_cast<float>(length), dialogueTime * DialogueCharactersPerSecond));
+}
+
+void WorldInteraction::AdvanceEncounter(PrototypeWorld& world)
+{
+    if (encounterLines.empty())
+    {
+        return;
+    }
+    const size_t length = std::wcslen(encounterLines[dialogueLine].text);
+    if (VisibleDialogueCharacters() < length)
+    {
+        dialogueTime = (length + 1) / DialogueCharactersPerSecond;
+        return;
+    }
+    if (dialogueLine + 1 < encounterLines.size())
+    {
+        ++dialogueLine;
+        dialogueTime = 0;
+        return;
+    }
+    if (targetObject == Object::MemorialMayor)
+    {
+        ClosePanel(world.Society());
+        return;
+    }
+    ConfirmEncounter(world);
 }
 
 void WorldInteraction::ConfirmEncounter(PrototypeWorld& world)

@@ -263,11 +263,12 @@ namespace
         {
             koreanText->BeginFrame();
             world->DrawOverlay(*renderer, *koreanText, help, paused);
-            if (!paused && world->CurrentArea() != Interior::Area::Workshop)
+            if (!paused && !world->CinematicActive() && world->CurrentArea() != Interior::Area::Workshop)
             {
                 world->Interaction().Draw(*renderer, *koreanText, *world);
             }
-            if (saves.Busy() || saveNoticeTime > 0)
+            if (!world->CinematicActive() && !world->Interaction().StoryDialogue() &&
+                (saves.Busy() || saveNoticeTime > 0))
             {
                 koreanText->Draw(24, renderer->Height() - 24, renderer->Height(), saveNotice,
                                  Color(.2f, .9f, .95f));
@@ -335,8 +336,9 @@ namespace
                 world->Interaction().CancelMovement();
             }
             const bool wasModal = world->Interaction().Modal();
+            const bool wasCinematic = world->CinematicActive();
             world->Update(dt, horizontal, vertical, keys[' '], renderer->Width(), renderer->Height());
-            if (world->Interaction().Modal() != wasModal)
+            if (world->Interaction().Modal() != wasModal || world->CinematicActive() != wasCinematic)
             {
                 ClearInput();
             }
@@ -555,6 +557,16 @@ namespace
         {
             return;
         }
+        if (world && !paused && world->CinematicActive())
+        {
+            if (mapped == 13 || mapped == 27 || mapped == ' ')
+            {
+                world->FinishCinematic();
+                ClearInput();
+                world->Update(0, 0, 0, false, renderer->Width(), renderer->Height());
+            }
+            return;
+        }
         if (arrow >= 0)
         {
             SpecialDown(key, arrow);
@@ -567,7 +579,7 @@ namespace
 
     void MouseWheel(GLFWwindow*, double, double direction)
     {
-        if (world && !paused && !world->Interaction().Modal())
+        if (world && !paused && !world->CinematicActive() && !world->Interaction().Modal())
         {
             world->Zoom(static_cast<float>(direction * .1));
         }
@@ -579,7 +591,7 @@ namespace
         {
             startMenu.Hover(x, y, renderer->Width(), renderer->Height());
         }
-        else if (world && renderer)
+        else if (world && renderer && !world->CinematicActive())
         {
             world->Interaction().Pointer(x, y, *world, renderer->Width(), renderer->Height());
         }
@@ -606,7 +618,7 @@ namespace
         {
             HandleMenuAction(startMenu.Click(x, y, renderer->Width(), renderer->Height()));
         }
-        else if (world && !paused)
+        else if (world && !paused && !world->CinematicActive())
         {
             const bool wasModal = world->Interaction().Modal();
             world->Interaction().Click(button == GLFW_MOUSE_BUTTON_RIGHT, x, y, *world, renderer->Width(),

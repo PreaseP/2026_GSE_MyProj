@@ -99,6 +99,8 @@ void WorldSociety::Reset(unsigned seed)
     accumulator = 0;
     economyTimer = 0;
     time = 0;
+    arrivalTime = 0;
+    projectEnded = false;
     trades = respawns = 0;
     deliveredLetters = migrations = 0;
     nextLetter = 1;
@@ -295,8 +297,8 @@ int WorldSociety::Residents(int town) const
     return static_cast<int>(std::count_if(people.begin(), people.end(),
                                           [town](const Person& person)
                                           {
-                                              return person.home == town && person.job != Job::Machine &&
-                                                     person.job != Job::Player;
+                                              return person.alive && person.home == town &&
+                                                     person.job != Job::Machine && person.job != Job::Player;
                                           }));
 }
 
@@ -393,7 +395,8 @@ bool WorldSociety::TryMigration(Person& person)
     const int localCouriers = static_cast<int>(std::count_if(people.begin(), people.end(),
                                                              [&](const Person& resident)
                                                              {
-                                                                 return resident.home == person.home &&
+                                                                 return resident.alive &&
+                                                                        resident.home == person.home &&
                                                                         resident.job == Job::Courier &&
                                                                         resident.migrationTarget < 0;
                                                              }));
@@ -405,9 +408,11 @@ bool WorldSociety::TryMigration(Person& person)
     }
     double bestScore = TownScore(person, Observe(person.home)) + .12;
     int destination = -1;
+    const int populationLimit = projectEnded ? HousesPerTown : 36;
     for (const auto& report : person.news)
     {
-        if (report.town == person.home || time - report.observedAt > 180 || report.residents >= 36)
+        if (report.town == person.home || time - report.observedAt > 180 ||
+            report.residents >= populationLimit)
         {
             continue;
         }
@@ -421,7 +426,7 @@ bool WorldSociety::TryMigration(Person& person)
                                                {
                                                    return house.town == report.town && house.reservedBy != 0;
                                                }));
-            if (Residents(report.town) + reserved < 36)
+            if (Residents(report.town) + reserved < populationLimit)
             {
                 bestScore = score;
                 destination = report.town;
@@ -1101,7 +1106,7 @@ void WorldSociety::PinQuestClient(std::uint64_t id, int reserve)
     questClientReserve = reserve;
     for (auto& person : people)
     {
-        if (person.id != id)
+        if (person.id != id || !person.alive)
         {
             continue;
         }
@@ -1133,6 +1138,10 @@ void WorldSociety::Die(Person& victim, Person& killer)
     victim.alive = false;
     victim.activity = Activity::Dead;
     victim.deadTime = 0;
+    if (projectEnded && victim.job == Job::Player)
+    {
+        return; // The world transfers the incapacitated player to the hospital.
+    }
     ++killer.kills;
     const int reserve = victim.id == questClient ? (std::min)(victim.gold, questClientReserve) : 0;
     const bool hunt = killer.job == Job::Player && victim.job == Job::Machine;
@@ -1164,6 +1173,28 @@ void WorldSociety::Die(Person& victim, Person& killer)
     if (victim.job != Job::Machine)
     {
         towns[victim.home].safety = (std::max)(.35f, towns[victim.home].safety - .04f);
+        if (projectEnded)
+        {
+            CancelMigration(victim);
+            if (victim.house >= 0)
+            {
+                houses[victim.house].owner = 0;
+                victim.house = -1;
+            }
+            if (victim.mailId != 0)
+            {
+                const auto mail = victim.mailId;
+                letters.erase(std::remove_if(letters.begin(), letters.end(),
+                                             [mail](const Letter& letter)
+                                             {
+                                                 return letter.id == mail;
+                                             }),
+                              letters.end());
+                victim.mailId = 0;
+            }
+            Log(victim.name + L" 사망");
+            return;
+        }
         Log(killer.name + L" #" + std::to_wstring(killer.id) + L" → " + victim.name + L" #" +
             std::to_wstring(victim.id) + L" 사망·자산 약탈. 소속 마을에서 즉시 부활합니다.");
     }
@@ -1203,7 +1234,24 @@ void WorldSociety::RevivePlayer()
     Revive(Player());
 }
 
-void WorldSociety::Revive(Person& person)
+void WorldSociety::SetProjectEnded(bool ended)
+{
+    projectEnded = ended;
+}
+
+bool WorldSociety::ProjectEnded() const
+{
+    return projectEnded;
+}
+
+void WorldSociety::RecoverAtHospital(Position entrance)
+{
+    auto& player = Player();
+    Revive(player, true);
+    player.position = player.previousPosition = player.destination = entrance;
+}
+
+void WorldSociety::Revive(Person& person, bool hospital)
 {
     person.behavior = {};
     person.movement = {};
@@ -1245,8 +1293,13 @@ void WorldSociety::Revive(Person& person)
         }
     }
     person.activity = person.id == questClient ? Activity::Rest : Activity::Travel;
-    ++respawns;
     person.cooldown = 1;
+    if (hospital)
+    {
+        Log(L"전투 불능 · 새벽 정비촌 병원으로 이송되었습니다.");
+        return;
+    }
+    ++respawns;
     if (person.job != Job::Machine)
     {
         Log(person.name + L" #" + std::to_wstring(person.id) + L" 마을 부활 · 이름과 직업, 성장 유지");
@@ -1266,7 +1319,8 @@ void WorldSociety::Step(float dt, bool playerOutside, float playerDefense,
         for (auto& resident : people)
         {
             const int reserve = resident.id == questClient ? questClientReserve : 0;
-            if (resident.job != Job::Player && resident.job != Job::Machine && resident.gold > reserve)
+            if (resident.alive && resident.job != Job::Player && resident.job != Job::Machine &&
+                resident.gold > reserve)
             {
                 --resident.gold;
                 ++towns[resident.home].gold;
@@ -1286,7 +1340,10 @@ void WorldSociety::Step(float dt, bool playerOutside, float playerDefense,
         person.selfDefense = (std::max)(0.0f, person.selfDefense - dt);
         if (!person.alive)
         {
-            Revive(person);
+            if (!projectEnded || person.job == Job::Machine)
+            {
+                Revive(person);
+            }
             continue;
         }
         if (person.job == Job::Player)
@@ -1578,6 +1635,47 @@ void WorldSociety::Step(float dt, bool playerOutside, float playerDefense,
     }
 }
 
+void WorldSociety::WelcomeArrivals(float dt)
+{
+    const size_t index = people.size() - StartingPopulation;
+    if (index >= FirstArrivalCount)
+    {
+        return;
+    }
+    arrivalTime = (std::min)(75.0, arrivalTime + dt);
+    if (arrivalTime < 15.0 + index * 30.0)
+    {
+        return;
+    }
+    constexpr int town = 2;
+    const auto house =
+        std::find_if(houses.begin(), houses.end(),
+                     [=](const House& candidate)
+                     {
+                         return candidate.town == town && candidate.owner == 0 && candidate.reservedBy == 0;
+                     });
+    if (house == houses.end())
+    {
+        return;
+    }
+    static const wchar_t* names[] = {L"Maya Whitmore", L"Julian Cross", L"Nina Bell"};
+    Person newcomer;
+    newcomer.id = nextId++;
+    newcomer.name = names[index];
+    newcomer.job = index == 1 ? Job::Merchant : Job::Hunter;
+    newcomer.home = newcomer.market = town;
+    newcomer.house = house->id;
+    const auto center = towns[town].position;
+    newcomer.position = newcomer.previousPosition = {center.x + 384, center.y - 800};
+    newcomer.destination = house->entrance;
+    newcomer.movement.task = true;
+    newcomer.actionTime = 32;
+    newcomer.cargo = index == 1 ? 3 : 0;
+    house->owner = newcomer.id;
+    people.push_back(std::move(newcomer));
+    Log(names[index] + std::wstring(L" · 외부에서 경계 연구촌으로 들어왔습니다."));
+}
+
 void WorldSociety::Update(float dt, bool playerOutside, float playerDefense,
                           const std::function<bool(Position, Position)>& clearPlayerShot)
 {
@@ -1589,6 +1687,10 @@ void WorldSociety::Update(float dt, bool playerOutside, float playerDefense,
     accumulator += (std::min)(dt, .5f);
     while (accumulator >= StepSeconds)
     {
+        if (projectEnded && playerOutside)
+        {
+            WelcomeArrivals(StepSeconds);
+        }
         // Capture everyone before combat can revive a person later in this step.
         for (auto& person : people)
         {

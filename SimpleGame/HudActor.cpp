@@ -44,6 +44,7 @@ void HudActor::OnDraw(RenderContext& context) const
     {
         Text(20, 28,
              (world.CurrentArea() == Interior::Area::Facility     ? L"프로젝트 중앙 시설"
+              : world.CurrentArea() == Interior::Area::Hospital   ? L"새벽 정비촌 병원"
               : world.CurrentArea() == Interior::Area::Passage    ? L"경계 연구촌 / 정비 통로"
               : world.CurrentArea() == Interior::Area::Inspection ? L"경계 연구촌 / 폐쇄된 점검 구역"
               : homeOffice                                        ? L"새벽 정비촌 / 집 겸 사무실"
@@ -93,7 +94,8 @@ void HudActor::OnDraw(RenderContext& context) const
     if (door != Interior::Area::Outside)
     {
         Text((std::max)(20, renderer.Width() / 2 - 105), renderer.Height() - 104,
-             door == Interior::Area::Passage      ? L"[E] 정비 통로 입장"
+             door == Interior::Area::Hospital     ? L"[E] 병원 입장"
+             : door == Interior::Area::Passage    ? L"[E] 정비 통로 입장"
              : door == Interior::Area::Inspection ? L"[E] 점검 구역 입장"
              : homeOffice                         ? L"[E] 집 겸 사무실 입장"
                                                   : L"[E] 드론 정비소 입장",
@@ -120,6 +122,10 @@ void HudActor::OnDraw(RenderContext& context) const
     size_t npcCount = 0, monsterCount = 0;
     for (const auto& person : society.People())
     {
+        if (!person.alive)
+        {
+            continue;
+        }
         if (person.job == WorldSociety::Job::Machine)
         {
             ++monsterCount;

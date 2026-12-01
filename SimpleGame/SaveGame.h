@@ -34,6 +34,7 @@ public:
         WorldSociety::Position interiorPosition;
         std::uint64_t seed = 0;
         double visualTime = 0, cityCycleMinutes = 0;
+        bool homecomingSeen = false;
         float zoom = 1.15f, attackCooldown = 0;
         std::wstring town, savedAt;
         std::int64_t timestamp = 0;

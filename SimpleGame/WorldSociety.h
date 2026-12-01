@@ -61,6 +61,8 @@ public:
     static constexpr int ResidentsPerTown = 30;
     static constexpr int HousesPerTown = 40;
     static constexpr int MonstersPerTown = 10;
+    static constexpr size_t StartingPopulation = 1 + 7 * (ResidentsPerTown + MonstersPerTown);
+    static constexpr size_t FirstArrivalCount = 3;
     static constexpr double TownHalfExtent = 768;
     static constexpr double TownSpacing = 2688;
     static constexpr int MovementRouteVersion = 2;
@@ -134,6 +136,9 @@ public:
     void Update(float dt, bool playerOutside = true, float playerDefense = 0,
                 const std::function<bool(Position, Position)>& clearPlayerShot = {});
     void RevivePlayer();
+    void SetProjectEnded(bool ended);
+    bool ProjectEnded() const;
+    void RecoverAtHospital(Position entrance);
     Position RenderPosition(const Person& person) const;
     bool Fire(double range, float damage, const std::function<bool(Position, Position)>& clearShot);
     bool CanAttack(std::uint64_t id) const;
@@ -226,7 +231,8 @@ private:
     Position WorkPosition(const Person& person, Position center, bool patrol) const;
     void Hit(Person& attacker, Person& target, float damage);
     void Die(Person& victim, Person& killer);
-    void Revive(Person& person);
+    void Revive(Person& person, bool hospital = false);
+    void WelcomeArrivals(float dt);
     void PinQuestClient(std::uint64_t id, int reserve);
     Position QuestClientPosition(int town) const;
     bool IsHostile(const Person& person) const;
@@ -265,6 +271,8 @@ private:
     std::uint64_t nextLetter = 1;
     float accumulator = 0, economyTimer = 0;
     double time = 0;
+    double arrivalTime = 0;
+    bool projectEnded = false;
     int trades = 0, respawns = 0;
     int deliveredLetters = 0, migrations = 0;
     bool pk = false;

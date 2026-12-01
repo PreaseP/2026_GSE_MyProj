@@ -32,6 +32,9 @@ public:
     const wchar_t* MayorAttackWarning() const;
     void SetMayorLock(bool locked);
     bool FireAtMayor(float range, float damage);
+    bool CinematicActive() const;
+    void FinishCinematic();
+    void DrawCinematic(Renderer& renderer, KoreanText& text) const;
 
     Interior::Area CurrentArea() const
     {
@@ -150,7 +153,7 @@ public:
 
     float Scale() const
     {
-        return zoom;
+        return CinematicActive() ? cinematicZoom : zoom;
     }
 
     double VisualTime() const
@@ -204,6 +207,7 @@ private:
     void DrawSociety(Renderer& renderer) const;
     void DrawMayorFight(Renderer& renderer) const;
     void ResetMayorFightEffects();
+    void UpdateCinematic(float dt);
     bool Blocked(double x, double y, double radius = 8) const;
     SceneGraph scene;
     NavigationField navigation;
@@ -231,7 +235,7 @@ private:
     double collisionIndexMs = 0;
     std::vector<GameEvent> events;
     ActorId terrainRoot = 0, combatRoot = 0, workshopRoot = 0, inspectionRoot = 0, passageRoot = 0;
-    ActorId facilityRoot = 0, playerId = 0, rangeId = 0;
+    ActorId facilityRoot = 0, hospitalRoot = 0, playerId = 0, rangeId = 0;
     Interior::Area area = Interior::Area::Outside;
     bool mayorLocked = false;
     enum class MayorAttack
@@ -251,6 +255,16 @@ private:
     Point mayorShotOrigin;
     double cameraX = 32, cameraY = 32;
     float zoom = 1.15f;
+    float cinematicZoom = 1.15f;
+    enum class Cinematic
+    {
+        None,
+        Homecoming,
+        Hospital
+    };
+    Cinematic cinematic = Cinematic::None;
+    float cinematicTime = 0;
+    bool homecomingSeen = false;
     bool showChunks = false;
     std::uint64_t worldSeed = 0;
     double visualTime = 0;

@@ -270,8 +270,48 @@ void CheckMachineAttack()
     assert(player.health < player.maxHealth && machine.selfDefense > 0);
 }
 
+void CheckPostEndingSociety()
+{
+    Society society;
+    society.Reset(123);
+    society.SetProjectEnded(true);
+    const auto id = society.People()[1].id;
+    const int house = society.People()[1].house;
+    const auto clear = [](Society::Position, Society::Position)
+    {
+        return true;
+    };
+    society.TogglePK();
+    assert(society.LockTarget(id) && society.Fire(60, 999, clear));
+    assert(!society.FindPerson(id)->alive && society.Houses()[house].owner == 0);
+    assert(society.Residents(0) == 29);
+    society.Player().position = {10000, -10000};
+    for (int tick = 0; tick < 760; ++tick)
+    {
+        society.Update(.1f);
+    }
+    assert(society.People().size() == Society::StartingPopulation + Society::FirstArrivalCount);
+    assert(!society.FindPerson(id)->alive);
+
+    // A hospital transfer restores health without spending the player's gold or recording a resurrection.
+    auto& player = society.Player();
+    player.health = 1;
+    auto& machine = const_cast<Society::Person&>(society.People()[31]);
+    machine.position = {player.position.x + 20, player.position.y};
+    machine.cooldown = 0;
+    const int gold = player.gold;
+    society.Update(.1f, true, 0, clear);
+    assert(!player.alive);
+    const int respawns = society.Respawns();
+    const Society::Position hospital{136, 70};
+    society.RecoverAtHospital(hospital);
+    assert(player.alive && player.health == player.maxHealth && player.gold == gold &&
+           society.Respawns() == respawns && Society::Distance(player.position, hospital) == 0);
+}
+
 int main()
 {
+    CheckPostEndingSociety();
     CheckHuntingGroundSpawns();
     CheckSmoothMovement();
     CheckDelayedNews();

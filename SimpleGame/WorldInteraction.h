@@ -24,6 +24,7 @@ public:
     void Draw(Renderer& renderer, KoreanText& text, const PrototypeWorld& world) const;
     bool Trading() const;
     bool Modal() const;
+    bool StoryDialogue() const;
     bool PointerRay(const PrototypeWorld& world, int width, int height, double& x, double& y) const;
 
 private:
@@ -54,6 +55,8 @@ private:
     void Exchange(PrototypeWorld& world);
     void QuestAction(PrototypeWorld& world);
     void ConfirmEncounter(PrototypeWorld& world);
+    void AdvanceEncounter(PrototypeWorld& world);
+    size_t VisibleDialogueCharacters() const;
     void Notice(std::wstring text);
     InteractionPath route;
     size_t waypoint = 0;
@@ -71,6 +74,16 @@ private:
     NpcInteraction::Action action = NpcInteraction::Action::Talk;
     std::vector<NpcInteraction::Definition> menuActions;
     std::wstring dialogueText;
+
+    struct Speech
+    {
+        const wchar_t* speaker;
+        const wchar_t* text;
+    };
+
+    std::vector<Speech> encounterLines;
+    size_t dialogueLine = 0;
+    float dialogueTime = 0;
     bool inside = false, contextOpen = false, approaching = false, trading = false, talking = false;
     float replan = 0, approachTime = 0, noticeTime = 0;
     std::wstring notice;

@@ -349,6 +349,8 @@ bool QuestJournal::ObjectVisible(Object object) const
             return state.story >= StoryPhase::MeetGirl && state.story < StoryPhase::ProjectEnded;
         case Object::FarewellGirl:
             return state.story >= StoryPhase::FacilityEntered && state.story < StoryPhase::ProjectEnded;
+        case Object::MemorialMayor:
+            return EndingComplete();
         case Object::Relay:
             return state.story >= StoryPhase::Joined;
         case Object::Receiver:
@@ -396,6 +398,8 @@ bool QuestJournal::ObjectInteractable(Object object) const
             return state.story == StoryPhase::GirlRevealed;
         case Object::FarewellGirl:
             return state.story == StoryPhase::ShutdownDecided;
+        case Object::MemorialMayor:
+            return EndingComplete();
         default:
             return false;
     }
@@ -438,6 +442,8 @@ WorldSociety::Position QuestJournal::ObjectPosition(const WorldSociety& society,
             return Interior::SealedChamber();
         case Object::FarewellGirl:
             return Interior::FacilityCompanion();
+        case Object::MemorialMayor:
+            return Interior::MemorialMayor;
         default:
             return {};
     }
@@ -462,6 +468,7 @@ const wchar_t* QuestJournal::ObjectName(Object object)
         case Object::PassagePanel:
             return L"격벽 제어판";
         case Object::Mayor:
+        case Object::MemorialMayor:
             return L"시장";
         case Object::CoreTerminal:
             return L"코어 제어 단말";
@@ -477,7 +484,7 @@ const wchar_t* QuestJournal::ObjectName(Object object)
 double QuestJournal::ObjectHeight(Object object)
 {
     return object == Object::Girl || object == Object::FarewellGirl || object == Object::Mayor ||
-                   object == Object::SealedChamber
+                   object == Object::MemorialMayor || object == Object::SealedChamber
                ? 40
                : 24;
 }
@@ -536,6 +543,8 @@ bool QuestJournal::CanEnter(Interior::Area area) const
             return state.story >= StoryPhase::InspectionComplete;
         case Interior::Area::Facility:
             return state.story >= StoryPhase::FacilityArrived;
+        case Interior::Area::Hospital:
+            return EndingComplete();
         default:
             return false;
     }
@@ -750,7 +759,9 @@ std::wstring QuestJournal::Objective(const WorldSociety& society, Interior::Area
         case StoryPhase::ProjectEnded:
             return area == Interior::Area::Facility
                        ? L"코어가 멈췄다. 출구에서 [E]를 눌러 정비 통로로 돌아갈 수 있다."
-                       : L"프로젝트가 종료되었다. 도시에서 자유롭게 활동할 수 있다.";
+                   : area == Interior::Area::Hospital
+                       ? L"새벽 정비촌 병원에서 회복했다. 출구에서 [E]를 눌러 도시로 돌아갈 수 있다."
+                       : L"프로젝트가 종료되었다. 경계 연구촌 광장 남쪽, 집 앞 묘비에서 시장을 만날 수 있다.";
         case StoryPhase::Work:
             break;
     }
