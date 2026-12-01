@@ -721,9 +721,9 @@ std::wstring QuestJournal::Objective(const WorldSociety& society, Interior::Area
                    : area == Interior::Area::Facility ? L"코어 앞에 시장이 있다. 우클릭해 말을 걸자."
                                                       : L"연구촌 북쪽 정비 통로를 지나 중앙 시설로 들어가자.";
         case StoryPhase::MayorConfronted:
-            return area == Interior::Area::Facility
-                       ? L"시장을 좌클릭해 드론 표적으로 지정하고, 바닥의 붉은 경고 범위를 피하자."
-                       : L"중앙 시설로 돌아가 시장과의 전투를 이어가자.";
+            return area == Interior::Area::Facility ? L"좌우 중계기에 붉은 폭격을 유도해 보호막을 끊자. "
+                                                      L"시장을 좌클릭해 드론 표적으로 지정하자."
+                                                    : L"중앙 시설로 돌아가 시장과의 전투를 이어가자.";
         case StoryPhase::MayorDefeated:
             return area == Interior::Area::Facility
                        ? L"코어가 잠시 안정되었다. 코어 제어 단말을 우클릭해 중단 절차를 찾자."

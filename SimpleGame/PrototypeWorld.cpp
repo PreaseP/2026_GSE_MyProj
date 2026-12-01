@@ -18,8 +18,39 @@
 namespace
 {
     constexpr int AlleyCueSampleCount = 4480;
-    constexpr float MayorAttackDelay = 1.25f, MayorWarningDuration = .95f;
-    constexpr double MayorPulseRadius = 32;
+    constexpr float MayorAttackDelay = 1.25f, MayorExposureDuration = 6.0f, MayorDamageMultiplier = 1.5f;
+    constexpr double OrbitalRadius = 32, BeamHalfWidth = 11, ShockRadius = 104;
+    constexpr float ShockMovementWindow = .25f;
+    constexpr double ShockMovementThreshold = 5;
+
+    void DrawStrip(Renderer& renderer, Point from, Point to, double halfWidth, Color color)
+    {
+        const double dx = to.x - from.x, dy = to.y - from.y;
+        const double length = std::hypot(dx, dy);
+        if (length <= .001)
+        {
+            return;
+        }
+        const double x = -dy * halfWidth / length, y = dx * halfWidth / length;
+        renderer.Quad({from.x + x, from.y + y, from.z}, {from.x - x, from.y - y, from.z},
+                      {to.x - x, to.y - y, to.z}, {to.x + x, to.y + y, to.z}, color);
+    }
+
+    void DrawShockFront(Renderer& renderer, Point center, double radius, Color color)
+    {
+        constexpr int segments = 32;
+        const double inner = (std::max)(0.0, radius - 2.0);
+        for (int i = 0; i < segments; ++i)
+        {
+            const double a = 6.283185307 * i / segments;
+            const double b = 6.283185307 * (i + 1) / segments;
+            const double ax = std::cos(a), ay = std::sin(a), bx = std::cos(b), by = std::sin(b);
+            renderer.Quad({center.x + ax * inner, center.y + ay * inner, 1},
+                          {center.x + ax * radius, center.y + ay * radius, 1},
+                          {center.x + bx * radius, center.y + by * radius, 1},
+                          {center.x + bx * inner, center.y + by * inner, 1}, color);
+        }
+    }
     constexpr double SingleStoryHeight = 60;
 
     void DrawStoryGirl(Renderer& renderer, WorldSociety::Position p, double time)
@@ -455,6 +486,36 @@ bool PrototypeWorld::MayorLocked() const
     return MayorFightActive() && mayorLocked;
 }
 
+float PrototypeWorld::MayorExposure() const
+{
+    return mayorExposure;
+}
+
+int PrototypeWorld::DisabledMayorRelays() const
+{
+    return (disabledMayorRelays & 1 ? 1 : 0) + (disabledMayorRelays & 2 ? 1 : 0);
+}
+
+const wchar_t* PrototypeWorld::MayorAttackWarning() const
+{
+    if (mayorWarning <= 0)
+    {
+        return L"";
+    }
+    switch (mayorAttack)
+    {
+        case MayorAttack::Orbital:
+            return L"궤도 폭격 · 원 밖으로 이동";
+        case MayorAttack::Beam:
+            return L"직선 사격 · 사선에서 벗어나기";
+        case MayorAttack::MoveShock:
+            return L"주황 충격파 · 범위 안에서는 이동";
+        case MayorAttack::StillShock:
+            return L"파란 충격파 · 범위 안에서는 정지";
+    }
+    return L"";
+}
+
 void PrototypeWorld::SetMayorLock(bool locked)
 {
     mayorLocked = locked && MayorFightActive();
@@ -464,8 +525,9 @@ bool PrototypeWorld::FireAtMayor(float range, float damage)
 {
     const auto target = Interior::Mayor();
     const WorldSociety::Position from{PlayerX(), PlayerY()};
-    if (!MayorLocked() || WorldSociety::Distance(from, target) > range ||
-        !CanTravel(from.x, from.y, target.x, target.y, 2) || !quests.DamageMayor(damage))
+    if (!MayorLocked() || mayorExposure <= 0 || WorldSociety::Distance(from, target) > range ||
+        !CanTravel(from.x, from.y, target.x, target.y, 2) ||
+        !quests.DamageMayor(damage * MayorDamageMultiplier))
     {
         return false;
     }
@@ -476,7 +538,7 @@ bool PrototypeWorld::FireAtMayor(float range, float damage)
     if (!MayorFightActive())
     {
         SetMayorLock(false);
-        mayorWarning = mayorPulseFlash = 0;
+        mayorWarning = mayorImpactFlash = 0;
     }
     return true;
 }
@@ -488,29 +550,118 @@ bool PrototypeWorld::UpdateMayorFight(float dt)
     {
         return false;
     }
-    mayorPulseFlash = (std::max)(0.0f, mayorPulseFlash - dt);
+    mayorImpactFlash = (std::max)(0.0f, mayorImpactFlash - dt);
+    if (mayorExposure > 0)
+    {
+        mayorExposure = (std::max)(0.0f, mayorExposure - dt);
+        if (mayorExposure == 0)
+        {
+            disabledMayorRelays = 0;
+        }
+    }
     const auto mayor = Interior::Mayor();
     const WorldSociety::Position player{PlayerX(), PlayerY()};
     if (mayorWarning <= 0)
     {
         mayorAttackDelay -= dt;
-        if (mayorAttackDelay <= 0 && CanTravel(mayor.x, mayor.y, player.x, player.y, 2))
+        if (mayorAttackDelay <= 0)
         {
-            mayorPulseTarget = player;
-            mayorWarning = MayorWarningDuration;
+            // Every other attack can short a relay, keeping the shield break within reach.
+            constexpr MayorAttack pattern[] = {MayorAttack::Orbital, MayorAttack::Beam,
+                                               MayorAttack::Orbital, MayorAttack::MoveShock,
+                                               MayorAttack::Orbital, MayorAttack::StillShock};
+            mayorAttack = pattern[nextMayorAttack];
+            nextMayorAttack = (nextMayorAttack + 1) % (sizeof(pattern) / sizeof(pattern[0]));
+            mayorAttackTarget = player;
+            mayorWarningDuration = mayorAttack == MayorAttack::Orbital ? .95f
+                                   : mayorAttack == MayorAttack::Beam  ? .85f
+                                                                       : 1.35f;
+            mayorWarning = mayorWarningDuration;
+            mayorLastPlayer = player;
+            mayorShockMovement = 0;
+            if (mayorAttack == MayorAttack::Beam)
+            {
+                const double dx = player.x - mayor.x, dy = player.y - mayor.y;
+                const double distance = std::hypot(dx, dy);
+                const double ux = distance > .001 ? dx / distance : 0;
+                const double uy = distance > .001 ? dy / distance : 1;
+                // Stop the beam at the first solid fixture or room boundary.
+                double clear = 0, blocked = 460;
+                for (int i = 0; i < 12; ++i)
+                {
+                    const double length = (clear + blocked) * .5;
+                    if (CanTravel(mayor.x, mayor.y, mayor.x + ux * length, mayor.y + uy * length, 2))
+                    {
+                        clear = length;
+                    }
+                    else
+                    {
+                        blocked = length;
+                    }
+                }
+                mayorAttackTarget = {mayor.x + ux * clear, mayor.y + uy * clear};
+            }
         }
         return false;
+    }
+    if (mayorAttack == MayorAttack::MoveShock || mayorAttack == MayorAttack::StillShock)
+    {
+        // Count the portion of this frame that overlaps the final movement window.
+        const float sample = (std::max)(0.0f, (std::min)(ShockMovementWindow, mayorWarning) -
+                                                  (std::max)(0.0f, mayorWarning - dt));
+        mayorShockMovement += WorldSociety::Distance(player, mayorLastPlayer) * sample / dt;
+        mayorLastPlayer = player;
     }
     mayorWarning -= dt;
     if (mayorWarning > 0)
     {
         return false;
     }
-    mayorPulseFlash = .2f;
+    mayorImpactFlash = .2f;
     mayorAttackDelay = MayorAttackDelay;
+    float damage = 0;
+    if (mayorAttack == MayorAttack::Orbital)
+    {
+        if (mayorExposure <= 0)
+        {
+            for (unsigned i = 0; i < sizeof(Interior::MayorRelays) / sizeof(Interior::MayorRelays[0]); ++i)
+            {
+                if (WorldSociety::Distance(Interior::MayorRelays[i], mayorAttackTarget) <= OrbitalRadius)
+                {
+                    disabledMayorRelays |= 1u << i;
+                }
+            }
+            if (DisabledMayorRelays() == 2)
+            {
+                mayorExposure = MayorExposureDuration;
+            }
+        }
+        if (WorldSociety::Distance(player, mayorAttackTarget) <= OrbitalRadius)
+        {
+            damage = 24;
+        }
+    }
+    else if (mayorAttack == MayorAttack::Beam)
+    {
+        const double dx = mayorAttackTarget.x - mayor.x, dy = mayorAttackTarget.y - mayor.y;
+        const double length = std::hypot(dx, dy);
+        const double x = player.x - mayor.x, y = player.y - mayor.y;
+        const double along = x * dx + y * dy;
+        if (length > .001 && along >= 0 && along <= length * length &&
+            std::abs(x * dy - y * dx) <= BeamHalfWidth * length &&
+            CanTravel(mayor.x, mayor.y, player.x, player.y, 2))
+        {
+            damage = 18;
+        }
+    }
+    else if (WorldSociety::Distance(player, mayor) <= ShockRadius)
+    {
+        const bool moved = mayorShockMovement >= ShockMovementThreshold;
+        const bool mustMove = mayorAttack == MayorAttack::MoveShock;
+        damage = moved != mustMove ? 22.0f : 0.0f;
+    }
     auto actor = Player();
-    if (!actor || WorldSociety::Distance(player, mayorPulseTarget) > MayorPulseRadius ||
-        !actor->Stats().TakeDamage(24))
+    if (!actor || damage <= 0 || !actor->Stats().TakeDamage(damage))
     {
         return false;
     }
@@ -529,8 +680,12 @@ bool PrototypeWorld::UpdateMayorFight(float dt)
 void PrototypeWorld::ResetMayorFightEffects()
 {
     mayorLocked = false;
+    mayorAttack = MayorAttack::Orbital;
+    nextMayorAttack = disabledMayorRelays = 0;
+    mayorExposure = 0;
+    mayorShockMovement = 0;
     mayorAttackDelay = MayorAttackDelay;
-    mayorWarning = mayorPulseFlash = mayorShotFlash = 0;
+    mayorWarning = mayorWarningDuration = mayorImpactFlash = mayorShotFlash = 0;
 }
 
 ActorId PrototypeWorld::BuildInterior(Interior::Area roomArea)
@@ -882,18 +1037,56 @@ void PrototypeWorld::DrawMayorFight(Renderer& renderer) const
         const double fill = quests.Data().mayorHealth / QuestJournal::MayorMaxHealth;
         renderer.Box(p.x - 19, p.y, 46, 38, 2, 3, Color(.18f, .09f, .13f));
         renderer.Box(p.x - 19, p.y + 1, 46, 38 * fill, 2, 3, Color(1, .28f, .25f).Glow(.8f));
-        if (mayorWarning > 0 || mayorPulseFlash > 0)
+        const Color shield = Color(.25f, .88f, 1).Glow(1.7f);
+        if (mayorExposure <= 0)
         {
-            const Color pulse =
-                mayorPulseFlash > 0 ? Color(1, .5f, .28f).Glow(2) : Color(1, .12f, .16f).Glow(1.2f);
-            const Point center{mayorPulseTarget.x, mayorPulseTarget.y, 0};
-            ActorDrawing::Ring(renderer, center, MayorPulseRadius, pulse);
-            if (mayorWarning > 0)
+            ActorDrawing::Ring(renderer, {p.x, p.y, 3}, 22, shield);
+            ActorDrawing::Ring(renderer, {p.x, p.y, 38}, 20, shield);
+        }
+        for (unsigned i = 0; i < sizeof(Interior::MayorRelays) / sizeof(Interior::MayorRelays[0]); ++i)
+        {
+            const auto relay = Interior::MayorRelays[i];
+            const bool live = (disabledMayorRelays & (1u << i)) == 0;
+            renderer.Box(relay.x - 9, relay.y - 9, 0, 18, 18, 17, Color(.15f, .23f, .29f));
+            renderer.Box(relay.x - 6, relay.y - 6, 17, 12, 12, 4, live ? shield : Color(.24f, .28f, .30f));
+            if (live)
             {
-                const double extent = MayorPulseRadius * mayorWarning / MayorWarningDuration;
-                renderer.Quad({center.x - extent, center.y, 1}, {center.x, center.y - extent, 1},
-                              {center.x + extent, center.y, 1}, {center.x, center.y + extent, 1},
-                              Color(.65f, .06f, .12f).Glow(.8f));
+                ActorDrawing::Ring(renderer, {relay.x, relay.y, 0}, 16, shield);
+                DrawStrip(renderer, {relay.x, relay.y, 19}, {p.x, p.y, 28}, 1.1, shield);
+            }
+        }
+        if (mayorWarning > 0 || mayorImpactFlash > 0)
+        {
+            const bool impact = mayorImpactFlash > 0;
+            const Color color = (mayorAttack == MayorAttack::Orbital     ? Color(1, .14f, .20f)
+                                 : mayorAttack == MayorAttack::Beam      ? Color(.83f, .32f, 1)
+                                 : mayorAttack == MayorAttack::MoveShock ? Color(1, .57f, .10f)
+                                                                         : Color(.18f, .50f, 1))
+                                    .Glow(impact ? 2.4f : 1.2f);
+            if (mayorAttack == MayorAttack::Beam)
+            {
+                DrawStrip(renderer, {p.x, p.y, 1.2}, {mayorAttackTarget.x, mayorAttackTarget.y, 1.2},
+                          BeamHalfWidth, color * (impact ? 1.0f : .38f));
+            }
+            else
+            {
+                const bool orbital = mayorAttack == MayorAttack::Orbital;
+                const Point center =
+                    orbital ? Point{mayorAttackTarget.x, mayorAttackTarget.y, .5} : Point{p.x, p.y, .5};
+                const double radius = orbital ? OrbitalRadius : ShockRadius;
+                ActorDrawing::Ring(renderer, center, radius, color);
+                if (orbital)
+                {
+                    const double extent = radius * (impact ? 1 : mayorWarning / mayorWarningDuration);
+                    renderer.Quad({center.x - extent, center.y, 1}, {center.x, center.y - extent, 1},
+                                  {center.x + extent, center.y, 1}, {center.x, center.y + extent, 1},
+                                  color * .45f);
+                }
+                else
+                {
+                    const double progress = impact ? 1 : 1 - mayorWarning / mayorWarningDuration;
+                    DrawShockFront(renderer, center, radius * progress, color);
+                }
             }
         }
     }

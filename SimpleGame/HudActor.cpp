@@ -79,6 +79,14 @@ void HudActor::OnDraw(RenderContext& context) const
                  L"내 HP " + std::to_wstring(static_cast<int>(std::ceil(player.health))) + L"/" +
                      std::to_wstring(static_cast<int>(player.maxHealth)),
                  white);
+            const float exposure = world.MayorExposure();
+            Text(20, 150,
+                 exposure > 0
+                     ? L"보호막 해제 · 받는 피해 ×1.5 · " +
+                           std::to_wstring(static_cast<int>(std::ceil(exposure))) + L"초"
+                     : L"보호막 가동 · 중계기 차단 " + std::to_wstring(world.DisabledMayorRelays()) + L"/2",
+                 exposure > 0 ? gold : cyan);
+            Text(20, 174, world.MayorAttackWarning(), gold);
         }
         return;
     }

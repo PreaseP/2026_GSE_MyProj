@@ -278,7 +278,8 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
         {
             CancelMovement();
             world.SetMayorLock(true);
-            Notice(L"시장 · 드론 공격 대상 지정 (X 해제)");
+            Notice(world.MayorExposure() > 0 ? L"시장 · 드론 공격 대상 지정 (X 해제)"
+                                             : L"시장 락온 · 중계기에 폭격을 유도해 보호막을 해제하세요.");
         }
         return;
     }

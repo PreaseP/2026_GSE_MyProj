@@ -27,6 +27,9 @@ public:
     Interior::Area DoorInReach() const;
     bool MayorFightActive() const;
     bool MayorLocked() const;
+    float MayorExposure() const;
+    int DisabledMayorRelays() const;
+    const wchar_t* MayorAttackWarning() const;
     void SetMayorLock(bool locked);
     bool FireAtMayor(float range, float damage);
 
@@ -231,8 +234,20 @@ private:
     ActorId facilityRoot = 0, playerId = 0, rangeId = 0;
     Interior::Area area = Interior::Area::Outside;
     bool mayorLocked = false;
-    float mayorAttackDelay = 0, mayorWarning = 0, mayorPulseFlash = 0, mayorShotFlash = 0;
-    WorldSociety::Position mayorPulseTarget;
+    enum class MayorAttack
+    {
+        Orbital,
+        Beam,
+        MoveShock,
+        StillShock
+    };
+    MayorAttack mayorAttack = MayorAttack::Orbital;
+    unsigned nextMayorAttack = 0;
+    unsigned disabledMayorRelays = 0;
+    float mayorExposure = 0, mayorAttackDelay = 0, mayorWarning = 0, mayorWarningDuration = 0;
+    float mayorImpactFlash = 0, mayorShotFlash = 0;
+    double mayorShockMovement = 0;
+    WorldSociety::Position mayorAttackTarget, mayorLastPlayer;
     Point mayorShotOrigin;
     double cameraX = 32, cameraY = 32;
     float zoom = 1.15f;

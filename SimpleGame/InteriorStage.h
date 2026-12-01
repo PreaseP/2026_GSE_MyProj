@@ -127,6 +127,8 @@ namespace Interior
         return {160, 122};
     }
 
+    constexpr Position MayorRelays[] = {{104, 183}, {216, 183}};
+
     inline Position ReturnedMayor()
     {
         return {154, 218};
