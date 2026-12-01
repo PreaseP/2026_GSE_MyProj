@@ -367,7 +367,8 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
         OutlineAt(world, p, width, height, 14, Yellow);
         const auto top = InteractionGeometry::Project(p.x, p.y, 24, world.CameraX(), world.CameraY(),
                                                       world.Scale(), width, height);
-        const auto label = std::wstring(WorldSociety::MaterialName(drop->kind)) + L" · 좌클릭 습득";
+        const auto label = std::wstring(WorldSociety::MaterialName(drop->kind)) + L" × " +
+                           std::to_wstring(drop->quantity) + L" · 좌클릭 습득";
         font.Draw((std::max)(8, static_cast<int>(top.x) - font.MeasureWidth(label) / 2),
                   (std::max)(20, static_cast<int>(top.y)), height, label, Yellow);
     }
@@ -528,70 +529,105 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
             const auto& society = world.Society();
             const auto& player = society.Player();
             const auto& stats = world.Player()->Stats();
-            const bool growth = offer >= GrowthFirst;
+            const bool materials = offer == MaterialOffer;
+            const bool growth = offer >= GrowthFirst && offer < MaterialOffer;
+            const auto materialQuote = society.InspectMaterialExchange(target, materialGive, materialReceive);
             const auto Growth = [&](int row)
             {
                 return society.InspectGrowth(target, static_cast<Society::GrowthOffer>(row - GrowthFirst),
                                              stats.level, stats.attackSpeed);
             };
-            static const wchar_t* labels[] = {L"부품 구매", L"부품 판매", L"경험치 구매", L"드론 공격력 강화",
-                                              L"드론 공격 속도 강화"};
+            static const wchar_t* labels[] = {L"부품 구매",        L"부품 판매",           L"경험치 구매",
+                                              L"드론 공격력 강화", L"드론 공격 속도 강화", L"강화 부품 교환"};
             const auto details = growth ? Growth(offer) : Society::GrowthQuote{};
-            const auto selected = growth ? details.trade : society.InspectTrade(target, offer == 0);
+            const auto selected = materials ? materialQuote
+                                  : growth  ? details.trade
+                                            : society.InspectTrade(target, offer == 0);
             for (int row = 0; row < OfferCount; ++row)
             {
                 const auto bounds = InteractionGeometry::Offer(row);
-                const auto next = row >= GrowthFirst ? Growth(row) : Society::GrowthQuote{};
-                const auto quote = row >= GrowthFirst ? next.trade : society.InspectTrade(target, row == 0);
+                const bool upgrade = row >= GrowthFirst && row < MaterialOffer;
+                const auto next = upgrade ? Growth(row) : Society::GrowthQuote{};
+                const auto quote = row == MaterialOffer ? materialQuote
+                                   : upgrade            ? next.trade
+                                                        : society.InspectTrade(target, row == 0);
                 Rect(bounds.x, bounds.y, bounds.width, bounds.height,
                      row == offer ? Color(.08f, .18f, .21f) : Color(.025f, .045f, .06f));
                 Border(bounds.x, bounds.y, bounds.width, bounds.height, row == offer ? Yellow : Muted * .5f);
-                Label(bounds.x + 16, bounds.y + 25, labels[row], quote.available ? TextColor : Muted, 268);
+                Label(bounds.x + 16, bounds.y + 23, labels[row],
+                      quote.available || row == MaterialOffer ? TextColor : Muted, 268);
                 const std::wstring price = std::to_wstring(quote.price) + L" Cr";
                 std::wstring subtitle = price;
                 if (row == 1)
                 {
                     subtitle = L"부품 1개 → " + price;
                 }
+                else if (row == MaterialOffer)
+                {
+                    subtitle = L"부품 3개 → 원하는 부품 1개";
+                }
                 else if (row > GrowthFirst)
                 {
                     subtitle =
                         next.stage ? L"+" + std::to_wstring(next.stage) + L" · " + price : L"최대 강화";
                 }
-                Label(bounds.x + 16, bounds.y + 53, subtitle, quote.available ? Cyan : Muted, 268);
+                Label(bounds.x + 16, bounds.y + 47, subtitle, quote.available ? Cyan : Muted, 268);
             }
-            Label(550, 200, L"지불", Muted);
-            Label(850, 200, L"획득", Muted);
-            for (int side = 0; side < 2; ++side)
+            Label(550, 200, materials ? L"내줄 부품 × 3" : L"지불", Muted);
+            Label(850, 200, materials ? L"받을 부품 × 1" : L"획득", Muted);
+            if (materials)
             {
-                const double x = side == 0 ? 550 : 850;
-                const bool credits = (offer != 1) == (side == 0);
-                Rect(x, 220, 170, 124, Color(.018f, .035f, .045f));
-                Border(x, 220, 170, 124, Muted);
-                Icon(x + 85, 264, credits);
-                std::wstring value = credits ? std::to_wstring(selected.price) + L" Cr" : L"부품 × 1";
-                if (growth)
+                for (int column = 0; column < 2; ++column)
                 {
-                    if (side == 0 && details.quantity)
+                    const auto choice = column == 0 ? materialGive : materialReceive;
+                    for (int row = 0; row < 3; ++row)
                     {
-                        Label(x + 12, 337,
-                              std::wstring(Society::MaterialName(details.material)) + L" × " +
-                                  std::to_wstring(details.quantity),
-                              TextColor, 148);
-                    }
-                    if (side == 1)
-                    {
-                        value = details.experience ? L"경험치 +" + std::to_wstring(details.experience)
-                                : details.stage    ? L"강화 +" + std::to_wstring(details.stage)
-                                                   : L"최대 강화";
+                        const auto kind = static_cast<Society::MonsterKind>(row);
+                        const auto bounds = InteractionGeometry::MaterialChoice(column, row);
+                        Rect(bounds.x, bounds.y, bounds.width, bounds.height,
+                             choice == kind ? Color(.08f, .18f, .21f) : Color(.018f, .035f, .045f));
+                        Border(bounds.x, bounds.y, bounds.width, bounds.height,
+                               choice == kind ? Yellow : Muted);
+                        Label(bounds.x + 12, bounds.y + 27,
+                              std::wstring(Society::MaterialName(kind)) + L" · " +
+                                  std::to_wstring(society.MaterialCount(kind)) + L"개 보유",
+                              choice == kind ? Yellow : TextColor, bounds.width - 24);
                     }
                 }
-                Label(x + 12, 313, value, TextColor, 148);
             }
-            Label(766, 289, L"→", selected.available ? Yellow : Muted);
+            else
+            {
+                for (int side = 0; side < 2; ++side)
+                {
+                    const double x = side == 0 ? 550 : 850;
+                    const bool credits = (offer != 1) == (side == 0);
+                    Rect(x, 220, 170, 124, Color(.018f, .035f, .045f));
+                    Border(x, 220, 170, 124, Muted);
+                    Icon(x + 85, 264, credits);
+                    std::wstring value = credits ? std::to_wstring(selected.price) + L" Cr" : L"부품 × 1";
+                    if (growth)
+                    {
+                        if (side == 0 && details.quantity)
+                        {
+                            Label(x + 12, 337,
+                                  std::wstring(Society::MaterialName(details.material)) + L" × " +
+                                      std::to_wstring(details.quantity),
+                                  TextColor, 148);
+                        }
+                        if (side == 1)
+                        {
+                            value = details.experience ? L"경험치 +" + std::to_wstring(details.experience)
+                                    : details.stage    ? L"강화 +" + std::to_wstring(details.stage)
+                                                       : L"최대 강화";
+                        }
+                    }
+                    Label(x + 12, 313, value, TextColor, 148);
+                }
+            }
+            Label(materials ? 800 : 766, 289, L"→", selected.available ? Yellow : Muted);
             Rect(Exchange.x, Exchange.y, Exchange.width, Exchange.height,
                  selected.available ? Color(.065f, .32f, .27f) : Color(.1f, .13f, .14f));
-            Label(756, 421, L"거래", selected.available ? TextColor : Muted);
+            Label(756, 421, materials ? L"교환" : L"거래", selected.available ? TextColor : Muted);
             Label(550, 370, selected.reason, selected.available ? Cyan : Yellow, 480);
             Label(550, 478, L"보유 자원", Muted);
             if (details.quantity)

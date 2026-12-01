@@ -632,6 +632,7 @@ int main()
     const auto savedPosition = captured.society.Player().position;
     const auto& machine = captured.society.People()[31];
     const auto harvestedKind = machine.monsterKind;
+    int harvestedQuantity = 0;
     const auto clearShot = [](WorldSociety::Position, WorldSociety::Position)
     {
         return true;
@@ -645,6 +646,7 @@ int main()
         {
             const auto& drops = captured.society.MaterialDrops();
             assert(drops.size() == 1);
+            harvestedQuantity = drops.front().quantity;
             assert(captured.society.CollectMaterial(drops.front().id, captured.society.Player().position));
         }
     }
@@ -706,11 +708,12 @@ int main()
     assert(loaded.attackCooldown == expected.attackCooldown);
     assert(loaded.stats.weapon == 8 && loaded.stats.attackSpeed == 2);
     assert(loaded.stats.experience == expected.stats.experience);
-    assert(loaded.society.MaterialCount(harvestedKind) == 1);
+    assert(loaded.society.MaterialCount(harvestedKind) == harvestedQuantity);
     assert(loaded.society.MaterialDrops().size() == 1 && expected.society.MaterialDrops().size() == 1);
     const auto savedDrop = expected.society.MaterialDrops().front();
     const auto restoredDrop = loaded.society.FindMaterial(savedDrop.id);
     assert(restoredDrop && restoredDrop->kind == savedDrop.kind &&
+           restoredDrop->quantity == savedDrop.quantity &&
            WorldSociety::Distance(restoredDrop->position, savedDrop.position) == 0);
     assert(loaded.stats.Damage() == expected.stats.Damage() &&
            loaded.stats.Cooldown() == expected.stats.Cooldown());

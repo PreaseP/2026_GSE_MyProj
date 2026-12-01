@@ -13,6 +13,8 @@ void WorldInteraction::Reset()
     hovered = menuTarget = target = incarnation = menuIncarnation = 0;
     hoveredMaterial = targetMaterial = 0;
     openingOffer = 0;
+    materialGive = WorldSociety::MonsterKind::Winged;
+    materialReceive = WorldSociety::MonsterKind::Legged;
     inside = contextOpen = approaching = trading = talking = false;
     menuActions.clear();
     dialogueText.clear();
@@ -208,6 +210,24 @@ void WorldInteraction::Click(bool right, int x, int y, PrototypeWorld& world, in
         }
         else
         {
+            if (offer == MaterialOffer)
+            {
+                for (int kind = 0; kind < 3; ++kind)
+                {
+                    if (InteractionGeometry::MaterialChoice(0, kind).Contains(p.x, p.y))
+                    {
+                        materialGive = static_cast<WorldSociety::MonsterKind>(kind);
+                        notice.clear();
+                        return;
+                    }
+                    if (InteractionGeometry::MaterialChoice(1, kind).Contains(p.x, p.y))
+                    {
+                        materialReceive = static_cast<WorldSociety::MonsterKind>(kind);
+                        notice.clear();
+                        return;
+                    }
+                }
+            }
             for (int row = 0; row < OfferCount; ++row)
             {
                 if (InteractionGeometry::Offer(row).Contains(p.x, p.y))
@@ -360,9 +380,11 @@ void WorldInteraction::StartAction(PrototypeWorld& world)
         if (MaterialReachable(world, *drop))
         {
             const auto kind = drop->kind;
+            const int quantity = drop->quantity;
             if (world.Society().CollectMaterial(material, {world.PlayerX(), world.PlayerY()}))
             {
-                Notice(std::wstring(WorldSociety::MaterialName(kind)) + L" × 1 획득");
+                Notice(std::wstring(WorldSociety::MaterialName(kind)) + L" × " + std::to_wstring(quantity) +
+                       L" 획득");
                 hoveredMaterial = 0;
             }
             else
@@ -667,6 +689,13 @@ void WorldInteraction::Exchange(PrototypeWorld& world)
     {
         ClosePanel(world.Society());
         Notice(L"상인과의 거래가 종료되었습니다.");
+        return;
+    }
+    if (offer == MaterialOffer)
+    {
+        const auto quote = world.Society().ExchangeMaterials(target, materialGive, materialReceive);
+        Notice(quote.available ? std::wstring(WorldSociety::MaterialName(materialReceive)) + L" × 1 교환 완료"
+                               : quote.reason);
         return;
     }
     if (offer >= GrowthFirst)

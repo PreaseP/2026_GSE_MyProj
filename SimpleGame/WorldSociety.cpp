@@ -1146,7 +1146,8 @@ void WorldSociety::Die(Person& victim, Person& killer)
         {
             materialDrops.pop_front();
         }
-        materialDrops.push_back({nextMaterial++, victim.position, victim.monsterKind});
+        const int quantity = std::uniform_int_distribution<int>(1, 2)(random);
+        materialDrops.push_back({nextMaterial++, victim.position, victim.monsterKind, quantity});
         Log(L"몬스터 처치 · 경험치 +8 · 골드 +6");
     }
     else
@@ -1183,10 +1184,13 @@ void WorldSociety::Hit(Person& attacker, Person& target, float damage)
     {
         attacker.selfDefense = 20;
     }
-    if (attacker.job == Job::Player && target.job != Job::Machine)
+    if (attacker.job == Job::Player)
     {
         target.hostile = 20;
-        attacker.violence = (std::min)(1.0f, attacker.violence + .025f);
+        if (target.job != Job::Machine)
+        {
+            attacker.violence = (std::min)(1.0f, attacker.violence + .025f);
+        }
     }
     if (target.health <= 0)
     {
@@ -1249,9 +1253,11 @@ void WorldSociety::Revive(Person& person)
     }
 }
 
-void WorldSociety::Step(float dt, bool playerOutside, float playerDefense)
+void WorldSociety::Step(float dt, bool playerOutside, float playerDefense,
+                        const std::function<bool(Position, Position)>& clearPlayerShot)
 {
     GatherWalkingNeighbors();
+    auto& player = Player();
     time += dt;
     economyTimer += dt;
     if (economyTimer >= 10)
@@ -1340,8 +1346,24 @@ void WorldSociety::Step(float dt, bool playerOutside, float playerDefense)
         }
         Person* target = nullptr;
         double nearest = person.job == Job::Machine ? 130 : 220;
+        const bool machine = person.job == Job::Machine;
+        const bool raider = person.job == Job::Raider && person.activity == Activity::Raid;
+        if (playerOutside && player.alive && (machine || raider))
+        {
+            const double distance = Distance(person.position, player.position);
+            if (distance <= (person.hostile > 0 ? 320 : 220) && TownAt(player.position) < 0 &&
+                TownAt(person.position) < 0)
+            {
+                target = &player;
+                nearest = distance;
+            }
+        }
         for (auto& other : people)
         {
+            if (target == &player && (machine || raider))
+            {
+                break;
+            }
             if (!other.alive || other.id == person.id || (!playerOutside && other.job == Job::Player))
             {
                 continue;
@@ -1359,7 +1381,7 @@ void WorldSociety::Step(float dt, bool playerOutside, float playerDefense)
             const bool raiding = person.activity == Activity::Raid && other.job != Job::Machine &&
                                  other.job != Job::Raider && TownAt(other.position) < 0 &&
                                  TownAt(person.position) < 0 && (other.gold > 0 || other.cargo > 0);
-            const bool revenge = other.job == Job::Player && person.hostile > 0;
+            const bool revenge = !machine && other.job == Job::Player && person.hostile > 0;
             const bool defending = other.job == Job::Raider && person.job == Job::Hunter &&
                                    TownAt(person.position) < 0 && TownAt(other.position) < 0;
             const double distance = Distance(person.position, other.position);
@@ -1418,15 +1440,19 @@ void WorldSociety::Step(float dt, bool playerOutside, float playerDefense)
         {
             person.movement.initialized = false; // Moving combat targets have a separate route lifetime.
             // NPC fights stay on streets; targets inside buildings cannot be shot through walls.
-            const bool sameStreet = SameStreet(person.position, target->position);
-            if (nearest < 85 && sameStreet)
+            const auto clearShot = [&]()
+            {
+                return target->job == Job::Player && clearPlayerShot
+                           ? clearPlayerShot(person.position, target->position)
+                           : SameStreet(person.position, target->position);
+            };
+            if (nearest < 85 && clearShot())
             {
                 if (person.job != Job::Machine)
                 {
                     person.position = WalkingStep(person, person.position, 18 * dt);
                 }
-                if (Distance(person.position, target->position) < 85 &&
-                    SameStreet(person.position, target->position))
+                if (Distance(person.position, target->position) < 85 && (machine || clearShot()))
                 {
                     const float damage = person.job == Job::Machine ? 3.0f : 9.0f;
                     Hit(person, *target,
@@ -1552,7 +1578,8 @@ void WorldSociety::Step(float dt, bool playerOutside, float playerDefense)
     }
 }
 
-void WorldSociety::Update(float dt, bool playerOutside, float playerDefense)
+void WorldSociety::Update(float dt, bool playerOutside, float playerDefense,
+                          const std::function<bool(Position, Position)>& clearPlayerShot)
 {
     if (!std::isfinite(dt) || dt <= 0)
     {
@@ -1567,7 +1594,7 @@ void WorldSociety::Update(float dt, bool playerOutside, float playerDefense)
         {
             person.previousPosition = person.position;
         }
-        Step(StepSeconds, playerOutside, playerDefense);
+        Step(StepSeconds, playerOutside, playerDefense, clearPlayerShot);
         if (!LockedTarget())
         {
             ClearLock();
@@ -1933,6 +1960,48 @@ int WorldSociety::MaterialCount(MonsterKind kind) const
     return materials[static_cast<int>(kind)];
 }
 
+WorldSociety::TradeQuote WorldSociety::InspectMaterialExchange(std::uint64_t merchant, MonsterKind give,
+                                                               MonsterKind receive) const
+{
+    auto quote = InspectMerchant(merchant);
+    if (!quote.available)
+    {
+        return quote;
+    }
+    quote.available = false;
+    if (give == receive)
+    {
+        quote.reason = L"서로 다른 종류의 부품을 선택하세요.";
+    }
+    else if (MaterialCount(give) < MaterialExchangeCost)
+    {
+        quote.reason = L"내줄 부품이 3개 필요합니다.";
+    }
+    else if (MaterialCount(receive) == (std::numeric_limits<int>::max)())
+    {
+        quote.reason = L"받을 부품의 보유 한도에 도달했습니다.";
+    }
+    else
+    {
+        quote.available = true;
+        quote.reason = L"교환할 수 있습니다.";
+    }
+    return quote;
+}
+
+WorldSociety::TradeQuote WorldSociety::ExchangeMaterials(std::uint64_t merchant, MonsterKind give,
+                                                         MonsterKind receive)
+{
+    const auto quote = InspectMaterialExchange(merchant, give, receive);
+    if (quote.available)
+    {
+        materials[static_cast<int>(give)] -= MaterialExchangeCost;
+        ++materials[static_cast<int>(receive)];
+        ++trades;
+    }
+    return quote;
+}
+
 const std::deque<WorldSociety::MaterialDrop>& WorldSociety::MaterialDrops() const
 {
     return materialDrops;
@@ -1960,11 +2029,11 @@ bool WorldSociety::CollectMaterial(std::uint64_t id, Position origin)
         return false;
     }
     auto& count = materials[static_cast<int>(found->kind)];
-    if (count == (std::numeric_limits<int>::max)())
+    if (count > (std::numeric_limits<int>::max)() - found->quantity)
     {
         return false;
     }
-    ++count;
+    count += found->quantity;
     materialDrops.erase(found);
     return true;
 }

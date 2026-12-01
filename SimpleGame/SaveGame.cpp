@@ -340,8 +340,10 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
     Json drops = Json::array();
     for (const auto& drop : s.materialDrops)
     {
-        drops.push_back(
-            {{"id", drop.id}, {"position", Position(drop.position)}, {"kind", static_cast<int>(drop.kind)}});
+        drops.push_back({{"id", drop.id},
+                         {"position", Position(drop.position)},
+                         {"kind", static_cast<int>(drop.kind)},
+                         {"quantity", drop.quantity}});
     }
     Json data = {{"format", "BaseProjectSE.Save"},
                  {"version", 3},
@@ -477,6 +479,11 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
             previous = drop.id;
             drop.kind = static_cast<Society::MonsterKind>(kind);
             drop.position = ReadPosition(row.at("position"));
+            if (row.contains("quantity"))
+            {
+                Scalar(row.at("quantity"), drop.quantity);
+                Require(drop.quantity == 1 || drop.quantity == 2);
+            }
             s.materialDrops.push_back(drop);
         }
         Scalar(state.at("nextMaterial"), s.nextMaterial);

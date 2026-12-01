@@ -246,6 +246,28 @@ void CheckMachineAttack()
     assert(machine.position.y > origin.y);
     assert(target.health == target.maxHealth - 3);
     assert(offStreet.health == offStreet.maxHealth);
+
+    target.position = target.destination = {10000, 10000};
+    offStreet.position = offStreet.destination = {10200, 10000};
+    machine.position = origin;
+    auto& player = society.Player();
+    player.position = {origin.x + 170, origin.y + 60};
+    const auto blocked = [](Society::Position, Society::Position)
+    {
+        return false;
+    };
+    const auto clear = [](Society::Position, Society::Position)
+    {
+        return true;
+    };
+    for (int tick = 0; tick < 36; ++tick)
+    {
+        society.Update(.1f, true, 0, blocked);
+    }
+    assert(machine.position.x > origin.x + 100);
+    assert(player.health == player.maxHealth);
+    society.Update(.1f, true, 0, clear);
+    assert(player.health < player.maxHealth && machine.selfDefense > 0);
 }
 
 int main()
@@ -334,8 +356,9 @@ int main()
     assert(society.MaterialDrops().size() == 1);
     const auto drop = society.MaterialDrops().front();
     assert(drop.kind == kind && Society::Distance(drop.position, location) == 0);
+    assert(drop.quantity == 1 || drop.quantity == 2);
     assert(!society.CollectMaterial(drop.id, {location.x + 200, location.y}));
-    assert(society.CollectMaterial(drop.id, location) && society.MaterialCount(kind) == 1);
+    assert(society.CollectMaterial(drop.id, location) && society.MaterialCount(kind) == drop.quantity);
     assert(!society.CollectMaterial(drop.id, location) && society.MaterialDrops().empty());
     assert(Society::Distance(society.RenderPosition(monster), monster.position) == 0);
     CheckPopulation(society);
@@ -349,11 +372,11 @@ int main()
     const int balance = society.Player().gold;
     int speed = 0;
     assert(!society.BuyGrowth(merchant.id, growth, 1, speed).trade.available);
-    assert(society.Player().gold == balance && society.MaterialCount(kind) == 1);
+    assert(society.Player().gold == balance && society.MaterialCount(kind) == drop.quantity);
     if (kind != Society::MonsterKind::Armored)
     {
         assert(society.BuyGrowth(merchant.id, growth, 2, speed).trade.available);
-        assert(society.Player().gold == balance - 20 && society.MaterialCount(kind) == 0);
+        assert(society.Player().gold == balance - 20 && society.MaterialCount(kind) == drop.quantity - 1);
         assert(speed == (growth == Offer::Speed ? 1 : 0));
         assert(society.Player().weapon == (growth == Offer::Damage ? 1 : 0));
     }
@@ -362,6 +385,28 @@ int main()
         assert(!society.BuyGrowth(merchant.id, growth, 2, speed).trade.available);
         assert(society.Player().gold == balance);
     }
+
+    const auto give = Society::MonsterKind::Winged;
+    const auto receive = Society::MonsterKind::Armored;
+    assert(!society.ExchangeMaterials(merchant.id, give, receive).available);
+    auto& hunted = const_cast<Society::Person&>(monster);
+    for (int kill = 0; kill < 3; ++kill)
+    {
+        hunted.monsterKind = give;
+        society.Player().position = hunted.position;
+        society.Player().cooldown = 0;
+        assert(society.LockTarget(hunted.id) && society.Fire(40, 999, clear));
+        assert(society.CollectMaterial(society.MaterialDrops().back().id, society.Player().position));
+    }
+    const int beforeGive = society.MaterialCount(give), beforeReceive = society.MaterialCount(receive);
+    assert(!society.ExchangeMaterials(merchant.id, give, receive).available); // Out of range.
+    society.Player().position = merchant.position;
+    assert(!society.ExchangeMaterials(merchant.id, give, give).available);
+    const int tradeGold = society.Player().gold;
+    assert(society.ExchangeMaterials(merchant.id, give, receive).available);
+    assert(society.MaterialCount(give) == beforeGive - 3 &&
+           society.MaterialCount(receive) == beforeReceive + 1);
+    assert(society.Player().gold == tradeGold);
 
     // Offscreen population keeps hunting, trading, growing and reflecting for 10 minutes.
     society.Reset(123);

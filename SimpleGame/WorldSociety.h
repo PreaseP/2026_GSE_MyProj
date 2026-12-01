@@ -52,6 +52,7 @@ public:
         std::uint64_t id;
         Position position;
         MonsterKind kind;
+        int quantity = 1;
     };
 
     static constexpr double MaterialRange = 56;
@@ -130,7 +131,8 @@ public:
     };
 
     void Reset(unsigned seed);
-    void Update(float dt, bool playerOutside = true, float playerDefense = 0);
+    void Update(float dt, bool playerOutside = true, float playerDefense = 0,
+                const std::function<bool(Position, Position)>& clearPlayerShot = {});
     void RevivePlayer();
     Position RenderPosition(const Person& person) const;
     bool Fire(double range, float damage, const std::function<bool(Position, Position)>& clearShot);
@@ -164,6 +166,9 @@ public:
 
     GrowthQuote InspectGrowth(std::uint64_t merchant, GrowthOffer offer, int level, int speed) const;
     GrowthQuote BuyGrowth(std::uint64_t merchant, GrowthOffer offer, int level, int& speed);
+    TradeQuote InspectMaterialExchange(std::uint64_t merchant, MonsterKind give, MonsterKind receive) const;
+    TradeQuote ExchangeMaterials(std::uint64_t merchant, MonsterKind give, MonsterKind receive);
+    static constexpr int MaterialExchangeCost = 3;
     const std::deque<MaterialDrop>& MaterialDrops() const;
     const MaterialDrop* FindMaterial(std::uint64_t id) const;
     bool CollectMaterial(std::uint64_t id, Position origin);
@@ -207,7 +212,8 @@ private:
     friend class SaveGame;
     friend class QuestJournal;
     static constexpr float StepSeconds = .1f;
-    void Step(float dt, bool playerOutside, float playerDefense);
+    void Step(float dt, bool playerOutside, float playerDefense,
+              const std::function<bool(Position, Position)>& clearPlayerShot);
     TradeQuote InspectMerchant(std::uint64_t merchant) const;
     void PlaceMonster(Person& monster);
     void Decide(Person& person);

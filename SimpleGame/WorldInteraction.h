@@ -28,7 +28,7 @@ public:
 
 private:
     using Object = QuestJournal::Object;
-    static constexpr int GrowthFirst = 2, OfferCount = 5;
+    static constexpr int GrowthFirst = 2, MaterialOffer = 5, OfferCount = 6;
 
     struct Panel
     {
@@ -62,6 +62,8 @@ private:
     std::uint64_t hoveredMaterial = 0, targetMaterial = 0;
     int openingOffer = 0;
     int pointerX = 0, pointerY = 0, menuX = 0, menuY = 0, offer = 0;
+    WorldSociety::MonsterKind materialGive = WorldSociety::MonsterKind::Winged;
+    WorldSociety::MonsterKind materialReceive = WorldSociety::MonsterKind::Legged;
     int topic = 0;
     int topicCount = 3;
     Object hoveredObject = Object::None, menuObject = Object::None, targetObject = Object::None;

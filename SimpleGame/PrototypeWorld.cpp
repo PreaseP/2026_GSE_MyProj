@@ -394,7 +394,11 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
             society.Player().position = {p.x, p.y};
         }
         auto& stats = player->Stats();
-        society.Update(dt, !Indoors(), stats.Defense());
+        society.Update(dt, !Indoors(), stats.Defense(),
+                       [this](WorldSociety::Position a, WorldSociety::Position b)
+                       {
+                           return CanTravel(a.x, a.y, b.x, b.y, 2);
+                       });
         stats.health = society.Player().health;
         stats.AddExperience(society.TakeHuntExperience());
         society.Player().maxHealth = stats.MaxHealth();
