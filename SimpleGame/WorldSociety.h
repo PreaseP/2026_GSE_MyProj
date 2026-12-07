@@ -138,6 +138,7 @@ public:
     void RevivePlayer();
     void SetProjectEnded(bool ended);
     bool ProjectEnded() const;
+    bool IsExternalArrival(const Person& person) const;
     void RecoverAtHospital(Position entrance);
     Position RenderPosition(const Person& person) const;
     bool Fire(double range, float damage, const std::function<bool(Position, Position)>& clearShot);

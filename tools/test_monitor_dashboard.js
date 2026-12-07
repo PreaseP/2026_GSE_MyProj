@@ -1,6 +1,6 @@
 "use strict";
 const assert = require("node:assert/strict");
-const {validateSnapshot, summarize, sampleSnapshot} = require("../monitoring/dashboard.js");
+const {validateSnapshot, summarize, sampleSnapshot, cityClockLabel} = require("../monitoring/dashboard.js");
 const data = validateSnapshot(sampleSnapshot());
 const totals = summarize(data);
 assert.equal(data.houses.length,280);
@@ -23,6 +23,29 @@ dead.entities[1].alive=false;
 dead.entities[1].health=0;
 assert.equal(summarize(validateSnapshot(dead)).npcs.length,210);
 assert.equal(summarize(dead).npcs.filter(e=>e.alive).length,209);
+const ending = structuredClone(dead);
+Object.assign(ending.world, {
+  ending_complete: true,
+  city_minute: 480,
+  player_stage: "prototype.city_hospital",
+});
+ending.entities.push({...ending.entities[1], id: "282", name: "Maya Whitmore", alive: true, health: 70,
+  external_arrival: true, home_town: 2, current_town: 2, house_id: -1});
+const epilogue = summarize(validateSnapshot(ending));
+const lost = ending.entities[1];
+assert.equal(epilogue.npcs.length,211);
+assert.equal(epilogue.living.length,210);
+assert.equal(epilogue.arrivals.length,1);
+assert(!epilogue.towns[lost.home_town].residents.some(e=>e.id===lost.id));
+assert(epilogue.towns.every(t=>t.present.every(e=>e.alive)));
+assert.equal(epilogue.towns[0].healthPercent,100);
+assert.equal(epilogue.towns[2].healthPercent,99);
+assert.equal(cityClockLabel(480),"도시 시각 08:00 · 낮");
+assert.equal(cityClockLabel(1200),"도시 시각 20:00 · 밤");
+assert.equal(cityClockLabel(undefined),"");
+for (const fields of [{ending_complete:1}, {city_minute:1440}, {player_stage:" "}]) {
+  assert.throws(()=>validateSnapshot({...ending,world:{...ending.world,...fields}}));
+}
 const malformed=structuredClone(data);
 malformed.entities[0].weights.greed=Infinity;
 assert.throws(()=>validateSnapshot(malformed));

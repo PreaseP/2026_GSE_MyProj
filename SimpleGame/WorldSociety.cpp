@@ -1244,6 +1244,12 @@ bool WorldSociety::ProjectEnded() const
     return projectEnded;
 }
 
+bool WorldSociety::IsExternalArrival(const Person& person) const
+{
+    return projectEnded && person.job != Job::Player && person.job != Job::Machine &&
+           person.id > StartingPopulation;
+}
+
 void WorldSociety::RecoverAtHospital(Position entrance)
 {
     auto& player = Player();

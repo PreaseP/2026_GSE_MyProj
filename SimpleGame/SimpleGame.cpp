@@ -350,8 +350,11 @@ namespace
         }
         if (world && now >= nextSnapshot)
         {
+            const auto room = Interior::Find(world->CurrentArea());
+            const MonitoringSnapshot::WorldStatus status{room ? room->id : "open_world",
+                                                         static_cast<int>(world->CityMinute())};
             monitor.Publish(MonitoringSnapshot::Serialize(world->Society(), paused, world->Seed(),
-                                                          monitorSession, ++snapshotSequence));
+                                                          monitorSession, ++snapshotSequence, status));
             nextSnapshot = now + std::chrono::milliseconds(500);
         }
     }

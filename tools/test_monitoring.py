@@ -20,7 +20,7 @@ class MonitoringTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         output = subprocess.check_output([SNAPSHOT_EXE], encoding="utf-8")
-        cls.initial, cls.updated = [json.loads(line) for line in output.splitlines()]
+        cls.initial, cls.updated, cls.ending = [json.loads(line) for line in output.splitlines()]
 
     def setUp(self):
         self.server = monitor.make_server(0)
@@ -65,6 +65,16 @@ class MonitoringTests(unittest.TestCase):
             del entity["name"]
         monitor.validate_snapshot(legacy)
 
+    def test_post_ending_snapshot(self):
+        self.assertEqual(self.request(data=self.ending)[0], 200)
+        snapshot = json.loads(self.request()[1])["snapshot"]
+        self.assertTrue(snapshot["world"]["ending_complete"])
+        self.assertEqual(snapshot["world"]["city_minute"], 480)
+        self.assertEqual(snapshot["world"]["player_stage"], "prototype.city_hospital")
+        arrivals = [entity for entity in snapshot["entities"] if entity["external_arrival"]]
+        self.assertEqual(len(arrivals), 1)
+        self.assertEqual(arrivals[0]["home_town"], 2)
+
     def test_accept_and_reject_without_losing_latest(self):
         self.assertIsNone(json.loads(self.request()[1])["snapshot"])
         self.assertEqual(self.request(data=self.initial)[0], 200)
@@ -99,6 +109,10 @@ class MonitoringTests(unittest.TestCase):
             lambda value: value["entities"][0].update(name="   "),
             lambda value: value["entities"][0].update(name=123),
             lambda value: value["world"].update(time_seconds=float("nan")),
+            lambda value: value["world"].update(ending_complete=1),
+            lambda value: value["world"].update(city_minute=1440),
+            lambda value: value["world"].update(player_stage=" "),
+            lambda value: value["entities"][1].update(external_arrival=1),
             lambda value: value["houses"][1].update(owner_id=value["houses"][0]["owner_id"]),
             lambda value: value["entities"][1].update(house_id=9999),
             lambda value: value["entities"][1].update(mail_id="missing"),

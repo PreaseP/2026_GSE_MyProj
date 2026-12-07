@@ -48,6 +48,16 @@ def validate_snapshot(data):
             raise ValueError(f"world.{key}: boolean이 필요합니다")
     for key in ("trades", "respawns"):
         number(world.get(key), f"world.{key}", 0, True)
+    if "ending_complete" in world and not isinstance(world["ending_complete"], bool):
+        raise ValueError("world.ending_complete: boolean이 필요합니다")
+    if "city_minute" in world:
+        number(world["city_minute"], "world.city_minute", 0, True)
+        if world["city_minute"] >= 1440:
+            raise ValueError("world.city_minute: 0~1439가 필요합니다")
+    if "player_stage" in world:
+        stage = world["player_stage"]
+        if not isinstance(stage, str) or not stage.strip() or len(stage) > 80:
+            raise ValueError("world.player_stage: 1~80자 문자열이 필요합니다")
     towns, entities = data.get("towns"), data.get("entities")
     if not isinstance(towns, list) or not 1 <= len(towns) <= 100:
         raise ValueError("towns: 마을 배열(1~100)이 필요합니다")
@@ -81,6 +91,8 @@ def validate_snapshot(data):
             raise ValueError("지원하지 않는 직업 또는 활동입니다")
         if not isinstance(entity.get("alive"), bool):
             raise ValueError("entity.alive: boolean이 필요합니다")
+        if "external_arrival" in entity and not isinstance(entity["external_arrival"], bool):
+            raise ValueError("entity.external_arrival: boolean이 필요합니다")
         for key in ("home_town", "market_town", "current_town"):
             number(entity.get(key), f"entity.{key}", -1 if key == "current_town" else 0, True)
             if entity[key] not in town_ids and not (key == "current_town" and entity[key] == -1):

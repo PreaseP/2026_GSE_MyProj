@@ -63,7 +63,7 @@ namespace
 } // namespace
 
 std::string MonitoringSnapshot::Serialize(const WorldSociety& society, bool paused, std::uint64_t seed,
-                                          const std::string& session, std::uint64_t sequence)
+                                          const std::string& session, std::uint64_t sequence, WorldStatus status)
 {
     std::ostringstream out;
     out.imbue(std::locale::classic());
@@ -77,7 +77,17 @@ std::string MonitoringSnapshot::Serialize(const WorldSociety& society, bool paus
         << ",\"time_seconds\":" << Finite(society.Time()) << ",\"paused\":" << paused
         << ",\"pk\":" << society.PK() << ",\"trades\":" << society.Trades()
         << ",\"respawns\":" << society.Respawns() << ",\"letters_delivered\":" << society.DeliveredLetters()
-        << ",\"migrations\":" << society.Migrations() << "},\"towns\":[";
+        << ",\"migrations\":" << society.Migrations()
+        << ",\"ending_complete\":" << society.ProjectEnded();
+    if (status.playerStage)
+    {
+        out << ",\"player_stage\":" << Quote(status.playerStage);
+    }
+    if (society.ProjectEnded() && status.cityMinute >= 0 && status.cityMinute < 1440)
+    {
+        out << ",\"city_minute\":" << status.cityMinute;
+    }
+    out << "},\"towns\":[";
     bool first = true;
     for (size_t i = 0; i < society.Towns().size(); ++i)
     {
@@ -121,6 +131,7 @@ std::string MonitoringSnapshot::Serialize(const WorldSociety& society, bool paus
                          ? "none"
                          : NpcBehavior::Name(person.behavior.active))
             << ",\"alive\":" << person.alive << ",\"home_town\":" << person.home
+            << ",\"external_arrival\":" << society.IsExternalArrival(person)
             << ",\"current_town\":" << society.TownAt(person.position) << ",\"market_town\":" << person.market
             << ",\"position\":{\"x\":" << Finite(person.position.x) << ",\"y\":" << Finite(person.position.y)
             << "},\"destination\":{\"x\":" << Finite(person.destination.x)

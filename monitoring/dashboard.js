@@ -3,6 +3,21 @@
 const JOBS = {hunter:"사냥꾼",merchant:"상인",raider:"약탈자",seeker:"구도자",monster:"고장 드론",player:"현장 요원",courier:"전령"};
 const ACTIVITIES = {travel:"이동",hunt:"사냥",raid:"약탈",trade:"거래",rest:"귀환·회복",reflect:"성찰",dead:"사망",home:"귀가·거주",deliver:"편지 배달",return_home:"우체국 귀환",migrate:"이사"};
 const COLORS = {hunter:"#76dca8",merchant:"#edcd75",raider:"#ee7f8e",seeker:"#a894ed",monster:"#f9a265",player:"#63dddf",courier:"#79cbff"};
+const INDOOR_STAGES = {
+  "prototype.repair_workshop": "정비소",
+  "prototype.inspection_area": "폐쇄된 점검 구역",
+  "prototype.service_passage": "정비 통로",
+  "prototype.central_facility": "중앙 시설",
+  "prototype.city_hospital": "병원",
+};
+
+function cityClockLabel(minute) {
+  if (minute === undefined) return "";
+  const period = minute < 300 || minute >= 1200 ? "밤" : minute < 480 ? "새벽" : minute < 1020 ? "낮" : "저녁";
+  const hours = String(Math.floor(minute / 60)).padStart(2, "0");
+  const minutes = String(minute % 60).padStart(2, "0");
+  return `도시 시각 ${hours}:${minutes} · ${period}`;
+}
 
 function validateSnapshot(value) {
   const fail = message => {throw new Error(message);};
@@ -16,6 +31,13 @@ function validateSnapshot(value) {
   const world = value.world;
   if(!world || typeof world.seed !== "string" || typeof world.paused !== "boolean" || typeof world.pk !== "boolean") fail("world seed/paused/pk가 필요합니다.");
   num(world.time_seconds,"time_seconds",0); num(world.trades,"trades",0,true); num(world.respawns,"respawns",0,true);
+  if (world.ending_complete !== undefined && typeof world.ending_complete !== "boolean") fail("ending_complete: boolean이 필요합니다.");
+  if (world.city_minute !== undefined) {
+    num(world.city_minute,"city_minute",0,true);
+    if (world.city_minute >= 1440) fail("city_minute: 0~1439가 필요합니다.");
+  }
+  if (world.player_stage !== undefined && (typeof world.player_stage !== "string" || !world.player_stage.trim() ||
+      world.player_stage.length > 80)) fail("player_stage: 1~80자 문자열이 필요합니다.");
   if(!Array.isArray(value.towns) || !value.towns.length || value.towns.length > 100 || !Array.isArray(value.entities) || value.entities.length > 10000) fail("towns와 entities 배열이 필요합니다.");
   const towns = new Set();
   for (const town of value.towns) {
@@ -30,6 +52,7 @@ function validateSnapshot(value) {
     ids.add(entity.id);
     if(entity.name !== undefined && (typeof entity.name !== "string" || !entity.name.trim() || entity.name.length > 100)) fail("인물 이름은 1~100자 문자열이어야 합니다.");
     if(!Object.hasOwn(JOBS,entity.job) || !Object.hasOwn(ACTIVITIES,entity.activity) || typeof entity.alive !== "boolean") fail("직업/활동/alive를 확인하세요.");
+    if (entity.external_arrival !== undefined && typeof entity.external_arrival !== "boolean") fail("external_arrival: boolean이 필요합니다.");
     for (const key of ["home_town","market_town","current_town"]) {
       num(entity[key],key,key === "current_town" ? -1 : 0,true);
       if(!towns.has(entity[key]) && !(key === "current_town" && entity[key] === -1)) fail("존재하지 않는 마을을 참조합니다.");
@@ -94,11 +117,13 @@ function validateSnapshot(value) {
 
 function summarize(snapshot) {
   const npcs = snapshot.entities.filter(e => e.job !== "monster" && e.job !== "player");
+  const living = npcs.filter(e => e.alive);
+  const arrivals = npcs.filter(e => e.external_arrival);
   const monsters = snapshot.entities.filter(e => e.job === "monster");
   const sum = (list, field) => list.reduce((result, entity) => result + entity[field], 0);
-  return {npcs,monsters,wealth:sum(npcs,"gold"),cargo:sum(npcs,"cargo"),towns:snapshot.towns.map(town => {
-    const residents = npcs.filter(e => e.home_town === town.id);
-    const present = npcs.filter(e => e.current_town === town.id);
+  return {npcs,living,arrivals,monsters,wealth:sum(living,"gold"),cargo:sum(living,"cargo"),towns:snapshot.towns.map(town => {
+    const residents = living.filter(e => e.home_town === town.id);
+    const present = living.filter(e => e.current_town === town.id);
     const maxHealth = sum(residents,"max_health");
     return {...town,residents,present,residentWealth:sum(residents,"gold"),insight:sum(residents,"insight"),healthPercent:maxHealth ? Math.round(sum(residents,"health") / maxHealth * 100) : 0};
   })};
@@ -165,7 +190,7 @@ function sampleSnapshot() {
   return {type:"world_snapshot",schema_version:1,session_id:"demo",sequence:1,sent_at_ms:Date.now(),world:{seed:"sample-20261020",time_seconds:0,paused:false,pk:false,trades:0,respawns:0,letters_delivered:0,migrations:0},towns,entities,houses,letters:[],events:["[0초] 마을 7곳 · 주민 210명 · 주택 280채. 소식은 전령과 방문 NPC가 전합니다."]};
 }
 
-if(typeof module !== "undefined" && module.exports) module.exports = {validateSnapshot,summarize,sampleSnapshot};
+if(typeof module !== "undefined" && module.exports) module.exports = {validateSnapshot,summarize,sampleSnapshot,cityClockLabel};
 
 if(typeof document !== "undefined") {
   const $ = id => document.getElementById(id);
@@ -175,6 +200,12 @@ if(typeof document !== "undefined") {
   const put = (id,value) => {$(id).textContent=value;};
   const node = (tag,text,className) => {const e=document.createElement(tag); if(text!==undefined)e.textContent=text;if(className)e.className=className;return e;};
   const townName = id => snapshot?.towns.find(t=>t.id===id)?.name || "야외";
+  const stageName = stage => Object.hasOwn(INDOOR_STAGES,stage) ? INDOOR_STAGES[stage] : "실내";
+  const playerInterior = person => {
+    const stage = snapshot?.world.player_stage;
+    if (person?.job !== "player" || !stage || stage === "open_world") return "";
+    return `${townName(person.current_town)} · ${stageName(stage)}`;
+  };
   const personName = person => person.name || JOBS[person.job];
   const money = value => `${fmt(value)} Cr`;
   document.querySelector(".endpoint").textContent=location.protocol==="file:"?"오프라인 HTML":location.host;
@@ -185,6 +216,7 @@ if(typeof document !== "undefined") {
     put("npc-alive","플레이어 제외");put("monster-alive","고장 드론");
     put("cargo-count","보유 부품 —");put("respawn-count","부활 —회");
     put("world-clock","00:00");put("world-state","스냅샷을 기다리는 중");
+    put("city-clock","");put("player-stage","");
     put("session-label","세션 —");put("filtered-count","0명");put("selected-id","선택 없음");
     $("towns").replaceChildren(node("div","수신한 마을 상태가 없습니다.","empty panel"));
     $("town-filter").replaceChildren(new Option("모든 거점",""));
@@ -224,7 +256,7 @@ if(typeof document !== "undefined") {
       const grid=node("div",undefined,"town-stats");
       for(const [label,value] of [["시장 자금",money(town.gold)],["부품 재고",`${fmt(town.stock)}개`],["매입 단가",`${town.price} Cr`]]) {const c=node("div");c.append(node("small",label),node("strong",value));grid.append(c);}card.append(grid);
       const residents=node("div",undefined,"town-residents");
-      for(const [label,value] of [["소속 / 체류",`${town.residents.length} / ${town.present.length}명`],["주민 체력",`${town.healthPercent}%`],["주민 자산",money(town.residentWealth)]]) {const c=node("span",`${label} `);c.append(node("b",value));residents.append(c);}card.append(residents);
+      for(const [label,value] of [["생존 소속 / 체류",`${town.residents.length} / ${town.present.length}명`],["주민 체력",`${town.healthPercent}%`],["주민 자산",money(town.residentWealth)]]) {const c=node("span",`${label} `);c.append(node("b",value));residents.append(c);}card.append(residents);
       const pills=node("div",undefined,"job-pills");for(const job of ["hunter","merchant","raider","seeker","courier"])pills.append(node("span",`${JOBS[job]} ${town.residents.filter(e=>e.job===job).length}`));pills.append(node("span",`깨달음 ${town.insight}`));card.append(pills);
       if(snapshot.houses){
         const homes=snapshot.houses.filter(h=>h.town_id===town.id);
@@ -244,7 +276,8 @@ if(typeof document !== "undefined") {
     target.className="";put("selected-id",`#${person.id}`);
     const top=node("div",undefined,"detail-top");top.append(node("strong",personName(person)),node("span",`${JOBS[person.job]} · ${person.alive?ACTIVITIES[person.activity]:"사망"}`,"tag"));target.append(top);
     const grid=node("div",undefined,"detail-grid");
-    for(const [label,value] of [["체력",`${fmt(person.health)} / ${fmt(person.max_health)}`],["자산",money(person.gold)],["깨달음",fmt(person.insight)],["거점",townName(person.home_town)],["현재 장소",townName(person.current_town)],["처치 / 부품",`${person.kills} / ${person.cargo}`]]) {const cell=node("div");cell.append(node("small",label),node("b",value));grid.append(cell);}target.append(grid);
+    for(const [label,value] of [["체력",`${fmt(person.health)} / ${fmt(person.max_health)}`],["자산",money(person.gold)],["깨달음",fmt(person.insight)],["거점",townName(person.home_town)],["현재 장소",playerInterior(person)||townName(person.current_town)],["처치 / 부품",`${person.kills} / ${person.cargo}`]]) {const cell=node("div");cell.append(node("small",label),node("b",value));grid.append(cell);}target.append(grid);
+    if(person.external_arrival)target.append(node("p","엔딩 이후 외부에서 유입된 주민","muted"));
     const weights=node("div",undefined,"weights");for(const [key,label] of [["greed","자산"],["violence","약탈"],["wisdom","깨달음"]])weights.append(node("span",`${label} ${person.weights[key].toFixed(2)}`));target.append(weights);
     const aiNodes={wander:"배회",idle:"정지 / 군집 대기",interact:"상호작용 대기",task:"직업 활동 / 전투·회복",separate:"군집에서 흩어지는 중"};
     if(Object.hasOwn(aiNodes,person.ai_node))target.append(node("p",`AI 행동: ${aiNodes[person.ai_node]}`,"muted"));
@@ -268,10 +301,10 @@ if(typeof document !== "undefined") {
     if(!list.length){const tr=node("tr"),td=node("td","조건에 맞는 인물이 없습니다.","empty");td.colSpan=8;tr.append(td);tbody.append(tr);return;}
     for(const person of list) {
       const tr=node("tr");tr.dataset.id=person.id;tr.classList.toggle("selected",person.id===selected);tr.tabIndex=0;tr.setAttribute("aria-label",`${personName(person)} #${person.id} ${JOBS[person.job]} 관찰`);
-      const identity=node("td"),name=node("div",undefined,"entity-name"),dot=node("i",undefined,person.job),text=node("div");text.append(node("strong",personName(person)),node("small",`#${person.id} · ${JOBS[person.job]}`));name.append(dot,text);identity.append(name);tr.append(identity,node("td",townName(person.home_town)));
+      const identity=node("td"),name=node("div",undefined,"entity-name"),dot=node("i",undefined,person.job),text=node("div");text.append(node("strong",personName(person)),node("small",`#${person.id} · ${JOBS[person.job]}${person.external_arrival?" · 외부 유입":""}`));name.append(dot,text);identity.append(name);tr.append(identity,node("td",townName(person.home_town)));
       const action=node("td");action.append(node("span",person.alive?ACTIVITIES[person.activity]:"사망",`activity ${person.activity}`));tr.append(action);
       const hp=node("td",undefined,"hp-cell"),track=node("div",undefined,"hp-track"),bar=node("div",undefined,person.health/person.max_health<.4?"low":"");bar.style.width=`${Math.max(0,Math.min(100,person.health/person.max_health*100))}%`;track.append(bar);hp.append(node("span",`${fmt(person.health)} / ${fmt(person.max_health)}`),track);tr.append(hp);
-      for(const value of [money(person.gold),fmt(person.cargo),fmt(person.insight),`${fmt(person.position.x)}, ${fmt(person.position.y)}`])tr.append(node("td",value,"number"));
+      for(const value of [money(person.gold),fmt(person.cargo),fmt(person.insight),playerInterior(person)||`${fmt(person.position.x)}, ${fmt(person.position.y)}`])tr.append(node("td",value,"number"));
       const choose=()=>{selected=person.id;renderDetail();renderTable();renderMap();};tr.addEventListener("click",choose);tr.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose();}});tbody.append(tr);
     }
   }
@@ -294,6 +327,15 @@ if(typeof document !== "undefined") {
     }
     for(const person of snapshot.entities) {
       const circle=create("circle",{cx:px(person.position.x),cy:py(person.position.y),r:person.id===selected?6:person.job==="monster"?2.7:4,fill:COLORS[person.job],opacity:person.alive?1:.3,stroke:person.id===selected?"white":"none","stroke-width":1.5,class:"map-dot",tabindex:0,"aria-label":`${personName(person)} #${person.id} ${JOBS[person.job]}`});circle.append(create("title",{},`${personName(person)} #${person.id} ${JOBS[person.job]} · ${ACTIVITIES[person.activity]}`));
+      const interior = playerInterior(person);
+      if (interior) {
+        circle.setAttribute("aria-label", `${personName(person)} · ${interior}`);
+        circle.querySelector("title").textContent = `${personName(person)} · ${interior}`;
+        svg.append(create("text", {
+          x: px(person.position.x), y: py(person.position.y) + 15, fill: COLORS.player,
+          "font-size": 10, "text-anchor": "middle", "pointer-events": "none",
+        }, stageName(snapshot.world.player_stage)));
+      }
       const choose=()=>{selected=person.id;renderDetail();renderTable();renderMap();};circle.addEventListener("click",choose);circle.addEventListener("keydown",e=>{if(e.key==="Enter"){choose();}});svg.append(circle);
     }
   }
@@ -301,10 +343,18 @@ if(typeof document !== "undefined") {
   function applySnapshot(value,timestamp) {
     validateSnapshot(value);snapshot=value;receivedAt=timestamp;stats=summarize(snapshot);
     if(!snapshot.entities.some(e=>e.id===selected)) selected=stats.npcs[0]?.id || null;
-    put("npc-count",fmt(stats.npcs.length));put("npc-alive",`생존 ${stats.npcs.filter(e=>e.alive).length}명 · 플레이어 제외`);
+    const ending = snapshot.world.ending_complete;
+    put("npc-count",fmt(stats.living.length));
+    put("npc-alive",`사망 ${fmt(stats.npcs.length-stats.living.length)}명${ending ? ` · 누적 외부 유입 ${fmt(stats.arrivals.length)}명` : ""}`);
     put("monster-count",fmt(stats.monsters.length));put("monster-alive",`생존 ${stats.monsters.filter(e=>e.alive).length}기 · 사냥터 전체`);
     put("wealth-count",fmt(stats.wealth));put("cargo-count",`Cr · 보유 부품 ${fmt(stats.cargo)}개`);put("trade-count",`${fmt(snapshot.world.trades)}회`);put("respawn-count",`부활 ${fmt(snapshot.world.respawns)}회`);
-    const seconds=Math.floor(snapshot.world.time_seconds);put("world-clock",`${Math.floor(seconds/60).toString().padStart(2,"0")}:${(seconds%60).toString().padStart(2,"0")}`);put("world-state",`${snapshot.world.paused?"일시정지":"세계 진행 중"} · PK ${snapshot.world.pk?"켜짐":"꺼짐"}`);put("session-label",`세션 ${snapshot.session_id} · #${snapshot.sequence}`);
+    const seconds=Math.floor(snapshot.world.time_seconds);put("world-clock",`${Math.floor(seconds/60).toString().padStart(2,"0")}:${(seconds%60).toString().padStart(2,"0")}`);
+    const endingLabel = ending === undefined ? "" : ending ? "엔딩 완료 · " : "프로젝트 가동 · ";
+    put("world-state",`${endingLabel}${snapshot.world.paused?"일시정지":"세계 진행 중"} · PK ${snapshot.world.pk?"켜짐":"꺼짐"}`);
+    put("city-clock",cityClockLabel(snapshot.world.city_minute));
+    const interior = playerInterior(snapshot.entities.find(e=>e.job==="player"));
+    put("player-stage",interior ? `플레이어 실내 · ${interior}` : "");
+    put("session-label",`세션 ${snapshot.session_id} · #${snapshot.sequence}`);
     $("events").replaceChildren(...snapshot.events.slice(0,4).map(e=>node("li",e)));if(!snapshot.events.length)$("events").append(node("li","아직 사건이 없습니다."));
     renderTowns();renderTable();renderMap();renderDetail();renderLetters();showStatus();
   }

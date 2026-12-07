@@ -75,7 +75,7 @@ namespace NpcInteraction
         const auto& home = society.Towns()[person.home];
         if (topic == 0)
         {
-            if (society.ProjectEnded() && person.id > WorldSociety::StartingPopulation)
+            if (society.IsExternalArrival(person))
             {
                 return L"난 " + person.name + L". 도시 밖에서 왔어. 이제 " + home.name +
                        L"에 집이 생겼으니 이곳에서 살아 보려고 해.";

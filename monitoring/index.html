@@ -14,15 +14,15 @@
     <div class="toolbar"><button id="live-button" class="active">실시간</button><button id="demo-button">샘플 보기</button><button id="json-button">JSON 수신</button></div>
   </header>
   <main>
-    <section class="page-title"><div><p class="eyebrow">LOCAL MONITOR / 01</p><h1>세계의 현재를 한눈에.</h1><p class="muted">인물의 삶, 마을의 경제, 사냥터의 변화를 실시간으로 관찰합니다.</p></div><div class="world-info"><span id="world-clock">00:00</span><div id="world-state">스냅샷을 기다리는 중</div><small id="received-time">아직 수신한 JSON이 없습니다.</small></div></section>
+    <section class="page-title"><div><p class="eyebrow">LOCAL MONITOR / 01</p><h1>세계의 현재를 한눈에.</h1><p class="muted">인물의 삶, 마을의 경제, 사냥터의 변화를 실시간으로 관찰합니다.</p></div><div class="world-info"><small>시뮬레이션 경과</small><span id="world-clock">00:00</span><div id="world-state">스냅샷을 기다리는 중</div><div id="city-clock"></div><div id="player-stage"></div><small id="received-time">아직 수신한 JSON이 없습니다.</small></div></section>
     <div id="notice" class="notice" role="status">monitoring/start_monitor.cmd 실행 후 게임을 시작하세요. 게임은 0.5초마다 JSON을 전송합니다.</div>
     <section class="metrics" aria-label="전체 상태">
-      <article class="metric"><span>전체 NPC</span><strong id="npc-count">—</strong><small id="npc-alive">플레이어 제외</small><div class="metric-line cyan"></div></article>
+      <article class="metric"><span>생존 NPC</span><strong id="npc-count">—</strong><small id="npc-alive">플레이어 제외</small><div class="metric-line cyan"></div></article>
       <article class="metric"><span>사냥터 몹</span><strong id="monster-count">—</strong><small id="monster-alive">고장 드론</small><div class="metric-line orange"></div></article>
       <article class="metric"><span>NPC 보유 자산</span><strong id="wealth-count">—</strong><small id="cargo-count">보유 부품 —</small><div class="metric-line purple"></div></article>
       <article class="metric"><span>누적 거래 / 부활</span><strong id="trade-count">—</strong><small id="respawn-count">부활 —회</small><div class="metric-line green"></div></article>
     </section>
-    <section class="section-heading"><div><p class="eyebrow">SETTLEMENTS</p><h2>마을별 현황</h2></div><span class="muted">소속 주민과 현재 체류 인원을 구분합니다.</span></section>
+    <section class="section-heading"><div><p class="eyebrow">SETTLEMENTS</p><h2>마을별 현황</h2></div><span class="muted">인원과 체력은 생존 주민을 기준으로 집계합니다.</span></section>
     <div id="towns" class="town-grid"><div class="empty panel">수신한 마을 상태가 없습니다.</div></div>
     <section class="panel postal-panel"><div class="panel-heading"><h2>마을 간 편지와 이사</h2><span id="postal-state" class="muted">배달 완료 — · 이사 완료 —</span></div><ul id="letters" class="events"><li>편지 기록 대기 중</li></ul></section>
     <section class="middle-grid">
