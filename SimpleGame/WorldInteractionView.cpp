@@ -437,7 +437,7 @@ namespace
                                                          world.CameraY(), scale, width, height);
         const Color violet(.73f, .58f, 1.f);
         const int current = society.TownAt(player) < 0 ? society.NearestTown(player) : -1;
-        double closest = 185;
+        double closest = PrototypeWorld::BorderRevealDistance + 1;
         int first = -1, second = -1;
         ScreenPoint labels[2]{};
         glColor4f(violet.r, violet.g, violet.b, .78f);
@@ -493,6 +493,16 @@ namespace
                 {
                     continue;
                 }
+                // Clamp the world-space projection to the clipped segment, not the infinite bisector.
+                const double norm = std::hypot(dx, dy);
+                const double px = player.x - mx, py = player.y - my;
+                const double foot = (py * dx - px * dy) * length * scale / (norm * norm);
+                const double nearest = (std::max)(lo, (std::min)(hi, foot)) / (length * scale);
+                const double distance = std::hypot(px + dy * nearest, py - dx * nearest);
+                if (distance > PrototypeWorld::BorderRevealDistance)
+                {
+                    continue;
+                }
                 for (double t = std::floor(lo / 20) * 20; t < hi; t += 20)
                 {
                     const double from = (std::max)(lo, t), to = (std::min)(hi, t + 11);
@@ -511,8 +521,6 @@ namespace
                     glVertex2d(ex + nx * .8, ey + ny * .8);
                     glVertex2d(ex - nx * .8, ey - ny * .8);
                 }
-                const double distance =
-                    std::hypot(across, (std::max)(0., (std::max)(lo - along, along - hi)));
                 if (distance >= closest || (current != static_cast<int>(i) && current != static_cast<int>(j)))
                 {
                     continue;
@@ -572,7 +580,8 @@ namespace
             const double dx = player.x - town.position.x, dy = player.y - town.position.y;
             const bool vertical = std::abs(dx) >= std::abs(dy);
             const double axis = vertical ? dx : dy;
-            if (std::abs(std::abs(axis) - edge) * world.Scale() > 185)
+            const double beyond = (std::max)(0., std::abs(vertical ? dy : dx) - edge);
+            if (std::hypot(std::abs(axis) - edge, beyond) > PrototypeWorld::BorderRevealDistance)
             {
                 continue;
             }

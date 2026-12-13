@@ -107,11 +107,7 @@ void PrototypeWorld::DrawSociety(Renderer& renderer) const
     for (const auto& town : society.Towns())
     {
         const auto p = town.position;
-        const double range = (std::max)(std::abs(camera.x - p.x), std::abs(camera.y - p.y));
-        if (std::abs(range - WorldSociety::TownHalfExtent) > view)
-        {
-            continue;
-        }
+        const auto player = society.Player().position;
         // Both strips meet at exactly the same edge used by WorldSociety::TownAt.
         const double edge = WorldSociety::TownHalfExtent;
         constexpr double strip = 1.0;
@@ -121,10 +117,19 @@ void PrototypeWorld::DrawSociety(Renderer& renderer) const
         {
             const double x = p.x + side * edge, y = p.y + side * edge;
             const double inside = side > 0 ? -strip : 0, outside = side > 0 ? 0 : -strip;
-            ActorDrawing::Floor(renderer, x + inside, p.y - edge, strip, 2 * edge, .32, safe);
-            ActorDrawing::Floor(renderer, p.x - edge + strip, y + inside, 2 * (edge - strip), strip, .32, safe);
-            ActorDrawing::Floor(renderer, x + outside, p.y - edge, strip, 2 * edge, .32, danger);
-            ActorDrawing::Floor(renderer, p.x - edge - strip, y + outside, 2 * (edge + strip), strip, .32, danger);
+            // Include distance to the endpoint when approaching a corner from outside.
+            const double overX = (std::max)(0., std::abs(player.x - p.x) - edge);
+            const double overY = (std::max)(0., std::abs(player.y - p.y) - edge);
+            if (std::hypot(player.x - x, overY) <= BorderRevealDistance)
+            {
+                ActorDrawing::Floor(renderer, x + inside, p.y - edge, strip, 2 * edge, .32, safe);
+                ActorDrawing::Floor(renderer, x + outside, p.y - edge, strip, 2 * edge, .32, danger);
+            }
+            if (std::hypot(player.y - y, overX) <= BorderRevealDistance)
+            {
+                ActorDrawing::Floor(renderer, p.x - edge + strip, y + inside, 2 * (edge - strip), strip, .32, safe);
+                ActorDrawing::Floor(renderer, p.x - edge - strip, y + outside, 2 * (edge + strip), strip, .32, danger);
+            }
         }
     }
     if (DebugHud())

@@ -178,6 +178,8 @@ public:
         return cameraY - shake;
     }
 
+    static constexpr double BorderRevealDistance = 150;
+
     float Scale() const
     {
         return CinematicActive() ? cinematicZoom : zoom;
