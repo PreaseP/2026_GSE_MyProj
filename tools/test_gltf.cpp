@@ -188,6 +188,23 @@ namespace
             Check(repeated->primitives.size() < original->primitives.size(), "Floor materials not batched");
             const auto base = library.Get(profile->ground), roof = library.Get(profile->roof);
             Check(base && roof, "Incomplete building module set");
+            if (std::string(id) == "ENV_Building_OutskirtsWorkshop")
+            {
+                float rear = roof->maximum[2], front = roof->minimum[2];
+                for (const auto& part : roof->primitives)
+                {
+                    for (const auto& vertex : part.vertices)
+                    {
+                        if (Near(vertex.position[1], roof->maximum[1]))
+                        {
+                            rear = (std::min)(rear, vertex.position[2]);
+                            front = (std::max)(front, vertex.position[2]);
+                        }
+                    }
+                }
+                Check(Near(rear, roof->minimum[2]) && Near(front, roof->maximum[2]),
+                      "Workshop roof does not cover the full building depth");
+            }
             Check(Near(roof->minimum[1], 0.f) && roof->maximum[1] > .2f,
                   "Roof must include a wall collar below the trim");
             Check(Near(base->maximum[1], profile->groundHeight) &&

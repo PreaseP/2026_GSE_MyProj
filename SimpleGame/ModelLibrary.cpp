@@ -298,6 +298,33 @@ ModelLibrary::ModelLibrary()
                     const auto ground = band(0, groundTop, false);
                     const auto floor = band(floorBottom, floorTop, true);
                     const auto roof = band(roofBottom, source->maximum[1] + .01f, false);
+                    if (row.key() == "ENV_Building_OutskirtsWorkshop")
+                    {
+                        // The v3 canopy spans only local Z .52..1.72. Move its rear bevel
+                        // as a unit, keeping the front overhang and shell geometry intact.
+                        for (auto& part : roof->primitives)
+                        {
+                            float back = roof->maximum[2], front = roof->minimum[2], top = 0;
+                            for (const auto& vertex : part.vertices)
+                            {
+                                back = (std::min)(back, vertex.position[2]);
+                                front = (std::max)(front, vertex.position[2]);
+                                top = (std::max)(top, vertex.position[1]);
+                            }
+                            if (std::abs(back - .52f) > .001f || std::abs(front - 1.72f) > .001f ||
+                                std::abs(top - roof->maximum[1]) > .001f)
+                            {
+                                continue;
+                            }
+                            for (auto& vertex : part.vertices)
+                            {
+                                if (vertex.position[2] < back + .03f)
+                                {
+                                    vertex.position[2] += roof->minimum[2] - back;
+                                }
+                            }
+                        }
+                    }
                     Building profile;
                     profile.ground = row.key() + ".ground";
                     profile.floor = row.key() + ".floor";
