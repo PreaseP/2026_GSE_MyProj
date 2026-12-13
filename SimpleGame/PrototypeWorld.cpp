@@ -7,17 +7,13 @@
 #include "ActorDrawing.h"
 #include "CombatActors.h"
 #include <Windows.h>
-#include <mmsystem.h>
 #include <algorithm>
 #include <cmath>
 #include <chrono>
 #include <cstddef>
 
-#pragma comment(lib, "winmm.lib")
-
 namespace
 {
-    constexpr int AlleyCueSampleCount = 4480;
     constexpr float MayorAttackDelay = 1.25f, MayorExposureDuration = 6.0f, MayorDamageMultiplier = 1.5f;
     constexpr double OrbitalRadius = 32, BeamHalfWidth = 11;
     constexpr float ShockMovementWindow = .25f;
@@ -61,61 +57,6 @@ namespace
             renderer.Box(p.x - 5, p.y - 4, 27, 10, 8, 10, Color(.83f, .71f, .65f));
             renderer.Box(p.x - 6, p.y - 5, 35, 12, 10, 4, Color(.21f, .18f, .28f));
         }
-    }
-
-    void PlayCue(int kind = 0)
-    {
-        struct Wave
-        {
-            std::uint32_t riff = 0x46464952, riffSize = 36 + AlleyCueSampleCount * 2, wave = 0x45564157;
-            std::uint32_t format = 0x20746d66, formatSize = 16;
-            std::uint16_t pcm = 1, channels = 1;
-            std::uint32_t rate = 16000, bytesPerSecond = 32000;
-            std::uint16_t block = 2, bits = 16;
-            std::uint32_t data = 0x61746164, dataSize = AlleyCueSampleCount * 2;
-            std::int16_t samples[AlleyCueSampleCount]{};
-        };
-
-        static_assert(offsetof(Wave, samples) == 44, "PCM WAV header layout");
-        static const Wave cue = []() -> Wave
-        {
-            Wave sound{};
-            constexpr double pi = 3.141592653589793;
-            for (int i = 0; i < AlleyCueSampleCount; ++i)
-            {
-                const double t = i / 16000.0;
-                const double envelope = std::sin(pi * i / AlleyCueSampleCount) * std::exp(-8 * t);
-                const double scrape =
-                    std::sin(2 * pi * (680 * t - 900 * t * t)) + .36 * std::sin(2 * pi * 1190 * t);
-                sound.samples[i] = static_cast<std::int16_t>(4200 * envelope * scrape);
-            }
-            return sound;
-        }();
-        static const Wave heart = []() -> Wave
-        {
-            Wave sound{};
-            for (int i = 0; i < AlleyCueSampleCount; ++i)
-            {
-                const double t = i / 16000.0;
-                const double u = t < .13 ? t : t - .13;
-                sound.samples[i] = static_cast<std::int16_t>(10500 * std::sin(430 * u) * std::exp(-33 * u));
-            }
-            return sound;
-        }();
-        static const Wave boot = []() -> Wave
-        {
-            Wave sound{};
-            for (int i = 0; i < AlleyCueSampleCount; ++i)
-            {
-                const double t = i / 16000.0;
-                sound.samples[i] = static_cast<std::int16_t>(
-                    3200 * std::sin(3.14159 * i / AlleyCueSampleCount) * std::sin(3100 * t + 5600 * t * t));
-            }
-            return sound;
-        }();
-        const auto& selected = kind == 1 ? heart : kind == 2 ? boot : cue;
-        PlaySoundW(reinterpret_cast<LPCWSTR>(&selected), nullptr,
-                   SND_MEMORY | SND_ASYNC | SND_NODEFAULT | SND_NOSTOP);
     }
 } // namespace
 
@@ -511,13 +452,7 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
     events.clear();
     if (!Indoors())
     {
-        const auto before = quests.Data().story;
         quests.Update(society);
-        if (before == QuestJournal::StoryPhase::ReturnHome &&
-            quests.Data().story == QuestJournal::StoryPhase::FollowSound)
-        {
-            PlayCue();
-        }
     }
     else if (area == Interior::Area::Passage && society.Player().alive)
     {
@@ -1011,7 +946,6 @@ void PrototypeWorld::StartIntro()
     cinematic = Cinematic::Intro;
     cinematicTime = skipHeld = 0;
     UpdateCinematic(0);
-    PlayCue(1);
 }
 
 const std::wstring& PrototypeWorld::IntroLine() const
@@ -1069,7 +1003,6 @@ void PrototypeWorld::FinishCinematic()
 void PrototypeWorld::UpdateCinematic(float dt)
 {
     constexpr float travel = 1.65f, hold = 1.9f;
-    const float previous = cinematicTime;
     cinematicTime += dt;
     if (IntroActive())
     {
@@ -1077,13 +1010,6 @@ void PrototypeWorld::UpdateCinematic(float dt)
         {
             FinishCinematic();
             return;
-        }
-        for (float beat : {.84f, 2.1f, 4.f, 7.f})
-        {
-            if (previous < beat && cinematicTime >= beat)
-            {
-                PlayCue(beat < 4 ? 1 : 2);
-            }
         }
         const auto ease = [](float value)
         {

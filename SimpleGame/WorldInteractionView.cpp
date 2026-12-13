@@ -149,6 +149,7 @@ namespace
                 glTranslated(x, y, -farZ);
                 glRotated(-90, 0, 1, 0);
                 Rect(0, 0, farZ - 6, 9, ink);
+                glTranslated(0, 0, .04); // Lift emissive panels off the facade.
                 const Color neon = side == 1 ? Cyan : rose;
                 for (int row = 0; row < 16 && row * 2 < farZ - 7; ++row)
                 {
@@ -173,17 +174,20 @@ namespace
             glTranslated(-10 + i * 4, 6, -32 + (i % 3) * 6);
             glRotated(90, 1, 0, 0);
             Rect(0, 0, 3.9, 16, steel * .59f);
+            glTranslated(0, 0, .04); // Lift emissive panels off the facade.
             for (int panel = 0; panel < 3; ++panel)
             {
                 Rect(.4 + panel * 1.15, .5, .32, 13, (i % 2 ? Cyan : rose) * .62f);
             }
             glPopMatrix();
         }
+        // Rain, skylight and drone are ordered foreground layers with coplanar details.
+        glDisable(GL_DEPTH_TEST);
         glTranslated(0, 0, -5);
         for (int i = 0; i < 90; ++i)
         {
             const double y = std::fmod(i * 3.741 + t * (3 + i % 4), 8.) - 4;
-            Rect((std::fmod(i * .618, 1.) - .5) * 8 * aspect + .09 * y, y, .012, .10 + i % 4 * .036, Cyan,
+            Rect((std::fmod(i * .618, 1.) - .5) * 8 * aspect + .09 * y, y, (std::max)(.012, 12 * f / height), .10 + i % 4 * .036, Cyan,
                  .38f);
         }
         glTranslated(0, 0, 1);
@@ -1137,9 +1141,8 @@ void PrototypeWorld::DrawCinematic(Renderer& renderer, KoreanText& font) const
         if (t >= TitleStart)
         {
             const float fade = static_cast<float>((std::min)(1.0, (std::min)(t - TitleStart, IntroEnd - t)));
-            Rect(0, height * .5 - 52, width, 104, black, fade * .7f);
-            center(L"전 승 의 도 시", height / 2, TextColor * fade);
-            center(L"새벽 정비촌 · 집 겸 사무실", height / 2 + 31, Cyan * fade);
+            Rect(0, height * .5 - 35, width, 70, black, fade * .7f);
+            center(L"전 승 의 도 시", height / 2 + 6, TextColor * fade);
         }
         font.Draw(24, static_cast<int>(height * .05) + 6, height, L"Esc 길게 눌러 건너뛰기", Muted);
         Rect(24, height * .05 + 12, 176, 2, Muted * .4f);
