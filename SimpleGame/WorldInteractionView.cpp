@@ -66,6 +66,182 @@ namespace
         glEnd();
     }
 
+    double IrisEase(double t)
+    {
+        const double v = (std::max)(0., (std::min)(1., t));
+        return v * v * (3 - 2 * v);
+    }
+
+    void Eyelids(int width, int height, double open, double softness)
+    {
+        if (open <= 0)
+        {
+            Rect(0, 0, width, height, Color(0, 0, 0));
+            return;
+        }
+        for (int side : {-1, 1})
+        {
+            glBegin(GL_QUAD_STRIP);
+            for (int i = 0; i <= 64; ++i)
+            {
+                const double u = i / 32. - 1;
+                const double x = (u + 1) * width * .5;
+                const double y = height * (.5 + side * open * (.57 - .25 * u * u));
+                glColor4f(0, 0, 0, 1);
+                glVertex2d(x, side < 0 ? (std::min)(0., y) : (std::max)(double(height), y));
+                glVertex2d(x, y);
+            }
+            glEnd();
+            glBegin(GL_QUAD_STRIP);
+            for (int i = 0; i <= 64; ++i)
+            {
+                const double u = i / 32. - 1, x = (u + 1) * width * .5;
+                const double y = height * (.5 + side * open * (.57 - .25 * u * u));
+                glColor4f(0, 0, 0, 1);
+                glVertex2d(x, y);
+                glColor4f(0, 0, 0, 0);
+                glVertex2d(x, y - side * height * softness);
+            }
+            glEnd();
+        }
+    }
+
+    // A short upward-looking perspective shot. Local -Z points through the skylight.
+    void DrawSkylight(int width, int height, double t)
+    {
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+        const double focus = IrisEase((t - 1.4) / 2.3);
+        const double aspect = double(width) / height;
+        Rect(0, 0, width, height, Color(.055f, .15f, .24f));
+        glPushAttrib(GL_DEPTH_BUFFER_BIT | GL_ENABLE_BIT | GL_CURRENT_BIT | GL_POLYGON_BIT);
+        glEnable(GL_DEPTH_TEST);
+        glDepthMask(GL_TRUE);
+        glDepthFunc(GL_LEQUAL);
+        glClearDepth(1);
+        glClear(GL_DEPTH_BUFFER_BIT);
+        glMatrixMode(GL_PROJECTION);
+        glPushMatrix();
+        glLoadIdentity();
+        const double f = .64 + .09 * (1 - focus);
+        glFrustum(-aspect * f, aspect * f, -f, f, 1, 120);
+        glMatrixMode(GL_MODELVIEW);
+        glPushMatrix();
+        glLoadIdentity();
+        glRotated(2 * std::sin(t * 1.4), 0, 0, 1);
+        glRotated(4 - 7 * focus, 1, 0, 0);
+        const Color steel(.08f, .14f, .21f), ink(.018f, .032f, .055f), rose(1, .17f, .45f);
+        // Four towers recede toward the sky, with alternating lit rooms.
+        for (int side : {-1, 1})
+        {
+            glPushMatrix();
+            glScaled(side, 1, 1);
+            for (int block = 0; block < 2; ++block)
+            {
+                const double x = block ? 6 : 8, y = block ? -9 : 1;
+                const double farZ = block ? 26 + side * 5 : 39 - side * 6;
+                glTranslated(0, 0, -farZ);
+                Rect(x, y, 18, 9, steel);
+                glTranslated(0, 0, farZ);
+                glPushMatrix();
+                glTranslated(x, y, -farZ);
+                glRotated(-90, 0, 1, 0);
+                Rect(0, 0, farZ - 6, 9, ink);
+                const Color neon = side == 1 ? Cyan : rose;
+                for (int row = 0; row < 16 && row * 2 < farZ - 7; ++row)
+                {
+                    for (int col = 0; col < 6; ++col)
+                    {
+                        if ((row * 17 + col * 3 + block) % 7 < 4)
+                        {
+                            Rect(.15 + row * 2, .35 + col * 1.4, 1.1, .93,
+                                 (row + col) % 5 == 0 ? neon * .65f : steel * 2.1f);
+                        }
+                    }
+                }
+                Rect(0, .04, farZ - 6, .11, neon * (std::fmod(t + block * .32, 2.2) < .09 ? .17f : .9f));
+                glPopMatrix();
+            }
+            glPopMatrix();
+        }
+        // Distant high-rises close the far end of the street canyon.
+        for (int i = 0; i < 5; ++i)
+        {
+            glPushMatrix();
+            glTranslated(-10 + i * 4, 6, -32 + (i % 3) * 6);
+            glRotated(90, 1, 0, 0);
+            Rect(0, 0, 3.9, 16, steel * .59f);
+            for (int panel = 0; panel < 3; ++panel)
+            {
+                Rect(.4 + panel * 1.15, .5, .32, 13, (i % 2 ? Cyan : rose) * .62f);
+            }
+            glPopMatrix();
+        }
+        glTranslated(0, 0, -5);
+        for (int i = 0; i < 90; ++i)
+        {
+            const double y = std::fmod(i * 3.741 + t * (3 + i % 4), 8.) - 4;
+            Rect((std::fmod(i * .618, 1.) - .5) * 8 * aspect + .09 * y, y, .012, .10 + i % 4 * .036, Cyan,
+                 .38f);
+        }
+        glTranslated(0, 0, 1);
+        for (int side : {-1, 1})
+        {
+            glPushMatrix();
+            glScaled(side, side, 1);
+            Rect(-6 * aspect, 1.95, 12 * aspect, 4, ink);
+            Rect(-6 * aspect, 1.94, 12 * aspect, .055, steel);
+            Rect(2.1 * aspect, -3, 6 * aspect, 6, ink);
+            Rect(1.54 * aspect, -3, .075, 6, steel);
+            Rect(-1.4, 2.08, 2.8, .026, Cyan, .75f);
+            glPopMatrix();
+        }
+        glPopMatrix();
+        // Companion descends into view and tilts its sensor toward the player.
+        glPushMatrix();
+        glLoadIdentity();
+        const double approach = IrisEase((t - 2.1) / 2.1);
+        glTranslated((1 - approach) * 3.7 * aspect, .08 * std::sin(t * 4) + .55 * (1 - approach),
+                     -3.4 + 1.28 * approach);
+        glRotated(12 * (1 - approach) + 4 * std::sin(t * 3), 0, 0, 1);
+        glRotated(15 + 7 * std::sin(t * 2.8), 1, 0, 0);
+        Rect(-.57, -.075, 1.14, .15, steel);
+        for (int side : {-1, 1})
+        {
+            glPushMatrix();
+            glTranslated(side * .52, 0, .04);
+            Rect(-.105, -.27, .21, .54, ink);
+            Rect(-.08, -.24, .16, .48, steel);
+            Rect(-.035, -.19, .07, .38, Cyan);
+            glPopMatrix();
+        }
+        glTranslated(0, 0, .09);
+        for (int side : {-1, 1})
+        {
+            glPushMatrix();
+            glTranslated(0, side * .25, 0);
+            glRotated(-90, 1, 0, 0);
+            Rect(-.33, 0, .66, .21, steel * .65f);
+            glPopMatrix();
+        }
+        Rect(-.33, -.25, .66, .5, Color(.52f, .67f, .74f));
+        Rect(-.33, -.21, .66, .36, steel);
+        Rect(-.27, -.13, .54, .22, ink);
+        Rect(-.19, -.052, .38, .067, Cyan);
+        Rect(-.19, -.11, .38, .19, Cyan, .19f);
+        glPopMatrix();
+        glMatrixMode(GL_PROJECTION);
+        glPopMatrix();
+        glMatrixMode(GL_MODELVIEW);
+        glPopAttrib();
+        Rect(0, 0, width, height, Color(.62f, .88f, 1), static_cast<float>((1 - focus) * .43));
+        const double open = IrisEase(t / .95) * (1 - IrisEase((t - 1) / .22) + IrisEase((t - 1.37) / .85)) *
+                            (1 - IrisEase((t - 4.8) / .48));
+        Eyelids(width, height, open, .04 + .14 * (1 - focus));
+    }
+
     void BeginScreenOverlay(int width, int height)
     {
         glUseProgram(0);
@@ -941,9 +1117,13 @@ void PrototypeWorld::DrawCinematic(Renderer& renderer, KoreanText& font) const
                 }
             }
         }
-        else if (t < 7.6)
+        else if (t < 12)
         {
-            Rect(0, 0, width, height, Color(.82f, .96f, 1), static_cast<float>((7.6 - t) * .78));
+            DrawSkylight(width, height, t - 6.6);
+        }
+        else if (t < IntroSpeech)
+        {
+            Eyelids(width, height, 1.65 * IrisEase((t - 12) / 1.65), .08);
         }
         Letterbox(width, height);
         if (t >= IntroSpeech && t < TitleStart && width >= 64 && height >= 120)
@@ -959,7 +1139,7 @@ void PrototypeWorld::DrawCinematic(Renderer& renderer, KoreanText& font) const
             const float fade = static_cast<float>((std::min)(1.0, (std::min)(t - TitleStart, IntroEnd - t)));
             Rect(0, height * .5 - 52, width, 104, black, fade * .7f);
             center(L"전 승 의 도 시", height / 2, TextColor * fade);
-            center(L"새벽 정비촌", height / 2 + 31, Cyan * fade);
+            center(L"새벽 정비촌 · 집 겸 사무실", height / 2 + 31, Cyan * fade);
         }
         font.Draw(24, static_cast<int>(height * .05) + 6, height, L"Esc 길게 눌러 건너뛰기", Muted);
         Rect(24, height * .05 + 12, 176, 2, Muted * .4f);

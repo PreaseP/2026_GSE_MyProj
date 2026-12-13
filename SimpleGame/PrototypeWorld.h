@@ -293,7 +293,8 @@ private:
     float skipHeld = 0;
     const std::wstring& IntroLine() const;
     size_t IntroVisible() const;
-    static constexpr float IntroSpeech = 9, LineDuration = 4, TitleStart = 21, IntroEnd = 27;
+    static constexpr float IntroSpeech = 15, LineDuration = 4, TitleStart = IntroSpeech + 3 * LineDuration,
+                           IntroEnd = TitleStart + 6;
     bool homecomingSeen = false;
     bool showChunks = false;
     std::uint64_t worldSeed = 0;

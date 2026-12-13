@@ -79,9 +79,7 @@ SaveGame::Snapshot SaveGame::Capture(const PrototypeWorld& world)
     }
     else if (snapshot.area == Interior::Area::Workshop)
     {
-        snapshot.town += world.quests.Data().story >= QuestJournal::StoryPhase::ReturnHome
-                             ? L" · 집 겸 사무실"
-                             : L" · 드론 정비소 실내";
+        snapshot.town += L" · 집 겸 사무실";
     }
     else if (outside)
     {

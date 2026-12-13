@@ -25,7 +25,6 @@ void HudActor::OnDraw(RenderContext& context) const
             context.text->Draw(x, y, renderer.Height(), value, color);
         }
     };
-    const bool homeOffice = world.Quests().Data().story >= QuestJournal::StoryPhase::ReturnHome;
     const auto door = context.paused ? Interior::Area::Outside : world.DoorInReach();
     std::wstring cityClock;
     if (world.Quests().EndingComplete())
@@ -47,8 +46,7 @@ void HudActor::OnDraw(RenderContext& context) const
               : world.CurrentArea() == Interior::Area::Hospital   ? L"새벽 정비촌 병원"
               : world.CurrentArea() == Interior::Area::Passage    ? L"경계 연구촌 / 정비 통로"
               : world.CurrentArea() == Interior::Area::Inspection ? L"경계 연구촌 / 폐쇄된 점검 구역"
-              : homeOffice                                        ? L"새벽 정비촌 / 집 겸 사무실"
-                                                                  : L"새벽 정비촌 / 드론 정비소") +
+                                                                  : L"새벽 정비촌 / 집 겸 사무실") +
                  cityClock,
              cyan);
         Text(20, 52, world.Level().Status(), white);
@@ -97,8 +95,7 @@ void HudActor::OnDraw(RenderContext& context) const
              door == Interior::Area::Hospital     ? L"[E] 병원 입장"
              : door == Interior::Area::Passage    ? L"[E] 정비 통로 입장"
              : door == Interior::Area::Inspection ? L"[E] 점검 구역 입장"
-             : homeOffice                         ? L"[E] 집 겸 사무실 입장"
-                                                  : L"[E] 드론 정비소 입장",
+                                                  : L"[E] 집 겸 사무실 입장",
              cyan);
     }
     else if (!context.paused && context.help)
@@ -109,7 +106,7 @@ void HudActor::OnDraw(RenderContext& context) const
         const int sy = static_cast<int>(renderer.Height() * .5 + (.5 * (x + y) - 18) * world.Scale());
         if (sx >= 65 && sx < renderer.Width() - 65 && sy >= 215 && sy < renderer.Height() - 78)
         {
-            Text(sx - 54, sy, homeOffice ? L"집 겸 사무실" : L"드론 정비소", cyan);
+            Text(sx - 54, sy, L"집 겸 사무실", cyan);
         }
     }
     Text(20, 28, L"전승의 도시 / 살아가는 오픈월드" + cityClock, cyan);

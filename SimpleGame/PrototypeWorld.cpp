@@ -1002,6 +1002,9 @@ void PrototypeWorld::StartIntro()
     {
         return;
     }
+    const auto& office = Interior::Workshop();
+    society.Player().position = society.Player().previousPosition = office.entrance;
+    SetInterior(Interior::Area::Workshop, office.spawn);
     // The opening slot resumes after the record even if the intro is skipped.
     quests.AdvanceOpening();
     quests.AdvanceOpening();
@@ -1047,7 +1050,7 @@ void PrototypeWorld::IntroInput(float dt, bool held, bool click)
 
 float PrototypeWorld::DroneWake() const
 {
-    return IntroActive() ? (std::max)(0.f, (std::min)(1.f, (cinematicTime - 7) / 2)) : 1.f;
+    return IntroActive() ? (std::max)(0.f, (std::min)(1.f, (cinematicTime - 9) / 2)) : 1.f;
 }
 
 bool PrototypeWorld::CinematicActive() const
@@ -1088,11 +1091,11 @@ void PrototypeWorld::UpdateCinematic(float dt)
             return v * v * (3 - 2 * v);
         };
         const float reveal = ease((cinematicTime - TitleStart) / 2.8f);
-        const float back = ease((cinematicTime - 24.5f) / 2.5f);
+        const float back = ease((cinematicTime - (IntroEnd - 2.5f)) / 2.5f);
         const float pan = reveal * (1 - back);
-        cameraX = PlayerX() + 84 * pan;
-        cameraY = PlayerY() + 84 * pan;
-        cinematicZoom = zoom + (1 - back) * (2.05f - zoom - 1.22f * reveal);
+        cameraX = PlayerX() + (Interior::Workshop().width * .5 - PlayerX()) * pan;
+        cameraY = PlayerY() + (Interior::Workshop().depth * .5 - PlayerY()) * pan;
+        cinematicZoom = zoom + (1 - back) * (2.05f - zoom - .68f * reveal);
         return;
     }
     if (cinematic == Cinematic::Hospital ? cinematicTime >= 2.4f : cinematicTime >= 2 * travel + hold)
@@ -1242,7 +1245,7 @@ void PrototypeWorld::Draw(Renderer& renderer) const
     RenderContext context{renderer, *this};
     scene.Draw(context, RenderLayer::World);
     DrawBursts(renderer);
-    if (IntroActive() && cinematicTime >= 6 && cinematicTime < IntroSpeech)
+    if (IntroActive() && cinematicTime >= IntroSpeech - 3 && cinematicTime < IntroSpeech)
     {
         const double remaining = (IntroSpeech - cinematicTime) / 3;
         for (int i = 0; i < 42; ++i)

@@ -184,6 +184,7 @@ namespace
             }
             else
             {
+                candidate->StartIntro();
                 candidate->Update(0, 0, 0, false, renderer->Width(), renderer->Height());
             }
             profiler.Initialize(*renderer);
@@ -211,7 +212,6 @@ namespace
                       << monsters << u8"기\n";
             if (action == StartMenu::Action::NewGame)
             {
-                world->StartIntro();
                 BeginSave(false); // Explicit new-game selection creates/replaces the chosen slot.
             }
         }
