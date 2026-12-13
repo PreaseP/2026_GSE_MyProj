@@ -421,6 +421,7 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
         WorldSociety::Impact hit{};
         while (society.PopImpact(hit))
         {
+            quests.RecordImpact(hit);
             AddBurst(hit);
         }
         if (stats.level > observedLevel)

@@ -1314,7 +1314,8 @@ void WorldSociety::Hit(Person& attacker, Person& target, float damage)
     {
         impacts[impactCount++] = {target.position, (std::min)(target.health, damage),
                                   target.job == Job::Player,
-                                  target.job == Job::Machine && damage >= target.health};
+                                  target.job == Job::Machine && damage >= target.health,
+                                  target.job == Job::Machine ? target.home : -1};
     }
     target.health -= damage;
     if (target.job == Job::Player && attacker.job != Job::Player && damage > 0)

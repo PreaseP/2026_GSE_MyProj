@@ -64,7 +64,8 @@ bool QuestJournal::Restore(State saved, const WorldSociety& society)
         return false;
     }
     const int story = static_cast<int>(saved.story);
-    if (story < 0 || story > static_cast<int>(StoryPhase::ProjectEnded) ||
+    if ((saved.combatLesson && saved.story != StoryPhase::ReturnHome) || story < 0 ||
+        story > static_cast<int>(StoryPhase::ProjectEnded) ||
         (saved.story >= StoryPhase::ReturnHome && saved.phase != Phase::Completed) ||
         (saved.story == StoryPhase::Work && saved.phase == Phase::Completed))
     {
@@ -187,7 +188,7 @@ void QuestJournal::Update(const WorldSociety& society)
     {
         state.phase = Phase::Repair;
     }
-    if (state.story == StoryPhase::ReturnHome && society.Player().alive &&
+    if (!state.combatLesson && state.story == StoryPhase::ReturnHome && society.Player().alive &&
         WorldSociety::Distance(society.Player().position, Interior::Workshop().entrance) <= 105)
     {
         state.story = StoryPhase::FollowSound;
@@ -238,11 +239,16 @@ bool QuestJournal::Report(WorldSociety& society, PlayerStats& stats, std::uint64
     if (state.story == StoryPhase::Work)
     {
         state.story = StoryPhase::ReturnHome;
+        state.combatLesson = true;
     }
     stats.AddExperience(8);
     player.maxHealth = stats.MaxHealth();
     player.health = stats.health;
     message = L"의뢰 완료 · 보상 20 Cr / 경험치 8을 받았습니다.";
+    if (state.combatLesson)
+    {
+        message += L"\n“돌아가는 길 조심하세요. 새벽 정비촌 쪽에 고장 난 드론이 사람을 공격한대요.”";
+    }
     return true;
 }
 
@@ -273,6 +279,12 @@ bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Positi
     switch (state.story)
     {
         case StoryPhase::ReturnHome:
+            if (state.combatLesson)
+            {
+                const auto machine = LessonTarget(society);
+                target = machine ? society.RenderPosition(*machine) : society.HuntingGround(0);
+                return true;
+            }
             target = Interior::Workshop().entrance;
             return true;
         case StoryPhase::ResearchComplete:
@@ -330,6 +342,48 @@ bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Positi
         }
     }
     return false;
+}
+
+const WorldSociety::Person* QuestJournal::LessonTarget(const WorldSociety& society) const
+{
+    if (!state.combatLesson)
+    {
+        return nullptr;
+    }
+    const auto eligible = [&society](const WorldSociety::Person& person)
+    {
+        return person.job == WorldSociety::Job::Machine && person.home == 0 && person.alive &&
+               society.TownAt(person.position) < 0;
+    };
+    const auto locked = society.LockedTarget();
+    if (locked && eligible(*locked))
+    {
+        return locked;
+    }
+    const WorldSociety::Person* nearest = nullptr;
+    double distance = (std::numeric_limits<double>::max)();
+    for (const auto& person : society.People())
+    {
+        if (!eligible(person))
+        {
+            continue;
+        }
+        const double d = WorldSociety::Distance(society.Player().position, person.position);
+        if (d < distance)
+        {
+            nearest = &person;
+            distance = d;
+        }
+    }
+    return nearest;
+}
+
+void QuestJournal::RecordImpact(const WorldSociety::Impact& hit)
+{
+    if (state.combatLesson && hit.destroyed && !hit.incoming && hit.machineHome == 0)
+    {
+        state.combatLesson = false;
+    }
 }
 
 void QuestJournal::BeginOrientation()
@@ -758,6 +812,17 @@ std::wstring QuestJournal::Objective(const WorldSociety& society, Interior::Area
         case StoryPhase::ReadRecord:
             return L"도시 프로젝트 복귀 기록 · 본인 사망 확인, 동일 신원 복귀 완료. [J] 기록 닫기";
         case StoryPhase::ReturnHome:
+            if (state.combatLesson)
+            {
+                const auto locked = society.LockedTarget();
+                if (locked && locked == LessonTarget(society))
+                {
+                    return L"락온 완료 · 사거리 안에서 동행 드론이 사격합니다.\n공격 예고를 보고 피하세요. "
+                           L"[X] 락온 해제";
+                }
+                return L"귀갓길의 고장 드론 1기를 처치하세요.\n노란 표시를 따라가 적을 좌클릭하면 동행 "
+                       L"드론이 집중 공격합니다. [X] 락온 해제";
+            }
             return L"수리 일을 마쳤다. 광장 옆 집 겸 사무실로 돌아가자.";
         case StoryPhase::FollowSound:
             return L"골목에서 금속이 긁히는 소리가 들렸다. 소리를 따라가 드론을 우클릭해 조사하자.";

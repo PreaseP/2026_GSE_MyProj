@@ -263,7 +263,8 @@ namespace
         assert(game.quests.Data().phase == Phase::Completed && !game.quests.DroneInteractable());
         assert(!game.quests.ClientMarker(clientId));
         assert(game.quests.Data().story == Story::ReturnHome && game.quests.GuideTarget(game.society, guide));
-        assert(Interior::Workshop().ValidReturn(guide) && !game.quests.ObjectVisible(Object::Girl));
+        assert(game.quests.Data().combatLesson && game.quests.LessonTarget(game.society));
+        assert(!Interior::Workshop().ValidReturn(guide) && !game.quests.ObjectVisible(Object::Girl));
         assert(!game.quests.Report(game.society, game.stats, clientId, true));
         game = RoundTrip(saves, game);
         assert(!game.quests.Report(game.society, game.stats, clientId, true));
@@ -272,6 +273,13 @@ namespace
         assert(game.quests.Data().story == Story::ReturnHome);
         assert(!game.quests.AdvanceStory(game.society, Object::Wreck, true));
         game.society.Player().position = Interior::Workshop().entrance;
+        game.quests.Update(game.society);
+        game.quests.RecordImpact({guide, 10, false, true, 1});
+        game.quests.RecordImpact({guide, 10, false, false, 0});
+        assert(game.quests.Data().combatLesson && game.quests.Data().story == Story::ReturnHome);
+        game.quests.RecordImpact({guide, 10, false, true, 0});
+        assert(!game.quests.Data().combatLesson && game.quests.GuideTarget(game.society, guide));
+        assert(Interior::Workshop().ValidReturn(guide));
         game.quests.Update(game.society);
         assert(game.quests.Data().story == Story::FollowSound && !game.quests.ObjectVisible(Object::Girl));
         game = RoundTrip(saves, game);

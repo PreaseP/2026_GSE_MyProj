@@ -601,7 +601,8 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
         Border(left, 16, panelWidth, panelHeight, Cyan);
         const auto story = journal.Data().story;
         const auto title =
-            journal.Orienting()                               ? journal.OrientationTitle()
+            journal.Data().combatLesson                       ? L"귀갓길 · 드론 전투"
+            : journal.Orienting()                             ? journal.OrientationTitle()
             : story == QuestJournal::StoryPhase::ProjectEnded ? L"프로젝트 종료"
             : story >= QuestJournal::StoryPhase::ShutdownDecided && area != Interior::Area::Inspection
                 ? L"프로젝트 중단"
@@ -697,6 +698,10 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
                 const int y = static_cast<int>(top.y);
                 Rect(x - 5, y - 18, labelWidth + 10, 23, Color(.09f, .025f, .035f), .94f);
                 font.Draw(x, y, height, label, monster.monsterCombat.windup > 0 ? Yellow : TargetColor);
+            }
+            if (const auto machine = journal.LessonTarget(society))
+            {
+                QuestMarker(world, society.RenderPosition(*machine), 48, width, height);
             }
             const auto client = society.FindPerson(journal.Data().client);
             if (client && client->alive && journal.ClientMarker(client->id))

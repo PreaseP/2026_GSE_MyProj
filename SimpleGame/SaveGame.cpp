@@ -397,6 +397,10 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
                                    {"escrow", quest.escrow},
                                    {"rewardGranted", quest.rewardGranted},
                                    {"storyPhase", static_cast<int>(quest.story)}}});
+    if (quest.combatLesson)
+    {
+        data["quests"][0]["combatLesson"] = true;
+    }
     if (snapshot.quests.Orienting())
     {
         data["quests"][0]["orientationSeconds"] = quest.orientation;
@@ -812,6 +816,10 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
             int storyPhase = 0;
             Scalar(row.at("storyPhase"), storyPhase);
             saved.story = static_cast<QuestJournal::StoryPhase>(storyPhase);
+        }
+        if (row.contains("combatLesson"))
+        {
+            Scalar(row.at("combatLesson"), saved.combatLesson);
         }
         if (row.contains("orientationSeconds"))
         {

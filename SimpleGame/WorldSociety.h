@@ -152,6 +152,7 @@ public:
         Position position;
         float damage;
         bool incoming, destroyed;
+        int machineHome = -1;
     };
 
     bool PopImpact(Impact& hit)

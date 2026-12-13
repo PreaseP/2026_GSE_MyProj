@@ -73,6 +73,7 @@ public:
         StoryPhase story = StoryPhase::Awakening;
         float mayorHealth = 0;
         float orientation = -1; // Outdoor seconds. Older saves have already passed this introduction.
+        bool combatLesson = false;
     };
 
     static constexpr float MayorMaxHealth = 210;
@@ -101,6 +102,8 @@ public:
                      Interior::Area area = Interior::Area::Outside) const;
     bool AdvanceOpening();
     void BeginOrientation();
+    const WorldSociety::Person* LessonTarget(const WorldSociety& society) const;
+    void RecordImpact(const WorldSociety::Impact& hit);
     void TickOrientation(float dt);
 
     bool Orienting() const

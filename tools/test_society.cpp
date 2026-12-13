@@ -196,6 +196,7 @@ void CheckHuntingGroundSpawns()
             assert(society.LockTarget(monster.id) && society.Fire(40, 999, clear));
             Society::Impact impact{};
             assert(society.PopImpact(impact) && impact.destroyed && !impact.incoming);
+            assert(impact.machineHome == monster.home);
             assert(impact.damage == remaining && Society::Distance(impact.position, previous) == 0);
             assert(monster.alive && Society::Distance(previous, monster.position) >= 136);
             assert(Society::Distance(monster.position, monster.previousPosition) == 0);
