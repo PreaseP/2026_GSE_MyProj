@@ -144,7 +144,7 @@ void CompanionDroneActor::OnUpdate(float dt, ActorContext& context)
     time += dt;
     if (!initialized)
     {
-        followedPosition = WorldPosition();
+        followedPosition = trailEnd = WorldPosition();
         initialized = true;
     }
     const Point p = player->WorldPosition();
@@ -152,6 +152,9 @@ void CompanionDroneActor::OnUpdate(float dt, ActorContext& context)
     followedPosition.x += (p.x - 24 - followedPosition.x) * follow;
     followedPosition.y += (p.y - 18 - followedPosition.y) * follow;
     followedPosition.z = p.z;
+    const double lag = 1 - std::exp(-10 * dt);
+    trailEnd.x += (followedPosition.x - trailEnd.x) * lag;
+    trailEnd.y += (followedPosition.y - trailEnd.y) * lag;
     SetWorldPosition(followedPosition);
 }
 
@@ -214,6 +217,19 @@ void CompanionDroneActor::OnDraw(RenderContext& context) const
     const Point p = WorldPosition();
     const double hover = p.z + 36 + std::sin(time * 3) * 3;
     const Color cyan(.10f, .88f, .95f);
+    const double dx = trailEnd.x - p.x, dy = trailEnd.y - p.y;
+    const double length = std::hypot(dx, dy);
+    if (initialized && length > 2 && length < 42)
+    {
+        const double nx = -dy / length, ny = dx / length;
+        for (int side : {-1, 1})
+        {
+            const double x = p.x + side * 8, z = hover + 3;
+            r.Quad({x - nx * 1.6, p.y - ny * 1.6, z}, {x + nx * 1.6, p.y + ny * 1.6, z},
+                   {x + dx + nx * .25, p.y + dy + ny * .25, z - 2},
+                   {x + dx - nx * .25, p.y + dy - ny * .25, z - 2}, (cyan * .65f).Glow(1.3f));
+        }
+    }
     r.DrawModel("companion_shadow", p,
                 [&]()
                 {

@@ -55,7 +55,7 @@ protected:
 
 private:
     ActorId owner;
-    Point followedPosition;
+    Point followedPosition, trailEnd;
     bool initialized = false;
     float time = 0;
 };

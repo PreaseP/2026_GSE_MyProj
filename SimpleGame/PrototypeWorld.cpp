@@ -237,7 +237,7 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
     }
     scene.Spawn<DecorationActor>(root.Id(), DecorationType::DeliveryDrone,
                                  static_cast<double>(Hash(key.first, key.second) % 384));
-    scene.Spawn<DecorationActor>(root.Id(), DecorationType::ChunkBoundary);
+    scene.Spawn<DecorationActor>(root.Id(), DecorationType::Street);
     if (plaza)
     {
         scene.Spawn<DecorationActor>(root.Id(), DecorationType::PlazaLight);

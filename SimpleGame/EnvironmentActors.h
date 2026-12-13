@@ -82,7 +82,7 @@ enum class DecorationType
 {
     DeliveryDrone,
     PlazaLight,
-    ChunkBoundary,
+    Street,
     Rain
 };
 

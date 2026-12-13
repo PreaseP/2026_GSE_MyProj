@@ -10,6 +10,86 @@ namespace
 {
     const Color Cyan(.10f, .88f, .95f), Pink(.95f, .16f, .53f), Gold(.98f, .65f, .24f);
 
+    void DrawStreetEffects(RenderContext& context, Point p)
+    {
+        const auto& world = context.world;
+        auto& r = context.renderer;
+        const double scale = world.Scale();
+        const double dx = p.x + 192 - world.CameraX(), dy = p.y + 192 - world.CameraY();
+        if (std::abs(dx - dy) * scale > r.Width() * .5 + 394 * scale ||
+            std::abs(dx + dy) * scale * .5 > r.Height() * .5 + 270 * scale)
+        {
+            return;
+        }
+
+        // Use world time so streamed blocks resume the same light sequence.
+        const double t = world.VisualTime();
+        const double seed = std::fmod(std::abs(p.x * .017 + p.y * .031), 4096.0);
+        const float night = 1 - world.Daylight();
+        const double cycle = std::fmod(t + seed, 7.3);
+        const float power = (cycle < .07 || (cycle > .14 && cycle < .19)) ? .12f : .45f + night * .55f;
+        const Color sign = std::fmod(seed, 2.0) < 1 ? Pink : Cyan;
+        // Vertical luminous glyph on the first streetlight.
+        r.Box(p.x + 53, p.y + 106, 26, 8, 2, 22, Color(.04f, .07f, .12f));
+        for (int i = 0; i < 3; ++i)
+        {
+            const Color ink = (sign * power).Glow(2.3f * power);
+            r.Box(p.x + 54, p.y + 108, 29 + i * 6, 6, .5, 1, ink);
+            r.Box(p.x + 54 + (i % 2) * 5, p.y + 108, 30 + i * 6, 1, .5, 3, ink);
+        }
+        for (int i = 0; i < 3; ++i)
+        {
+            const double u = std::fmod(t * 92 + 384 - i * 10, 384.0);
+            const float gain = (.28f + night * .62f) * (1 - i * .28f);
+            ActorDrawing::Floor(r, p.x + 62, p.y + u, 2, 7, -.1, (Cyan * gain).Glow(gain));
+            ActorDrawing::Floor(r, p.x + 377 - u, p.y + 62, 7, 2, -.1, (Pink * gain).Glow(gain));
+        }
+
+        // Grate and rising wisps at the curb.
+        const double vent = p.y + 136 + std::fmod(seed * 43, 124.0);
+        for (int i = 0; i < 4; ++i)
+        {
+            ActorDrawing::Floor(r, p.x + 49, vent + i * 3, 11, 1.6, .1, Color(.17f, .24f, .29f));
+        }
+        for (int i = 0; i < 6; ++i)
+        {
+            const double life = std::fmod(t * .46 + seed + i / 6.0, 1.0);
+            const double x = p.x + 54 + life * 9 + std::sin(life * 6 + i) * 3;
+            const double y = vent + 5 + std::cos(i * 4.0) * 4;
+            const double z = 2 + life * 44, w = 1 + life * 3;
+            const float brightness = static_cast<float>(.56 * std::sin(life * 3.14159));
+            r.Quad({x - w, y, z}, {x + w, y, z}, {x + w + 2, y, z + 3}, {x - w + 2, y, z + 3},
+                   Color(.45f, .72f, .8f) * brightness);
+        }
+
+        const bool rain = !world.Quests().EndingComplete();
+        for (int i = 0; i < 10; ++i)
+        {
+            const double phase = seed + i * 2.39996;
+            const double across = 11 + std::fmod(phase * 37, 38.0);
+            const double along = 12 + std::fmod(phase * 89, 355.0);
+            const double x = p.x + (i % 2 ? along : across);
+            const double y = p.y + (i % 2 ? across : along);
+            if (rain)
+            {
+                const double age = std::fmod(t * (1.25 + i * .045) + phase, 1.0);
+                if (age < .32)
+                {
+                    const double w = 1 + age * 13;
+                    const Color splash = Color(.36f, .63f, .75f) * static_cast<float>(1 - age / .32);
+                    ActorDrawing::Floor(r, x - w, y, 2 * w, .8, .15, splash);
+                    ActorDrawing::Floor(r, x, y - w, .8, 2 * w, .15, splash);
+                }
+            }
+            const double a = x + std::sin(t * .65 + phase) * 9;
+            const double b = y + std::cos(t * .41 + phase) * 11;
+            const double z = 32 + 22 * std::sin(t * .52 + phase);
+            const float glow = static_cast<float>(.55 + .32 * std::sin(t * 1.7 + phase));
+            r.Quad({a - 1, b, z}, {a, b, z + 1.6}, {a + 1, b, z}, {a, b, z - 1.6},
+                   ((rain ? Cyan : Gold) * glow).Glow(glow));
+        }
+    }
+
     void Floor(GeometryActor& actor, double x, double y, double w, double d, double z, Color color)
     {
         actor.AddQuad({x, y, z}, {x + w, y, z}, {x + w, y + d, z}, {x, y + d, z}, color);
@@ -252,7 +332,7 @@ void DecorationActor::OnDraw(RenderContext& context) const
                         r.Box(p.x + 6, p.y + 6, p.z + 3, 5, 5, 5, Pink.Glow(2));
                     });
     }
-    else if (type == DecorationType::Rain)
+    else if (type == DecorationType::Rain && !context.world.Quests().EndingComplete())
     {
         // A single bounded weather layer for the whole view, never one emitter per chunk.
         const double scale = context.world.Scale();
@@ -268,11 +348,16 @@ void DecorationActor::OnDraw(RenderContext& context) const
             const double y = context.world.CameraY() + sy / scale - sx / (2 * scale) + z;
             const double length = 7 + drop % 4 * 3;
             r.Quad({x, y, z}, {x + .5, y, z}, {x - 1.5, y - 1, z - length}, {x - 2, y - 1, z - length},
-                   Color(.14f, .23f, .29f));
+                   Color(.23f, .36f, .46f).Glow(.24f));
         }
     }
-    else if (type == DecorationType::ChunkBoundary && context.world.ShowChunkBorders())
+    else if (type == DecorationType::Street)
     {
+        DrawStreetEffects(context, p);
+        if (!context.world.ShowChunkBorders())
+        {
+            return;
+        }
         r.DrawModel("chunk_boundary", p,
                     [&]()
                     {
