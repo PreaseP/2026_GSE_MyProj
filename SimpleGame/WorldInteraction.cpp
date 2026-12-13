@@ -17,7 +17,7 @@ void WorldInteraction::Reset()
 {
     banner = Banner::None;
     bannerAge = 0;
-    bannerTown = -2;
+    bannerTown = -1;
     route.Reset();
     hovered = menuTarget = target = incarnation = menuIncarnation = 0;
     hoveredMaterial = targetMaterial = 0;
@@ -596,15 +596,19 @@ void WorldInteraction::UpdateBanner(float dt, const PrototypeWorld& world)
         return;
     }
     const auto& society = world.Society();
-    const int town = society.TownAt(society.Player().position);
+    const auto position = society.Player().position;
+    const int inside = society.TownAt(position);
+    const bool safe = inside >= 0;
+    const int town = safe ? inside : society.NearestTown(position);
     bannerAge += dt;
     if (bannerAge >= 3.f)
     {
         banner = Banner::None;
     }
-    if (town != bannerTown && (banner == Banner::None || banner == Banner::Zone))
+    if ((town != bannerTown || safe != bannerSafe) && (banner == Banner::None || banner == Banner::Zone))
     {
         bannerTown = town;
+        bannerSafe = safe;
         bannerAge = 0;
         banner = Banner::Zone;
     }

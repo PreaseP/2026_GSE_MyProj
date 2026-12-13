@@ -661,10 +661,10 @@ void WorldInteraction::DrawBanner(KoreanText& font, int width, int height, const
     }
 
     const bool zone = banner == Banner::Zone;
-    const bool safe = bannerTown >= 0;
+    const bool safe = bannerSafe;
     const bool done = banner == Banner::Completed;
     const auto& towns = world.Society().Towns();
-    if (zone && bannerTown != world.Society().TownAt(world.Society().Player().position))
+    if (zone && (bannerTown < 0 || static_cast<size_t>(bannerTown) >= towns.size()))
     {
         return;
     }
@@ -687,7 +687,7 @@ void WorldInteraction::DrawBanner(KoreanText& font, int width, int height, const
     Rect(cx - half, cy + h, 2 * half, 1, accent, .55f * fade);
     if (zone)
     {
-        label(safe ? towns[bannerTown].name + L"  ·  안전 구역 진입" : L"위험 구역 진입", cy - 5, accent);
+        label(towns[bannerTown].name + (safe ? L"  ·  안전 구역 진입" : L" 외곽  ·  위험 구역 진입"), cy - 5, accent);
         label(safe ? L"마을 내 선제공격은 PK 활성화 후 락온" : L"고장 드론과 약탈자를 경계하세요.", cy + 19,
               TextColor);
     }

@@ -346,6 +346,22 @@ void WorldSociety::PlaceMonster(Person& monster, int preferredPreset)
     monster.movement = {};
 }
 
+int WorldSociety::NearestTown(Position position) const
+{
+    int nearest = -1;
+    double best = (std::numeric_limits<double>::max)();
+    for (size_t i = 0; i < towns.size(); ++i)
+    {
+        const double distance = DistanceSquared(position, towns[i].position);
+        if (distance < best)
+        {
+            nearest = static_cast<int>(i);
+            best = distance;
+        }
+    }
+    return nearest;
+}
+
 int WorldSociety::TownAt(Position position) const
 {
     for (size_t i = 0; i < towns.size(); ++i)

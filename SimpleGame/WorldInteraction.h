@@ -70,7 +70,8 @@ private:
     };
     Banner banner = Banner::None;
     float bannerAge = 0;
-    int bannerTown = -2; // -2 uninitialized, -1 wilderness, otherwise a town index.
+    int bannerTown = -1;
+    bool bannerSafe = false;
     void DrawBanner(KoreanText& font, int width, int height, const PrototypeWorld& world) const;
     InteractionPath route;
     size_t waypoint = 0;

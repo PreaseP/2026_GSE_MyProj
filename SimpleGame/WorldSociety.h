@@ -225,6 +225,7 @@ public:
     void TogglePK();
     void SelectNext();
     int TownAt(Position position) const;
+    int NearestTown(Position position) const;
     const Person* Selected() const;
     const std::vector<Person>& People() const;
     const std::vector<Town>& Towns() const;

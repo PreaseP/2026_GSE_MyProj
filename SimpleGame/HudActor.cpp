@@ -113,8 +113,9 @@ void HudActor::OnDraw(RenderContext& context) const
         }
     }
     const int town = society.TownAt(player.position);
-    const std::wstring location =
-        town >= 0 ? society.Towns()[town].name + L"  ·  안전 구역" : L"마을 밖  ·  위험 구역";
+    const int region = town >= 0 ? town : society.NearestTown(player.position);
+    const std::wstring location = region < 0 ? L"위험 구역" :
+        society.Towns()[region].name + (town >= 0 ? L"  ·  안전 구역" : L" 외곽  ·  위험 구역");
     Text(20, 28, location + cityClock, town >= 0 ? cyan : Color(1, .36f, .12f));
     Text(20, 52, world.Level().Status(), white);
     Text(20, 76,

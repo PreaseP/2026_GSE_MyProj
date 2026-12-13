@@ -114,16 +114,17 @@ void PrototypeWorld::DrawSociety(Renderer& renderer) const
         }
         // Both strips meet at exactly the same edge used by WorldSociety::TownAt.
         const double edge = WorldSociety::TownHalfExtent;
-        const Color safe = Color(.08f, .82f, .84f).Glow(1.2f);
-        const Color danger = Color(1, .31f, .07f).Glow(1.25f);
+        constexpr double strip = 1.0;
+        const Color safe = Color(.08f, .82f, .84f).Glow(.55f);
+        const Color danger = Color(1, .31f, .07f).Glow(.6f);
         for (int side : {-1, 1})
         {
             const double x = p.x + side * edge, y = p.y + side * edge;
-            const double inside = side > 0 ? -3 : 0, outside = side > 0 ? 0 : -3;
-            ActorDrawing::Floor(renderer, x + inside, p.y - edge, 3, 2 * edge, .32, safe);
-            ActorDrawing::Floor(renderer, p.x - edge + 3, y + inside, 2 * edge - 6, 3, .32, safe);
-            ActorDrawing::Floor(renderer, x + outside, p.y - edge, 3, 2 * edge, .32, danger);
-            ActorDrawing::Floor(renderer, p.x - edge - 3, y + outside, 2 * edge + 6, 3, .32, danger);
+            const double inside = side > 0 ? -strip : 0, outside = side > 0 ? 0 : -strip;
+            ActorDrawing::Floor(renderer, x + inside, p.y - edge, strip, 2 * edge, .32, safe);
+            ActorDrawing::Floor(renderer, p.x - edge + strip, y + inside, 2 * (edge - strip), strip, .32, safe);
+            ActorDrawing::Floor(renderer, x + outside, p.y - edge, strip, 2 * edge, .32, danger);
+            ActorDrawing::Floor(renderer, p.x - edge - strip, y + outside, 2 * (edge + strip), strip, .32, danger);
         }
     }
     if (DebugHud())
