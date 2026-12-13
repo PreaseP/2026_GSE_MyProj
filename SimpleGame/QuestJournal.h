@@ -72,6 +72,7 @@ public:
         bool rewardGranted = false;
         StoryPhase story = StoryPhase::Awakening;
         float mayorHealth = 0;
+        float orientation = -1; // Outdoor seconds. Older saves have already passed this introduction.
     };
 
     static constexpr float MayorMaxHealth = 210;
@@ -99,6 +100,15 @@ public:
     bool GuideTarget(const WorldSociety& society, WorldSociety::Position& target,
                      Interior::Area area = Interior::Area::Outside) const;
     bool AdvanceOpening();
+    void BeginOrientation();
+    void TickOrientation(float dt);
+
+    bool Orienting() const
+    {
+        return state.orientation >= 0;
+    }
+
+    const wchar_t* OrientationTitle() const;
     bool ObjectVisible(Object object) const;
     bool ObjectInteractable(Object object) const;
     WorldSociety::Position ObjectPosition(const WorldSociety& society, Object object) const;

@@ -601,7 +601,8 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
         Border(left, 16, panelWidth, panelHeight, Cyan);
         const auto story = journal.Data().story;
         const auto title =
-            story == QuestJournal::StoryPhase::ProjectEnded ? L"프로젝트 종료"
+            journal.Orienting()                               ? journal.OrientationTitle()
+            : story == QuestJournal::StoryPhase::ProjectEnded ? L"프로젝트 종료"
             : story >= QuestJournal::StoryPhase::ShutdownDecided && area != Interior::Area::Inspection
                 ? L"프로젝트 중단"
             : area == Interior::Area::Facility ? L"중앙 시설 · 시장과 대면"

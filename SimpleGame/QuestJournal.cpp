@@ -57,6 +57,12 @@ bool QuestJournal::Restore(State saved, const WorldSociety& society)
     {
         return false;
     }
+    if (!std::isfinite(saved.orientation) ||
+        (saved.orientation != -1 && (saved.orientation < 0 || saved.orientation > 15 ||
+                                     saved.story != StoryPhase::Work || saved.phase != Phase::Available)))
+    {
+        return false;
+    }
     const int story = static_cast<int>(saved.story);
     if (story < 0 || story > static_cast<int>(StoryPhase::ProjectEnded) ||
         (saved.story >= StoryPhase::ReturnHome && saved.phase != Phase::Completed) ||
@@ -101,7 +107,7 @@ bool QuestJournal::Restore(State saved, const WorldSociety& society)
 
 bool QuestJournal::IsClient(std::uint64_t id) const
 {
-    return id != 0 && id == state.client && state.phase != Phase::Unavailable;
+    return !Orienting() && id != 0 && id == state.client && state.phase != Phase::Unavailable;
 }
 
 bool QuestJournal::HasSite() const
@@ -259,6 +265,10 @@ bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Positi
         }
         return false;
     }
+    if (Orienting())
+    {
+        return false;
+    }
     Object objective = Object::None;
     switch (state.story)
     {
@@ -322,8 +332,40 @@ bool QuestJournal::GuideTarget(const WorldSociety& society, WorldSociety::Positi
     return false;
 }
 
+void QuestJournal::BeginOrientation()
+{
+    if (state.story == StoryPhase::Work && state.phase == Phase::Available)
+    {
+        state.orientation = 0;
+    }
+}
+
+void QuestJournal::TickOrientation(float dt)
+{
+    if (Orienting() && dt > 0)
+    {
+        state.orientation = (std::min)(15.f, state.orientation + dt);
+    }
+}
+
+const wchar_t* QuestJournal::OrientationTitle() const
+{
+    return state.orientation < 5    ? L"첫 외출 · 이동"
+           : state.orientation < 10 ? L"첫 외출 · 사람들과 대화하기"
+           : state.orientation < 15 ? L"첫 외출 · 동행 드론"
+                                    : L"개인 단말 · 새 메시지";
+}
+
 bool QuestJournal::AdvanceOpening()
 {
+    if (Orienting())
+    {
+        state.orientation = state.orientation < 5    ? 5
+                            : state.orientation < 10 ? 10
+                            : state.orientation < 15 ? 15
+                                                     : -1;
+        return true;
+    }
     if (state.story == StoryPhase::Awakening)
     {
         state.story = StoryPhase::ReadRecord;
@@ -685,6 +727,25 @@ bool QuestJournal::DamageMayor(float damage)
 
 std::wstring QuestJournal::Objective(const WorldSociety& society, Interior::Area area) const
 {
+    if (Orienting())
+    {
+        if (state.orientation < 5)
+        {
+            return L"잠깐 걸으면서 정신을 좀 차리자.\n[WASD] 이동 · [Space] 누른 채 달리기\n[J] 다음";
+        }
+        if (state.orientation < 10)
+        {
+            return L"주민에게 마우스를 올리면 윤곽이 표시됩니다.\n[우클릭] 메뉴 열기 → 대화 선택\n[J] 다음";
+        }
+        if (state.orientation < 15)
+        {
+            return L"동행 드론은 주변의 적을 자동 공격합니다.\n[적 좌클릭] 락온 · [X] 해제\n[J] 다음";
+        }
+        const auto sender = society.FindPerson(state.client);
+        const std::wstring from =
+            sender ? sender->name + L"  ·  " + society.Towns()[sender->home].name : L"주민";
+        return from + L"\n“드론이 멈췄어요. 오늘 좀 봐 주실 수 있나요?”\n[J] 연락처 확인 및 길 안내";
+    }
     if (area == Interior::Area::Inspection && state.story >= StoryPhase::InspectionComplete &&
         state.story < StoryPhase::ProjectEnded)
     {
@@ -771,7 +832,7 @@ std::wstring QuestJournal::Objective(const WorldSociety& society, Interior::Area
     {
         case Phase::Available:
             return client ? society.Towns()[client->home].name + L" 광장의 " + name +
-                                L"에게 말을 걸어 수리 의뢰를 확인하세요."
+                                L"에게 가서 [우클릭] → 대화로 수리 의뢰를 확인하세요."
                           : L"의뢰인에게 말을 걸어 수리 의뢰를 확인하세요.";
         case Phase::Visit:
             return L"의뢰인의 집 앞 드론을 방문하세요.";

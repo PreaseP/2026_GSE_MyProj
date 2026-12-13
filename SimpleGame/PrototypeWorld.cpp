@@ -452,6 +452,10 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
     events.clear();
     if (!Indoors())
     {
+        if (!interaction.Modal())
+        {
+            quests.TickOrientation(dt);
+        }
         quests.Update(society);
     }
     else if (area == Interior::Area::Passage && society.Player().alive)
@@ -943,6 +947,7 @@ void PrototypeWorld::StartIntro()
     // The opening slot resumes after the record even if the intro is skipped.
     quests.AdvanceOpening();
     quests.AdvanceOpening();
+    quests.BeginOrientation();
     cinematic = Cinematic::Intro;
     cinematicTime = skipHeld = 0;
     UpdateCinematic(0);

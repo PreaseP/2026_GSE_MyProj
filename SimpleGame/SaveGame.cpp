@@ -397,6 +397,10 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
                                    {"escrow", quest.escrow},
                                    {"rewardGranted", quest.rewardGranted},
                                    {"storyPhase", static_cast<int>(quest.story)}}});
+    if (snapshot.quests.Orienting())
+    {
+        data["quests"][0]["orientationSeconds"] = quest.orientation;
+    }
     if (quest.story == QuestJournal::StoryPhase::MayorConfronted)
     {
         data["quests"][0]["mayorHealth"] = quest.mayorHealth;
@@ -808,6 +812,10 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
             int storyPhase = 0;
             Scalar(row.at("storyPhase"), storyPhase);
             saved.story = static_cast<QuestJournal::StoryPhase>(storyPhase);
+        }
+        if (row.contains("orientationSeconds"))
+        {
+            Scalar(row.at("orientationSeconds"), saved.orientation);
         }
         if (row.contains("mayorHealth"))
         {

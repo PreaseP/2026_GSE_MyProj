@@ -199,6 +199,20 @@ namespace
         assert(game.quests.AdvanceOpening() && game.quests.Data().story == Story::ReadRecord);
         assert(!game.quests.Accept(game.society, clientId, true));
         assert(game.quests.AdvanceOpening() && game.quests.Data().story == Story::Work);
+        {
+            auto opening = game;
+            opening.quests.BeginOrientation();
+            opening.quests.TickOrientation(6);
+            opening = RoundTrip(saves, opening);
+            assert(opening.quests.Data().orientation == 6);
+            assert(!opening.quests.GuideTarget(opening.society, guide));
+            assert(!opening.quests.ClientMarker(clientId));
+            assert(!opening.quests.Accept(opening.society, clientId, true));
+            opening.quests.TickOrientation(30);
+            assert(opening.quests.Orienting() && opening.quests.AdvanceOpening());
+            assert(opening.quests.ClientMarker(clientId));
+            assert(opening.quests.GuideTarget(opening.society, guide));
+        }
         assert(game.quests.ClientMarker(clientId));
         assert(game.quests.GuideTarget(game.society, guide) && WorldSociety::Distance(guide, anchor) == 0);
         assert(!game.quests.Accept(game.society, 0, true));
