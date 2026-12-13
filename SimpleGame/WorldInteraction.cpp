@@ -15,6 +15,9 @@ namespace
 
 void WorldInteraction::Reset()
 {
+    banner = Banner::None;
+    bannerAge = 0;
+    bannerTown = -2;
     route.Reset();
     hovered = menuTarget = target = incarnation = menuIncarnation = 0;
     hoveredMaterial = targetMaterial = 0;
@@ -586,6 +589,27 @@ void WorldInteraction::Suspend(WorldSociety& society)
     hoveredObject = Object::None;
 }
 
+void WorldInteraction::UpdateBanner(float dt, const PrototypeWorld& world)
+{
+    if (world.Indoors() || Modal() || contextOpen)
+    {
+        return;
+    }
+    const auto& society = world.Society();
+    const int town = society.TownAt(society.Player().position);
+    bannerAge += dt;
+    if (bannerAge >= 3.f)
+    {
+        banner = Banner::None;
+    }
+    if (town != bannerTown && (banner == Banner::None || banner == Banner::Zone))
+    {
+        bannerTown = town;
+        bannerAge = 0;
+        banner = Banner::Zone;
+    }
+}
+
 void WorldInteraction::Notice(std::wstring value)
 {
     notice = std::move(value);
@@ -993,15 +1017,29 @@ void WorldInteraction::QuestAction(PrototypeWorld& world)
             questPresented = true;
             return;
         }
-        journal.Accept(world.Society(), target, true);
+        if (journal.Accept(world.Society(), target, true))
+        {
+            banner = Banner::Accepted;
+            bannerAge = noticeTime = 0;
+        }
+        else
+        {
+            Notice(journal.Message());
+        }
         dialogueText = journal.Message();
-        Notice(dialogueText);
     }
     else if (journal.Data().phase == QuestJournal::Phase::Report && world.Player())
     {
-        journal.Report(world.Society(), world.Player()->Stats(), target, true);
+        if (journal.Report(world.Society(), world.Player()->Stats(), target, true))
+        {
+            banner = Banner::Completed;
+            bannerAge = noticeTime = 0;
+        }
+        else
+        {
+            Notice(journal.Message());
+        }
         dialogueText = journal.Message();
-        Notice(dialogueText);
     }
     else
     {

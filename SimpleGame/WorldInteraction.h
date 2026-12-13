@@ -3,6 +3,7 @@
 #include "NpcInteraction.h"
 #include "QuestJournal.h"
 #include <string>
+#include <vector>
 
 class PrototypeWorld;
 class Renderer;
@@ -20,6 +21,7 @@ public:
     void CancelMovement();
     void Suspend(WorldSociety& society);
     bool Steer(float dt, PrototypeWorld& world, float& horizontal, float& vertical);
+    void UpdateBanner(float dt, const PrototypeWorld& world);
     void RefreshHover(const PrototypeWorld& world, int width, int height);
     void Draw(Renderer& renderer, KoreanText& text, const PrototypeWorld& world) const;
     bool Trading() const;
@@ -59,6 +61,17 @@ private:
     void DrawEncounter(KoreanText& font, const PrototypeWorld& world, int width, int height) const;
     size_t VisibleDialogueCharacters() const;
     void Notice(std::wstring text);
+    enum class Banner
+    {
+        None,
+        Zone,
+        Accepted,
+        Completed
+    };
+    Banner banner = Banner::None;
+    float bannerAge = 0;
+    int bannerTown = -2; // -2 uninitialized, -1 wilderness, otherwise a town index.
+    void DrawBanner(KoreanText& font, int width, int height, const PrototypeWorld& world) const;
     InteractionPath route;
     size_t waypoint = 0;
     std::uint64_t hovered = 0, menuTarget = 0, target = 0, incarnation = 0;

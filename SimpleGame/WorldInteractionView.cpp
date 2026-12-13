@@ -425,6 +425,55 @@ namespace
         OutlineAt(world, world.Society().RenderPosition(person), width, height, 40, color);
     }
 
+    void DrawZoneEdge(KoreanText& font, const PrototypeWorld& world, int width, int height)
+    {
+        if (world.Indoors() || width < 360 || height < 300)
+        {
+            return;
+        }
+        const double edge = WorldSociety::TownHalfExtent;
+        const auto player = world.Society().Player().position;
+        for (const auto& town : world.Society().Towns())
+        {
+            const double dx = player.x - town.position.x, dy = player.y - town.position.y;
+            const bool vertical = std::abs(dx) >= std::abs(dy);
+            const double axis = vertical ? dx : dy;
+            if (std::abs(std::abs(axis) - edge) * world.Scale() > 185)
+            {
+                continue;
+            }
+            const double side = axis < 0 ? -1 : 1;
+            const double along = vertical ? dy : dx;
+            const double offset = 104 / world.Scale();
+            const double tangent = along + (along + offset > edge ? -offset : offset);
+            if (std::abs(tangent) > edge)
+            {
+                continue;
+            }
+            const auto point =
+                InteractionGeometry::Project(town.position.x + (vertical ? side * edge : tangent),
+                                             town.position.y + (vertical ? tangent : side * edge), .32,
+                                             world.CameraX(), world.CameraY(), world.Scale(), width, height);
+            if (point.x < 56 || point.x > width - 56 || point.y < 156 || point.y > height - 100)
+            {
+                continue;
+            }
+            // Screen normal to the projected street edge, oriented away from town.
+            const double nx = (vertical ? 1 : -1) * side * .4472, ny = side * .8944;
+            for (int direction : {-1, 1})
+            {
+                const Color ink = direction < 0 ? Cyan : Color(1, .36f, .12f);
+                const std::wstring label = direction < 0 ? L"안전" : L"위험";
+                const int x = static_cast<int>(point.x + nx * direction * 31);
+                const int y = static_cast<int>(point.y + ny * direction * 31);
+                Rect(x - 26, y - 13, 52, 26, Color(.015f, .035f, .06f), .94f);
+                Border(x - 26, y - 13, 52, 26, ink);
+                font.Draw(x - font.MeasureWidth(label) / 2, y + 6, height, label, ink);
+            }
+            break;
+        }
+    }
+
     void QuestMarker(const PrototypeWorld& world, WorldSociety::Position p, double bodyHeight, int width,
                      int height)
     {
@@ -604,6 +653,51 @@ void PrototypeWorld::DrawCombatOverlay(KoreanText& font, int width, int height) 
     }
 }
 
+void WorldInteraction::DrawBanner(KoreanText& font, int width, int height, const PrototypeWorld& world) const
+{
+    if (banner == Banner::None || contextOpen || width < 180 || height < 320)
+    {
+        return;
+    }
+
+    const bool zone = banner == Banner::Zone;
+    const bool safe = bannerTown >= 0;
+    const bool done = banner == Banner::Completed;
+    const auto& towns = world.Society().Towns();
+    if (zone && bannerTown != world.Society().TownAt(world.Society().Player().position))
+    {
+        return;
+    }
+
+    const float enter = static_cast<float>(IrisEase(bannerAge / .35));
+    const float fade = enter * static_cast<float>(IrisEase((3 - bannerAge) / .55));
+    const Color accent = zone && !safe ? Color(1, .36f, .12f) : done ? Yellow : Cyan;
+    const int span = (std::min)(width - 40, 364);
+    const int cx = width / 2;
+    const int cy = static_cast<int>(height * .72 + 12 * (1 - enter));
+    const int half = static_cast<int>(span * .5 * enter);
+    const auto label = [&](const std::wstring& value, int y, Color ink)
+    {
+        const auto text = Fit(font, value, span - 24);
+        font.Draw(cx - font.MeasureWidth(text) / 2, y, height, text, ink * fade);
+    };
+    const int h = 34;
+    Rect(cx - span / 2, cy - h, span, 2 * h, Color(.012f, .035f, .06f), .88f * fade);
+    Rect(cx - half, cy - h, 2 * half, 2, accent, fade);
+    Rect(cx - half, cy + h, 2 * half, 1, accent, .55f * fade);
+    if (zone)
+    {
+        label(safe ? towns[bannerTown].name + L"  ·  안전 구역 진입" : L"위험 구역 진입", cy - 5, accent);
+        label(safe ? L"마을 내 선제공격은 PK 활성화 후 락온" : L"고장 드론과 약탈자를 경계하세요.", cy + 19,
+              TextColor);
+    }
+    else
+    {
+        label(done ? L"의뢰 완료  ·  드론 수리" : L"의뢰 수락  ·  드론 수리", cy - 5, accent);
+        label(done ? L"+20 Cr     경험치 +8" : L"의뢰인의 집 앞에서 드론을 확인하세요.", cy + 19, TextColor);
+    }
+}
+
 void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const PrototypeWorld& world) const
 {
     const int width = renderer.Width(), height = renderer.Height();
@@ -616,6 +710,8 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
     }
     if (!Modal())
     {
+        DrawZoneEdge(font, world, width, height);
+        DrawBanner(font, width, height, world);
         world.DrawCombatOverlay(font, width, height);
         const auto& journal = world.Quests();
         const auto area = world.CurrentArea();

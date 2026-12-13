@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "PrototypeWorld.h"
 #include "ActorDrawing.h"
+#include <algorithm>
 #include <cmath>
 
 namespace
@@ -102,13 +103,28 @@ void PrototypeWorld::DrawSociety(Renderer& renderer) const
                 ActorDrawing::Floor(renderer, p.x - 12, p.y - 12, 24, 1, .2, accent.Glow(1));
                 ActorDrawing::Floor(renderer, p.x - 12, p.y + 12, 24, 1, .2, accent.Glow(1));
             });
-        // Mark the large residential district separately from its central market.
+    }
+    for (const auto& town : society.Towns())
+    {
+        const auto p = town.position;
+        const double range = (std::max)(std::abs(camera.x - p.x), std::abs(camera.y - p.y));
+        if (std::abs(range - WorldSociety::TownHalfExtent) > view)
+        {
+            continue;
+        }
+        // Both strips meet at exactly the same edge used by WorldSociety::TownAt.
         const double edge = WorldSociety::TownHalfExtent;
-        const Color boundary = (accent * .45f).Glow(.3f);
-        ActorDrawing::Floor(renderer, p.x - edge, p.y - edge, edge * 2, 2, -.25, boundary);
-        ActorDrawing::Floor(renderer, p.x - edge, p.y + edge, edge * 2, 2, -.25, boundary);
-        ActorDrawing::Floor(renderer, p.x - edge, p.y - edge, 2, edge * 2, -.25, boundary);
-        ActorDrawing::Floor(renderer, p.x + edge, p.y - edge, 2, edge * 2, -.25, boundary);
+        const Color safe = Color(.08f, .82f, .84f).Glow(1.2f);
+        const Color danger = Color(1, .31f, .07f).Glow(1.25f);
+        for (int side : {-1, 1})
+        {
+            const double x = p.x + side * edge, y = p.y + side * edge;
+            const double inside = side > 0 ? -3 : 0, outside = side > 0 ? 0 : -3;
+            ActorDrawing::Floor(renderer, x + inside, p.y - edge, 3, 2 * edge, .32, safe);
+            ActorDrawing::Floor(renderer, p.x - edge + 3, y + inside, 2 * edge - 6, 3, .32, safe);
+            ActorDrawing::Floor(renderer, x + outside, p.y - edge, 3, 2 * edge, .32, danger);
+            ActorDrawing::Floor(renderer, p.x - edge - 3, y + outside, 2 * edge + 6, 3, .32, danger);
+        }
     }
     if (DebugHud())
     {

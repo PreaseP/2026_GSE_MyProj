@@ -113,9 +113,9 @@ void HudActor::OnDraw(RenderContext& context) const
         }
     }
     const int town = society.TownAt(player.position);
-    const std::wstring location = town >= 0 ? society.Towns()[town].name : L"마을 밖 · 위험 구역";
-    Text(20, 28, (world.DebugHud() ? L"전승의 도시 / 살아가는 오픈월드" : location) + cityClock,
-         town >= 0 || world.DebugHud() ? cyan : gold);
+    const std::wstring location =
+        town >= 0 ? society.Towns()[town].name + L"  ·  안전 구역" : L"마을 밖  ·  위험 구역";
+    Text(20, 28, location + cityClock, town >= 0 ? cyan : Color(1, .36f, .12f));
     Text(20, 52, world.Level().Status(), white);
     Text(20, 76,
          L"자산 " + std::to_wstring(player.gold) + L" Cr · 부품 " + std::to_wstring(player.cargo) +

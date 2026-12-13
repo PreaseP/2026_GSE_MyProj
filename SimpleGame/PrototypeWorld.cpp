@@ -470,6 +470,7 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
             }
         }
         quests.Update(society);
+        interaction.UpdateBanner(dt, *this);
     }
     else if (area == Interior::Area::Passage && society.Player().alive)
     {
