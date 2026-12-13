@@ -571,6 +571,12 @@ namespace
             {
                 return;
             }
+            if (world->RepairCallActive() &&
+                (mapped == 'j' || mapped == 'J' || mapped == 13 || mapped == ' '))
+            {
+                world->AdvanceRepairCall();
+                return;
+            }
             if (mapped == 13 || mapped == 27 || mapped == ' ')
             {
                 world->FinishCinematic();
@@ -629,6 +635,10 @@ namespace
         if ((!world || paused) && button == GLFW_MOUSE_BUTTON_LEFT)
         {
             HandleMenuAction(startMenu.Click(x, y, renderer->Width(), renderer->Height()));
+        }
+        else if (world && !paused && world->RepairCallActive() && button == GLFW_MOUSE_BUTTON_LEFT)
+        {
+            world->AdvanceRepairCall();
         }
         else if (world && !paused && world->IntroActive() && button == GLFW_MOUSE_BUTTON_LEFT)
         {

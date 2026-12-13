@@ -744,7 +744,7 @@ std::wstring QuestJournal::Objective(const WorldSociety& society, Interior::Area
         const auto sender = society.FindPerson(state.client);
         const std::wstring from =
             sender ? sender->name + L"  ·  " + society.Towns()[sender->home].name : L"주민";
-        return from + L"\n“드론이 멈췄어요. 오늘 좀 봐 주실 수 있나요?”\n[J] 연락처 확인 및 길 안내";
+        return from + L"\n“드론이 멈췄어요. 오늘 좀 봐 주실 수 있나요?”";
     }
     if (area == Interior::Area::Inspection && state.story >= StoryPhase::InspectionComplete &&
         state.story < StoryPhase::ProjectEnded)

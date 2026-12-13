@@ -685,7 +685,8 @@ bool WorldInteraction::Key(unsigned char key, PrototypeWorld& world)
             }
             return true;
         }
-        if ((key == 'j' || key == 'J') && world.Quests().AdvanceOpening())
+        if ((key == 'j' || key == 'J') && world.Quests().Data().orientation < 15 &&
+            world.Quests().AdvanceOpening())
         {
             return true;
         }

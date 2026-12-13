@@ -1151,6 +1151,56 @@ void PrototypeWorld::DrawCinematic(Renderer& renderer, KoreanText& font) const
         EndScreenOverlay();
         return;
     }
+    if (cinematic == Cinematic::Revival || RepairCallActive())
+    {
+        const bool revival = cinematic == Cinematic::Revival;
+        if (revival)
+        {
+            Eyelids(width, height, 1.65 * IrisEase((cinematicTime - 2.05) / 1.85), .08);
+            if (cinematicTime >= .4f && cinematicTime < 2)
+            {
+                const auto line =
+                    Fit(font, cinematicTime < 1.15f ? L"생체 신호 소실" : L"동일 신원 복귀 완료", width - 32);
+                font.Draw((width - font.MeasureWidth(line)) / 2, height / 2, height, line, Cyan);
+            }
+        }
+        else
+        {
+            Letterbox(width, height, StoryBarFraction);
+            if (cinematicTime < ReplyAt)
+            {
+                const int w = (std::max)(1, (std::min)(480, width - 40)), x = (width - w) / 2;
+                const auto lines = Wrap(font, quests.Objective(society, area), (std::max)(1, w - 36));
+                const int h = 78 + static_cast<int>(lines.size()) * 25, y = (height - h) / 2;
+                Rect(x, y, w, h, Color(.01f, .04f, .06f), .97f);
+                Border(x, y, w, h, Cyan);
+                font.Draw(x + 18, y + 28, height, L"개인 단말   /   수리 문의", Cyan);
+                size_t visible = static_cast<size_t>(cinematicTime * 32);
+                int baseline = y + 61;
+                for (const auto& line : lines)
+                {
+                    const auto count = (std::min)(visible, line.size());
+                    font.Draw(x + 18, baseline, height, line.substr(0, count), TextColor);
+                    visible -= count;
+                    baseline += 25;
+                }
+                Rect(x, y + h - 3, w * cinematicTime / ReplyAt, 3, Cyan);
+            }
+            else if (width >= 64 && height >= 120)
+            {
+                const std::wstring reply = L"일단 일부터 하자. 광장에서 만나면 되겠지.";
+                const auto anchor = InteractionGeometry::Project(PlayerX(), PlayerY(), 43, CameraX(),
+                                                                 CameraY(), Scale(), width, height);
+                SpeechBubble(font, width, height, anchor, reply,
+                             (std::min)(reply.size(), static_cast<size_t>((cinematicTime - ReplyAt) * 14)),
+                             L"길 안내 시작  ▸");
+            }
+        }
+        font.Draw(24, height - 22, height, revival ? L"Esc  건너뛰기" : L"클릭 / J  다음     Esc  건너뛰기",
+                  Muted);
+        EndScreenOverlay();
+        return;
+    }
     const bool homecoming = cinematic == Cinematic::Homecoming;
     if (homecoming)
     {

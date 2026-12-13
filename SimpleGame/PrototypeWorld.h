@@ -36,6 +36,13 @@ public:
     bool CinematicActive() const;
     void FinishCinematic();
     void StartIntro();
+
+    bool RepairCallActive() const
+    {
+        return cinematic == Cinematic::RepairCall;
+    }
+
+    void AdvanceRepairCall();
     void IntroInput(float dt, bool held, bool click);
 
     bool IntroActive() const
@@ -218,6 +225,8 @@ private:
     void DrawMayorFight(Renderer& renderer) const;
     void ResetMayorFightEffects();
     void UpdateCinematic(float dt);
+    void ReturnToOffice(bool revival);
+    static constexpr float ReplyAt = 4.5f, CallEnd = 8.5f, RevivalEnd = 4.f;
     bool Blocked(double x, double y, double radius = 8) const;
     SceneGraph scene;
     NavigationField navigation;
@@ -285,6 +294,8 @@ private:
     {
         None,
         Intro,
+        Revival,
+        RepairCall,
         Homecoming,
         Hospital
     };

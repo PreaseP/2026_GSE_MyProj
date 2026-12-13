@@ -384,7 +384,7 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
     }
     if (cinematicFrame)
     {
-        if (!IntroActive())
+        if (!IntroActive() && !RepairCallActive())
         {
             society.Update(dt, false);
         }
@@ -443,6 +443,11 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
             cinematicZoom = zoom;
             return;
         }
+        if (!quests.EndingComplete() && society.Player().incarnation != previousIncarnation)
+        {
+            ReturnToOffice(true);
+            return;
+        }
         if (!Indoors())
         {
             const auto position = society.Player().position;
@@ -455,6 +460,13 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
         if (!interaction.Modal())
         {
             quests.TickOrientation(dt);
+            if (quests.Data().orientation >= 15)
+            {
+                interaction.Suspend(society);
+                cinematic = Cinematic::RepairCall;
+                cinematicTime = 0;
+                cinematicZoom = zoom;
+            }
         }
         quests.Update(society);
     }
@@ -464,12 +476,7 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
     }
     else if (area == Interior::Area::Facility && UpdateMayorFight(dt))
     {
-        Stream(width, height);
-        RebuildCollisionIndex();
-    }
-    if (society.Player().incarnation != previousIncarnation)
-    {
-        interaction.Suspend(society);
+        return;
     }
     scene.Commit();
     const double follow = 1 - std::exp(-9 * dt);
@@ -678,8 +685,7 @@ bool PrototypeWorld::UpdateMayorFight(float dt)
         return false;
     }
     society.RevivePlayer();
-    stats.health = society.Player().health;
-    SetInterior(Interior::Area::Outside, society.Player().position);
+    ReturnToOffice(true);
     return true;
 }
 
@@ -935,15 +941,30 @@ void PrototypeWorld::Zoom(float delta)
     zoom = (std::max)(.65f, (std::min)(1.8f, zoom + delta));
 }
 
+void PrototypeWorld::ReturnToOffice(bool revival)
+{
+    const auto& office = Interior::Workshop();
+    auto& person = society.Player();
+    person.position = person.previousPosition = person.destination = office.entrance;
+    SetInterior(Interior::Area::Workshop, office.spawn);
+    if (revival)
+    {
+        auto& stats = Player()->Stats();
+        stats.health = person.health = stats.MaxHealth();
+        stats.invulnerability = 0;
+        cinematic = Cinematic::Revival;
+        cinematicTime = 0;
+        cinematicZoom = zoom;
+    }
+}
+
 void PrototypeWorld::StartIntro()
 {
     if (quests.Data().story != QuestJournal::StoryPhase::Awakening || CinematicActive())
     {
         return;
     }
-    const auto& office = Interior::Workshop();
-    society.Player().position = society.Player().previousPosition = office.entrance;
-    SetInterior(Interior::Area::Workshop, office.spawn);
+    ReturnToOffice(false);
     // The opening slot resumes after the record even if the intro is skipped.
     quests.AdvanceOpening();
     quests.AdvanceOpening();
@@ -999,10 +1020,34 @@ bool PrototypeWorld::CinematicActive() const
 
 void PrototypeWorld::FinishCinematic()
 {
+    if (RepairCallActive())
+    {
+        quests.AdvanceOpening();
+    }
     homecomingSeen = homecomingSeen || cinematic == Cinematic::Homecoming;
     cinematic = Cinematic::None;
     cameraX = PlayerX();
     cameraY = PlayerY();
+}
+
+void PrototypeWorld::AdvanceRepairCall()
+{
+    if (!RepairCallActive())
+    {
+        return;
+    }
+    if (cinematicTime < ReplyAt)
+    {
+        cinematicTime = cinematicTime < 2 ? 2 : ReplyAt;
+    }
+    else if (cinematicTime < ReplyAt + 2)
+    {
+        cinematicTime = ReplyAt + 2;
+    }
+    else
+    {
+        FinishCinematic();
+    }
 }
 
 void PrototypeWorld::UpdateCinematic(float dt)
@@ -1027,6 +1072,20 @@ void PrototypeWorld::UpdateCinematic(float dt)
         cameraX = PlayerX() + (Interior::Workshop().width * .5 - PlayerX()) * pan;
         cameraY = PlayerY() + (Interior::Workshop().depth * .5 - PlayerY()) * pan;
         cinematicZoom = zoom + (1 - back) * (2.05f - zoom - .68f * reveal);
+        return;
+    }
+    if (RepairCallActive() || cinematic == Cinematic::Revival)
+    {
+        const float duration = RepairCallActive() ? CallEnd : RevivalEnd;
+        if (cinematicTime >= duration)
+        {
+            FinishCinematic();
+            return;
+        }
+        const float amount = (std::min)(1.f, (std::min)(cinematicTime, duration - cinematicTime));
+        cinematicZoom = zoom + (1.85f - zoom) * amount * amount * (3 - 2 * amount);
+        cameraX = PlayerX();
+        cameraY = PlayerY();
         return;
     }
     if (cinematic == Cinematic::Hospital ? cinematicTime >= 2.4f : cinematicTime >= 2 * travel + hold)
