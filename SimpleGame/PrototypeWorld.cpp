@@ -414,6 +414,16 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
         return;
     }
     visualTime += dt;
+    shake = 0;
+    for (const auto& burst : bursts)
+    {
+        const double age = visualTime - burst.start;
+        if (age < .16 && burst.hit.incoming && burst.hit.damage >= 9 && !cinematicFrame)
+        {
+            shake = 1.8 * (1 - age / .16) * std::cos(age * 110) / Scale();
+            break;
+        }
+    }
     if (cinematicFrame)
     {
         society.Update(dt, false);
@@ -447,6 +457,16 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
                        });
         stats.health = society.Player().health;
         stats.AddExperience(society.TakeHuntExperience());
+        WorldSociety::Impact hit{};
+        while (society.PopImpact(hit))
+        {
+            AddBurst(hit);
+        }
+        if (stats.level > observedLevel)
+        {
+            AddBurst({{PlayerX(), PlayerY()}, 0, false, false}, true);
+        }
+        observedLevel = stats.level;
         society.Player().maxHealth = stats.MaxHealth();
         society.Player().health = stats.health;
         stats.weapon = society.Player().weapon;
@@ -552,16 +572,14 @@ bool PrototypeWorld::FireAtMayor(float range, float damage)
 {
     const auto target = Interior::Mayor();
     const WorldSociety::Position from{PlayerX(), PlayerY()};
+    const float before = quests.Data().mayorHealth;
     if (!MayorLocked() || mayorExposure <= 0 || WorldSociety::Distance(from, target) > range ||
         !CanTravel(from.x, from.y, target.x, target.y, 2) ||
         !quests.DamageMayor(damage * MayorDamageMultiplier))
     {
         return false;
     }
-    const auto drones = scene.Query<CompanionDroneActor>();
-    const auto drone = drones.empty() ? Point(from.x - 24, from.y - 18, 0) : drones.front()->WorldPosition();
-    mayorShotOrigin = {drone.x, drone.y, drone.z + 36};
-    mayorShotFlash = .15f;
+    AddBurst({target, before - quests.Data().mayorHealth, false, false});
     if (!MayorFightActive())
     {
         SetMayorLock(false);
@@ -572,7 +590,6 @@ bool PrototypeWorld::FireAtMayor(float range, float damage)
 
 bool PrototypeWorld::UpdateMayorFight(float dt)
 {
-    mayorShotFlash = (std::max)(0.0f, mayorShotFlash - dt);
     if (!MayorFightActive())
     {
         return false;
@@ -689,11 +706,13 @@ bool PrototypeWorld::UpdateMayorFight(float dt)
         damage = moved != mustMove ? 22.0f : 0.0f;
     }
     auto actor = Player();
+    const float before = actor ? actor->Stats().health : 0;
     if (!actor || damage <= 0 || !actor->Stats().TakeDamage(damage))
     {
         return false;
     }
     auto& stats = actor->Stats();
+    AddBurst({{PlayerX(), PlayerY()}, before - stats.health, true, false});
     society.Player().health = stats.health;
     if (!stats.IsDown())
     {
@@ -713,7 +732,7 @@ void PrototypeWorld::ResetMayorFightEffects()
     mayorExposure = 0;
     mayorShockMovement = 0;
     mayorAttackDelay = MayorAttackDelay;
-    mayorWarning = mayorWarningDuration = mayorImpactFlash = mayorShotFlash = 0;
+    mayorWarning = mayorWarningDuration = mayorImpactFlash = 0;
 }
 
 ActorId PrototypeWorld::BuildInterior(Interior::Area roomArea)
@@ -889,6 +908,7 @@ void PrototypeWorld::SetInterior(Interior::Area nextArea, WorldSociety::Position
             projectile->Destroy();
         }
     }
+    ClearBursts();
     area = nextArea;
     scene.SetEnabled(terrainRoot, !inside);
     scene.SetEnabled(combatRoot, !inside);
@@ -923,6 +943,8 @@ void PrototypeWorld::Reset()
     navigation.Reset();
     cameraX = cameraY = 32;
     visualTime = 0;
+    ClearBursts();
+    observedLevel = 1;
     cityCycleMinutes = 0;
     cinematic = Cinematic::None;
     cinematicTime = 0;
@@ -1013,6 +1035,96 @@ void PrototypeWorld::ToggleRange()
     }
 }
 
+void PrototypeWorld::ClearBursts()
+{
+    bursts = {};
+    nextBurst = 0;
+    shake = 0;
+    if (const auto player = Player())
+    {
+        observedLevel = player->Stats().level;
+    }
+    WorldSociety::Impact discarded{};
+    while (society.PopImpact(discarded))
+    {
+    }
+}
+
+void PrototypeWorld::AddBurst(WorldSociety::Impact hit, bool levelUp)
+{
+    auto& burst = bursts[nextBurst++ % bursts.size()];
+    burst = {hit, {}, visualTime, levelUp};
+    if (!hit.incoming && !levelUp)
+    {
+        const auto drones = scene.Query<CompanionDroneActor>();
+        const auto p = drones.empty() ? Point(PlayerX(), PlayerY(), 0) : drones.front()->WorldPosition();
+        burst.origin = {p.x, p.y, p.z + 39};
+    }
+}
+
+void PrototypeWorld::DrawBursts(Renderer& renderer) const
+{
+    const Color cyan(.15f, .88f, 1), orange(1, .42f, .08f);
+    for (const auto& burst : bursts)
+    {
+        const double t = visualTime - burst.start;
+        const auto& hit = burst.hit;
+        const double lifetime = burst.levelUp ? .8 : hit.destroyed ? .52 : .28;
+        if (t >= lifetime)
+        {
+            continue;
+        }
+        const auto p = hit.position;
+        const double x = (p.x - CameraX()), y = (p.y - CameraY());
+        if (std::abs(x - y) * Scale() > renderer.Width() * .5 + 180 * Scale() ||
+            std::abs(x + y) * Scale() * .5 > renderer.Height() * .5 + 180 * Scale())
+        {
+            continue;
+        }
+        const Point center(p.x, p.y, 22);
+        const float fade = static_cast<float>(1 - t / lifetime);
+        if (burst.levelUp)
+        {
+            DrawShockFront(renderer, center, 12 + 86 * (1 - fade * fade), (cyan * fade).Glow(3 * fade));
+        }
+        else if (!hit.incoming && t < .13)
+        {
+            const auto from = burst.origin;
+            const double r = 5 * (1 - t / .13);
+            renderer.Box(from.x - r, from.y - r, from.z - r, 2 * r, 2 * r, 2 * r, cyan.Glow(4));
+            DrawStrip(renderer, from, center, r * .42, cyan.Glow(2));
+            DrawStrip(renderer, {from.x, from.y, from.z + .4}, {p.x, p.y, 22.4}, r * .15,
+                      Color(1, 1, 1).Glow(3));
+        }
+        if (!burst.levelUp && t < .1)
+        {
+            const double r = (hit.destroyed ? 15 : 8) * (1 - t * 10);
+            renderer.Box(p.x - r, p.y - r, 22 - r, 2 * r, 2 * r, 2 * r, Color(1, .95f, .82f).Glow(5));
+        }
+        if (hit.destroyed && t < .32)
+        {
+            DrawShockFront(renderer, center, 8 + 132 * t, (orange * fade).Glow(3 * fade));
+        }
+
+        // Analytic trajectories keep rendering independent of the simulation RNG.
+        const int count = hit.destroyed ? 16 : burst.levelUp ? 12 : 7;
+        for (int i = 0; i < count; ++i)
+        {
+            const double a = i * 2.39996 + burst.start;
+            const double distance = burst.levelUp ? 25 : (75 + (i * 37) % 88) * t;
+            const double z = burst.levelUp ? 5 + t * (60 + i * 4) : 22 + t * (42 + (i * 17) % 66 - 185 * t);
+            if (z <= 0)
+            {
+                continue;
+            }
+            const double r = (hit.destroyed && i % 3 == 0 ? 4 : 1.9) * fade;
+            const Color tint = burst.levelUp ? cyan : i % 3 == 0 ? Color(1, .91f, .66f) : orange;
+            renderer.Box(p.x + distance * std::cos(a) - r, p.y + distance * std::sin(a) - r, z, 2 * r, 2 * r,
+                         3 * r, (tint * fade).Glow(3 * fade));
+        }
+    }
+}
+
 void PrototypeWorld::Draw(Renderer& renderer) const
 {
     renderer.SetAssetWorld(worldSeed);
@@ -1027,6 +1139,7 @@ void PrototypeWorld::Draw(Renderer& renderer) const
     }
     RenderContext context{renderer, *this};
     scene.Draw(context, RenderLayer::World);
+    DrawBursts(renderer);
     if (Indoors())
     {
         if (area == Interior::Area::Passage && !quests.PassageOpen())
@@ -1214,13 +1327,6 @@ void PrototypeWorld::DrawMayorFight(Renderer& renderer) const
     {
         renderer.Box(p.x - 7, p.y - 15, 0, 14, 25, 7, Color(.22f, .27f, .38f));
         renderer.Box(p.x - 5, p.y + 10, 1, 10, 8, 7, Color(.78f, .65f, .56f));
-    }
-    if (mayorShotFlash > 0)
-    {
-        const auto from = mayorShotOrigin;
-        const Point hit{p.x, p.y, 24};
-        renderer.Quad(from, {from.x + 1.5, from.y, from.z}, {hit.x + 1.5, hit.y, hit.z}, hit,
-                      Color(.1f, 1, 1).Glow(3));
     }
 }
 

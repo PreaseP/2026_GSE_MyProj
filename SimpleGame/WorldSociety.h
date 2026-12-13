@@ -146,6 +146,24 @@ public:
         std::vector<News> reports;
     };
 
+    // Snapshot before instant respawn. Only local combat produces feedback.
+    struct Impact
+    {
+        Position position;
+        float damage;
+        bool incoming, destroyed;
+    };
+
+    bool PopImpact(Impact& hit)
+    {
+        if (!impactCount)
+        {
+            return false;
+        }
+        hit = impacts[--impactCount];
+        return true;
+    }
+
     void Reset(unsigned seed);
     void Update(float dt, bool playerOutside = true, float playerDefense = 0,
                 const CollisionTrace& trace = {});
@@ -229,6 +247,8 @@ public:
     static double Distance(Position a, Position b);
 
 private:
+    std::array<Impact, 32> impacts{};
+    unsigned impactCount = 0;
     friend class SaveGame;
     friend class QuestJournal;
     static constexpr float StepSeconds = .1f;

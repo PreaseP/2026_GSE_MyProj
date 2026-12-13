@@ -199,13 +199,12 @@ void PrototypeWorld::DrawSociety(Renderer& renderer) const
         {
             DrawMonsterAttack(renderer, person, p);
         }
-        else if (person.shotTime > 0)
+        else if (person.job != WorldSociety::Job::Player && person.shotTime > 0)
         {
             const Point start(p.x - 17, p.y - 4, 34);
             const Point end(person.shotEnd.x, person.shotEnd.y, 22);
             renderer.Quad(start, {start.x + 1.5, start.y, start.z}, {end.x + 1.5, end.y, end.z}, end,
-                          person.job == WorldSociety::Job::Player ? Color(.1f, 1, 1).Glow(3)
-                                                                  : Color(1, .3f, .2f).Glow(2));
+                          Color(1, .3f, .2f).Glow(2));
         }
     }
 }

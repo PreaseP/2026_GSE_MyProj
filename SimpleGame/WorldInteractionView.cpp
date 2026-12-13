@@ -344,6 +344,53 @@ void WorldInteraction::DrawEncounter(KoreanText& font, const PrototypeWorld& wor
     }
 }
 
+void PrototypeWorld::DrawCombatOverlay(KoreanText& font, int width, int height) const
+{
+    float flash = 0;
+    for (const auto& burst : bursts)
+    {
+        const double t = visualTime - burst.start;
+        if (t >= .78)
+        {
+            continue;
+        }
+        const auto& hit = burst.hit;
+        if (hit.incoming)
+        {
+            flash = (std::max)(flash, static_cast<float>(1 - t / .32));
+        }
+        const auto p = InteractionGeometry::Project(hit.position.x, hit.position.y, 52, CameraX(), CameraY(),
+                                                    Scale(), width, height);
+        const int x = static_cast<int>(p.x) + (burst.levelUp ? 0 : hit.incoming ? -32 : 32);
+        const int y = static_cast<int>(p.y - 44 * t);
+        if (x < 0 || x > width || y < 0 || y > height)
+        {
+            continue;
+        }
+        const auto label = burst.levelUp ? std::wstring(L"LEVEL UP")
+                                         : L"-" + std::to_wstring(static_cast<int>(std::round(hit.damage)));
+        const Color color = burst.levelUp   ? Cyan
+                            : hit.incoming  ? TargetColor
+                            : hit.destroyed ? Yellow
+                                            : Color(1, 1, 1);
+        const int left = x - font.MeasureWidth(label) / 2;
+        font.Draw(left + 1, y + 1, height, label, Color(0, 0, 0));
+        font.Draw(left, y, height, label, color);
+    }
+    if (flash > 0)
+    {
+        const Color red(1, .04f, .1f);
+        for (int i = 0; i < 12; ++i)
+        {
+            const float alpha = flash * (12 - i) * .045f;
+            Rect(0, i * 3, width, 3, red, alpha);
+            Rect(0, height - 3 - i * 3, width, 3, red, alpha);
+            Rect(i * 3, 0, 3, height, red, alpha);
+            Rect(width - 3 - i * 3, 0, 3, height, red, alpha);
+        }
+    }
+}
+
 void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const PrototypeWorld& world) const
 {
     const int width = renderer.Width(), height = renderer.Height();
@@ -356,6 +403,7 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
     }
     if (!Modal())
     {
+        world.DrawCombatOverlay(font, width, height);
         const auto& journal = world.Quests();
         const auto area = world.CurrentArea();
         const int panelWidth = (std::max)(1, (std::min)(440, width - 32));

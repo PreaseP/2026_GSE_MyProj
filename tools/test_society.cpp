@@ -192,7 +192,11 @@ void CheckHuntingGroundSpawns()
             const auto previous = monster.position;
             society.Player().position = previous;
             society.Player().cooldown = 0;
+            const float remaining = monster.health;
             assert(society.LockTarget(monster.id) && society.Fire(40, 999, clear));
+            Society::Impact impact{};
+            assert(society.PopImpact(impact) && impact.destroyed && !impact.incoming);
+            assert(impact.damage == remaining && Society::Distance(impact.position, previous) == 0);
             assert(monster.alive && Society::Distance(previous, monster.position) >= 136);
             assert(Society::Distance(monster.position, monster.previousPosition) == 0);
         }
@@ -277,11 +281,15 @@ void CheckMachineAttack()
         society.Update(.1f, true, 0, clear);
     }
     assert(machine.shotTime > 0 && player.health == player.maxHealth);
+    Society::Impact impact{};
+    assert(!society.PopImpact(impact));
     for (int tick = 0; tick < 22; ++tick)
     {
         society.Update(.1f, true, 0, clear);
     }
     assert(player.health < player.maxHealth && machine.selfDefense > 0);
+    assert(society.PopImpact(impact) && impact.incoming && impact.damage == 5);
+    assert(!society.PopImpact(impact));
 }
 
 void CheckPostEndingSociety()

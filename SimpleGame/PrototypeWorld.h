@@ -21,6 +21,7 @@ public:
     void DrawOverlay(Renderer& renderer, KoreanText& text, bool help, bool paused) const;
     void Reset();
     void Zoom(float delta);
+    void DrawCombatOverlay(KoreanText& font, int width, int height) const;
     void ToggleRange();
     void SocietyAction(char action);
     bool UseInteriorDoor();
@@ -143,12 +144,12 @@ public:
 
     double CameraX() const
     {
-        return cameraX;
+        return cameraX + shake;
     }
 
     double CameraY() const
     {
-        return cameraY;
+        return cameraY - shake;
     }
 
     float Scale() const
@@ -249,10 +250,25 @@ private:
     unsigned nextMayorAttack = 0;
     unsigned disabledMayorRelays = 0;
     float mayorExposure = 0, mayorAttackDelay = 0, mayorWarning = 0, mayorWarningDuration = 0;
-    float mayorImpactFlash = 0, mayorShotFlash = 0;
+    float mayorImpactFlash = 0;
     double mayorShockMovement = 0;
     WorldSociety::Position mayorAttackTarget, mayorLastPlayer;
-    Point mayorShotOrigin;
+
+    struct Burst
+    {
+        WorldSociety::Impact hit{};
+        Point origin;
+        double start = -10;
+        bool levelUp = false;
+    };
+
+    std::array<Burst, 32> bursts{};
+    unsigned nextBurst = 0;
+    int observedLevel = 1;
+    double shake = 0;
+    void AddBurst(WorldSociety::Impact hit, bool levelUp = false);
+    void DrawBursts(Renderer& renderer) const;
+    void ClearBursts();
     double cameraX = 32, cameraY = 32;
     float zoom = 1.15f;
     float cinematicZoom = 1.15f;

@@ -153,6 +153,7 @@ double WorldSociety::Distance(Position a, Position b)
 void WorldSociety::Reset(unsigned seed)
 {
     ClearLock();
+    impactCount = 0;
     random.seed(seed);
     people.clear();
     walkingNeighbors.clear();
@@ -1308,6 +1309,13 @@ void WorldSociety::Hit(Person& attacker, Person& target, float damage)
     attacker.cooldown = .85f;
     attacker.shotEnd = target.position;
     attacker.shotTime = .18f;
+    if (damage > 0 && (attacker.job == Job::Player || target.job == Job::Player) &&
+        impactCount < impacts.size())
+    {
+        impacts[impactCount++] = {target.position, (std::min)(target.health, damage),
+                                  target.job == Job::Player,
+                                  target.job == Job::Machine && damage >= target.health};
+    }
     target.health -= damage;
     if (target.job == Job::Player && attacker.job != Job::Player && damage > 0)
     {
