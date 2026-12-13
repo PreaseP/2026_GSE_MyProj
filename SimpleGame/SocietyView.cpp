@@ -110,19 +110,22 @@ void PrototypeWorld::DrawSociety(Renderer& renderer) const
         ActorDrawing::Floor(renderer, p.x - edge, p.y - edge, 2, edge * 2, -.25, boundary);
         ActorDrawing::Floor(renderer, p.x + edge, p.y - edge, 2, edge * 2, -.25, boundary);
     }
-    for (const auto& house : society.Houses())
+    if (DebugHud())
     {
-        if (WorldSociety::Distance(camera, house.position) > view)
+        for (const auto& house : society.Houses())
         {
-            continue;
-        }
-        const Point marker{house.position.x + 42, house.position.y + 38, 128.0 + house.id % 4 * 7};
-        const Color color = house.owner ? Color(.2f, .7f, .6f) : Color(.34f, .4f, .46f);
-        renderer.Box(marker.x, marker.y, marker.z, 8, 8, 2, color.Glow(.5f));
-        if (society.Selected() && society.Selected()->house == house.id)
-        {
-            ActorDrawing::Ring(renderer, {house.entrance.x, house.entrance.y, 0}, 16,
-                               Color(.3f, 1, .75f).Glow(1));
+            if (WorldSociety::Distance(camera, house.position) > view)
+            {
+                continue;
+            }
+            const Point marker{house.position.x + 42, house.position.y + 38, 128.0 + house.id % 4 * 7};
+            const Color color = house.owner ? Color(.2f, .7f, .6f) : Color(.34f, .4f, .46f);
+            renderer.Box(marker.x, marker.y, marker.z, 8, 8, 2, color.Glow(.5f));
+            if (society.Selected() && society.Selected()->house == house.id)
+            {
+                ActorDrawing::Ring(renderer, {house.entrance.x, house.entrance.y, 0}, 16,
+                                   Color(.3f, 1, .75f).Glow(1));
+            }
         }
     }
     for (const auto& person : society.People())
@@ -190,7 +193,7 @@ void PrototypeWorld::DrawSociety(Renderer& renderer) const
             const double hp = 24 * person.health / person.maxHealth;
             renderer.Box(p.x - 12, p.y, 42, 24, 2, 2, Color(.15f, .1f, .15f));
             renderer.Box(p.x - 12, p.y, 44, hp, 2, 2, color);
-            if (society.Selected() && society.Selected()->id == person.id)
+            if (DebugHud() && society.Selected() && society.Selected()->id == person.id)
             {
                 ActorDrawing::Ring(renderer, p, 19, Color(1, .9f, .4f));
             }

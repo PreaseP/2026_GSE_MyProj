@@ -148,6 +148,16 @@ public:
         return result;
     }
 
+    void SetDebugHud(bool enabled)
+    {
+        debugHud = enabled;
+    }
+
+    bool DebugHud() const
+    {
+        return debugHud;
+    }
+
     void ToggleChunks()
     {
         showChunks = !showChunks;
@@ -155,7 +165,7 @@ public:
 
     bool ShowChunkBorders() const
     {
-        return showChunks;
+        return debugHud && showChunks;
     }
 
     double CameraX() const
@@ -307,7 +317,7 @@ private:
     static constexpr float IntroSpeech = 15, LineDuration = 4, TitleStart = IntroSpeech + 3 * LineDuration,
                            IntroEnd = TitleStart + 6;
     bool homecomingSeen = false;
-    bool showChunks = false;
+    bool debugHud = false, showChunks = false;
     std::uint64_t worldSeed = 0;
     double visualTime = 0;
     double cityCycleMinutes = 0;

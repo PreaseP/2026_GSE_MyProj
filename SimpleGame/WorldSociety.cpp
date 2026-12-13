@@ -158,6 +158,7 @@ void WorldSociety::Reset(unsigned seed)
     people.clear();
     walkingNeighbors.clear();
     events.clear();
+    noticeUntil = 0;
     materialDrops.clear();
     materials = {};
     nextMaterial = 1;
@@ -356,6 +357,13 @@ int WorldSociety::TownAt(Position position) const
         }
     }
     return -1;
+}
+
+void WorldSociety::LogPlayer(const std::wstring& text)
+{
+    Log(text);
+    playerNotice = text;
+    noticeUntil = time + 3;
 }
 
 void WorldSociety::Log(const std::wstring& text)
@@ -590,8 +598,16 @@ bool WorldSociety::Sell(Person& person, Town& town)
     person.gold += count * town.price;
     town.gold -= count * town.price;
     ++trades;
-    Log(person.name + L" (" + JobName(person.job) + L") #" + std::to_wstring(person.id) + L" → " + town.name +
-        L": 부품 " + std::to_wstring(count) + L"개 판매");
+    if (person.job == Job::Player)
+    {
+        LogPlayer(L"부품 " + std::to_wstring(count) + L"개 판매 · +" + std::to_wstring(count * town.price) +
+                  L" Cr");
+    }
+    else
+    {
+        Log(person.name + L" (" + JobName(person.job) + L") #" + std::to_wstring(person.id) + L" → " +
+            town.name + L": 부품 " + std::to_wstring(count) + L"개 판매");
+    }
     return true;
 }
 
@@ -1256,7 +1272,7 @@ void WorldSociety::Die(Person& victim, Person& killer)
         }
         const int quantity = std::uniform_int_distribution<int>(1, 2)(random);
         materialDrops.push_back({nextMaterial++, victim.position, victim.monsterKind, quantity});
-        Log(L"몬스터 처치 · 경험치 +8 · 골드 +6");
+        LogPlayer(L"몬스터 처치 · 경험치 +8 · 골드 +6");
     }
     else
     {
@@ -2027,8 +2043,8 @@ void WorldSociety::TogglePK()
     {
         ClearLock();
     }
-    Log(pk ? L"PK 켜짐: 마을 안 선제공격은 좌클릭 락온 필요 · 공격받으면 자동 반격"
-           : L"PK 꺼짐: 마을 안 선제공격 금지 · 공격한 상대는 자동 반격·락온 가능");
+    LogPlayer(pk ? L"PK 켜짐: 마을 안 선제공격은 좌클릭 락온 필요 · 공격받으면 자동 반격"
+                 : L"PK 꺼짐: 마을 안 선제공격 금지 · 공격한 상대는 자동 반격·락온 가능");
 }
 
 void WorldSociety::SelectNext()
@@ -2370,7 +2386,7 @@ void WorldSociety::Interact(char action)
     const int index = TownAt(player.position);
     if (index < 0)
     {
-        Log(L"거래는 마을의 청록색 거점 주변에서 가능합니다.");
+        LogPlayer(L"거래는 마을의 청록색 거점 주변에서 가능합니다.");
         return;
     }
     auto& town = towns[index];
@@ -2378,25 +2394,25 @@ void WorldSociety::Interact(char action)
     {
         if (!Sell(player, town))
         {
-            Log(L"판매할 부품이 없거나 시장의 자금이 부족합니다.");
+            LogPlayer(L"판매할 부품이 없거나 시장의 자금이 부족합니다.");
         }
     }
     else if (action == 't')
     {
         if (player.health >= player.maxHealth)
         {
-            Log(L"이미 체력이 가득합니다.");
+            LogPlayer(L"이미 체력이 가득합니다.");
         }
         else if (player.gold >= 10)
         {
             player.gold -= 10;
             town.gold += 10;
             player.health = player.maxHealth;
-            Log(L"정비소 치료 완료: 10 크레딧.");
+            LogPlayer(L"정비소 치료 완료: 10 크레딧.");
         }
         else
         {
-            Log(L"치료 비용 10 크레딧이 필요합니다. 마을에서 기다리면 천천히 회복합니다.");
+            LogPlayer(L"치료 비용 10 크레딧이 필요합니다. 마을에서 기다리면 천천히 회복합니다.");
         }
     }
 }

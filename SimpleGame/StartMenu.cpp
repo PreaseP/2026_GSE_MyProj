@@ -82,6 +82,20 @@ namespace
     }
 } // namespace
 
+int StartMenu::RowCount(Page page)
+{
+    return page == Page::Confirm ? 2 : page == Page::Pause ? 5 : 4;
+}
+
+float StartMenu::RowTop(Page page, int row)
+{
+    if (page == Page::NewSlots || page == Page::LoadSlots)
+    {
+        return 310 + row * 84.0f;
+    }
+    return MenuY + row * (page == Page::Pause ? 60.f : RowStep);
+}
+
 bool StartMenu::Enabled(int index) const
 {
     if (blocked)
@@ -148,7 +162,7 @@ void StartMenu::Move(int direction)
 {
     if (!blocked)
     {
-        const int count = page == Page::Confirm ? 2 : 4;
+        const int count = RowCount(page);
         selected = (selected + (direction < 0 ? count - 1 : 1)) % count;
     }
 }
@@ -172,10 +186,10 @@ int StartMenu::Hit(int x, int y, int width, int height) const
     {
         return -1;
     }
-    for (int row = 0; row < 4; ++row)
+    for (int row = 0; row < RowCount(page); ++row)
     {
         const bool slotPage = page == Page::NewSlots || page == Page::LoadSlots;
-        const float top = slotPage ? 310 + row * 84.0f : MenuY + row * RowStep;
+        const float top = RowTop(page, row);
         if (py >= top && py <= top + (slotPage && row < 3 ? 74 : RowHeight))
         {
             return row;
@@ -259,6 +273,11 @@ StartMenu::Action StartMenu::Activate()
     if (selected == 0)
     {
         return Action::Resume;
+    }
+    if (selected == 3)
+    {
+        ToggleDebugHud();
+        return Action::None;
     }
     return Confirm(selected == 1 ? Action::Save : selected == 2 ? Action::MainMenu : Action::Quit);
 }
@@ -395,13 +414,15 @@ void StartMenu::Draw(int width, int height, KoreanText& text, KoreanText& largeT
     const int focused = page == Page::Confirm ? returnSelected : selected;
     const bool slotPage = shown == Page::NewSlots || shown == Page::LoadSlots;
     const wchar_t* titleLabels[] = {L"새 게임", L"이어하기", L"불러오기", L"게임 종료"};
-    const wchar_t* pauseLabels[] = {L"게임 재개", L"저장", L"메인 메뉴 이동", L"게임 종료"};
-    for (int row = 0; row < 4; ++row)
+    const wchar_t* pauseLabels[] = {L"게임 재개", L"저장", L"메인 메뉴 이동",
+                                    debugHud ? L"디버그 UI   켜짐  [F3]" : L"디버그 UI   꺼짐  [F3]",
+                                    L"게임 종료"};
+    for (int row = 0; row < RowCount(shown); ++row)
     {
-        const float y = slotPage ? 310 + row * 84.0f : MenuY + row * RowStep;
+        const float y = RowTop(shown, row);
         const float rowHeight = slotPage && row < 3 ? 74 : RowHeight;
         const bool focus = row == focused, enabled = page == Page::Confirm || Enabled(row);
-        const Color accent = row == 3 ? pink : cyan;
+        const Color accent = row == RowCount(shown) - 1 ? pink : cyan;
         Rect(MenuX, y, MenuWidth, rowHeight, focus ? Color(.035f, .10f, .14f) : Color(.017f, .034f, .052f),
              enabled ? .95f : .55f);
         if (focus)
@@ -433,10 +454,10 @@ void StartMenu::Draw(int width, int height, KoreanText& text, KoreanText& largeT
             Label(894, 646, L"하나의 죽음, 하나의 생명.", muted);
         }
     }
-    for (int row = 0; row < 4; ++row)
+    for (int row = 0; row < RowCount(shown); ++row)
     {
         const bool enabled = page == Page::Confirm || Enabled(row);
-        const float y = slotPage ? 310 + row * 84.0f : MenuY + row * RowStep;
+        const float y = RowTop(shown, row);
         if (slotPage && row < 3)
         {
             const auto& slot = slots[row];

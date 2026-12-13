@@ -237,6 +237,11 @@ public:
     Position HomePosition(const Person& person) const;
     Position HuntingGround(int home) const;
     const std::deque<std::wstring>& Events() const;
+
+    const std::wstring* PlayerNotice() const
+    {
+        return time < noticeUntil ? &playerNotice : nullptr;
+    }
     Person& Player();
     const Person& Player() const;
     bool PK() const;
@@ -275,6 +280,9 @@ private:
     Position QuestClientPosition(int town) const;
     bool IsHostile(const Person& person) const;
     void Log(const std::wstring& text);
+    void LogPlayer(const std::wstring& text);
+    std::wstring playerNotice;
+    double noticeUntil = 0;
     bool Sell(Person& person, Town& town);
     bool Buy(Person& person, Town& town);
     void RefreshNews();

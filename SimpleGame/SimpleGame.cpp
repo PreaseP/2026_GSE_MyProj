@@ -253,6 +253,7 @@ namespace
             return ms;
         };
         renderer->Begin(world->CameraX(), world->CameraY(), world->Scale(), world->Daylight());
+        world->SetDebugHud(startMenu.DebugHud());
         world->Draw(*renderer);
         timing.collectMs = elapsed();
         renderer->Flush();
@@ -563,6 +564,11 @@ namespace
         }
         if (action != GLFW_PRESS || (mods & (GLFW_MOD_CONTROL | GLFW_MOD_ALT | GLFW_MOD_SUPER)))
         {
+            return;
+        }
+        if (key == GLFW_KEY_F3 && world && !world->CinematicActive())
+        {
+            startMenu.ToggleDebugHud();
             return;
         }
         if (world && !paused && world->CinematicActive())

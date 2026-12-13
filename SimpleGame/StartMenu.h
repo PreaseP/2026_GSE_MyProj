@@ -25,6 +25,16 @@ public:
     Action Back();
     void ShowTitle();
     void ShowPause();
+
+    bool DebugHud() const
+    {
+        return debugHud;
+    }
+
+    void ToggleDebugHud()
+    {
+        debugHud = !debugHud;
+    }
     void SetSlots(const std::array<SaveGame::Slot, SaveGame::SlotCount>& slots);
     void SetSaving(bool saving, bool blocked = false);
     int ChosenSlot() const;
@@ -40,6 +50,9 @@ private:
         Pause,
         Confirm
     };
+    static int RowCount(Page page);
+    static float RowTop(Page page, int row);
+    bool debugHud = false;
     bool Enabled(int index) const;
     int Hit(int x, int y, int width, int height) const;
     Action Confirm(Action action);
