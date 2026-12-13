@@ -188,9 +188,11 @@ namespace
             Check(repeated->primitives.size() < original->primitives.size(), "Floor materials not batched");
             const auto base = library.Get(profile->ground), roof = library.Get(profile->roof);
             Check(base && roof, "Incomplete building module set");
-            Check(base->maximum[1] <= profile->groundHeight + .001f &&
-                      repeated->maximum[1] <= profile->floorHeight + .001f,
-                  "Module height mismatch");
+            Check(Near(roof->minimum[1], 0.f) && roof->maximum[1] > .2f,
+                  "Roof must include a wall collar below the trim");
+            Check(Near(base->maximum[1], profile->groundHeight) &&
+                      Near(repeated->maximum[1], profile->floorHeight),
+                  "Wall module does not reach its roof seam");
             for (const auto& module : {base, repeated, roof})
             {
                 Check(module->nodes.size() == 1 && module->skins.empty() && module->clips.empty(),

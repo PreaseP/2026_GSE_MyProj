@@ -51,7 +51,6 @@ namespace
                           {center.x + bx * inner, center.y + by * inner, 1}, color);
         }
     }
-    constexpr double SingleStoryHeight = 60;
 
     void DrawStoryGirl(Renderer& renderer, WorldSociety::Position p, double time)
     {
@@ -199,15 +198,18 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
                     break;
                 }
             }
-            // Fill unused lots without changing housing ownership or the street grid.
-            const bool commercial = !residence && !townHub && (district >= 0 || i != j);
-            const bool taller = commercial && (buildingSeed >> 16) % 3 == 0;
+            // Rotate a low/mid/high mix per block. The renderer stacks whole facade modules.
+            const unsigned corner = static_cast<unsigned>(i + 2 * j);
+            const unsigned rank = corner ^ static_cast<unsigned>((seed >> 29) & 3);
+            const bool tower = district >= 0 && !townHub && (seed >> 37) % 3 == 0;
+            const double heights[] = {60, 100, (seed & 1) ? 60.0 : 100.0, tower ? 192.0 : 146.0};
+            const double targetHeight = townHub ? (j == 0 ? 60.0 : 100.0) : heights[rank];
             const double w = residence ? 90 : 76 + static_cast<int>(buildingSeed % 28);
             const double d = residence ? 84 : 72 + static_cast<int>((buildingSeed >> 8) % 32);
             const float tone = static_cast<float>((buildingSeed >> 24) % 8) * .006f;
-            auto& building = scene.Spawn<BuildingActor>(cached.Id(), w, d, taller ? 96.0 : SingleStoryHeight,
-                                                        Color(.065f + tone, .10f + tone, .14f + tone),
-                                                        buildingSeed % 2 ? cyan : pink, buildingSeed, taller);
+            auto& building = scene.Spawn<BuildingActor>(
+                cached.Id(), w, d, targetHeight, Color(.065f + tone, .10f + tone, .14f + tone),
+                buildingSeed % 2 ? cyan : pink, buildingSeed, targetHeight >= 100);
             building.SetLocalPosition(lot);
             building.UseBuildingAsset(residence ? "housing" : "buildings", static_cast<size_t>(buildingSeed),
                                       residence && residence->entrance.y > residence->position.y + d);
