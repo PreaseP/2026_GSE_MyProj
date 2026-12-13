@@ -215,7 +215,8 @@ void CompanionDroneActor::OnDraw(RenderContext& context) const
 {
     auto& r = context.renderer;
     const Point p = WorldPosition();
-    const double hover = p.z + 36 + std::sin(time * 3) * 3;
+    const double wake = context.world.DroneWake();
+    const double hover = p.z + 1 + wake * (35 + std::sin(time * 3) * 3);
     const Color cyan(.10f, .88f, .95f);
     const double dx = trailEnd.x - p.x, dy = trailEnd.y - p.y;
     const double length = std::hypot(dx, dy);

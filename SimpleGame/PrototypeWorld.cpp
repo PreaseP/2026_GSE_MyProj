@@ -63,7 +63,7 @@ namespace
         }
     }
 
-    void PlayAlleyCue()
+    void PlayCue(int kind = 0)
     {
         struct Wave
         {
@@ -91,7 +91,30 @@ namespace
             }
             return sound;
         }();
-        PlaySoundW(reinterpret_cast<LPCWSTR>(&cue), nullptr,
+        static const Wave heart = []() -> Wave
+        {
+            Wave sound{};
+            for (int i = 0; i < AlleyCueSampleCount; ++i)
+            {
+                const double t = i / 16000.0;
+                const double u = t < .13 ? t : t - .13;
+                sound.samples[i] = static_cast<std::int16_t>(10500 * std::sin(430 * u) * std::exp(-33 * u));
+            }
+            return sound;
+        }();
+        static const Wave boot = []() -> Wave
+        {
+            Wave sound{};
+            for (int i = 0; i < AlleyCueSampleCount; ++i)
+            {
+                const double t = i / 16000.0;
+                sound.samples[i] = static_cast<std::int16_t>(
+                    3200 * std::sin(3.14159 * i / AlleyCueSampleCount) * std::sin(3100 * t + 5600 * t * t));
+            }
+            return sound;
+        }();
+        const auto& selected = kind == 1 ? heart : kind == 2 ? boot : cue;
+        PlaySoundW(reinterpret_cast<LPCWSTR>(&selected), nullptr,
                    SND_MEMORY | SND_ASYNC | SND_NODEFAULT | SND_NOSTOP);
     }
 } // namespace
@@ -420,7 +443,10 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
     }
     if (cinematicFrame)
     {
-        society.Update(dt, false);
+        if (!IntroActive())
+        {
+            society.Update(dt, false);
+        }
         return;
     }
     if (quests.EndingComplete())
@@ -490,7 +516,7 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
         if (before == QuestJournal::StoryPhase::ReturnHome &&
             quests.Data().story == QuestJournal::StoryPhase::FollowSound)
         {
-            PlayAlleyCue();
+            PlayCue();
         }
     }
     else if (area == Interior::Area::Passage && society.Player().alive)
@@ -970,6 +996,60 @@ void PrototypeWorld::Zoom(float delta)
     zoom = (std::max)(.65f, (std::min)(1.8f, zoom + delta));
 }
 
+void PrototypeWorld::StartIntro()
+{
+    if (quests.Data().story != QuestJournal::StoryPhase::Awakening || CinematicActive())
+    {
+        return;
+    }
+    // The opening slot resumes after the record even if the intro is skipped.
+    quests.AdvanceOpening();
+    quests.AdvanceOpening();
+    cinematic = Cinematic::Intro;
+    cinematicTime = skipHeld = 0;
+    UpdateCinematic(0);
+    PlayCue(1);
+}
+
+const std::wstring& PrototypeWorld::IntroLine() const
+{
+    static const std::wstring lines[] = {L"숨이 멎던 순간이… 기억나.",
+                                         L"돌아오면 다른 사람이 되는 거 아니었어?",
+                                         L"이름도, 얼굴도… 왜 난 그대로지?"};
+    return lines[static_cast<int>((cinematicTime - IntroSpeech) / LineDuration)];
+}
+
+size_t PrototypeWorld::IntroVisible() const
+{
+    const float elapsed = std::fmod(cinematicTime - IntroSpeech, LineDuration);
+    return (std::min)(IntroLine().size(), static_cast<size_t>(elapsed * 18));
+}
+
+void PrototypeWorld::IntroInput(float dt, bool held, bool click)
+{
+    if (!IntroActive())
+    {
+        return;
+    }
+    if (click)
+    {
+        if (cinematicTime >= IntroSpeech && cinematicTime < TitleStart)
+        {
+            const int line = static_cast<int>((cinematicTime - IntroSpeech) / LineDuration);
+            const float start = IntroSpeech + line * LineDuration;
+            cinematicTime = start + (IntroVisible() < IntroLine().size() ? (IntroLine().size() + 1) / 18.f
+                                                                         : LineDuration);
+        }
+        return;
+    }
+    skipHeld = held ? skipHeld + dt : 0;
+}
+
+float PrototypeWorld::DroneWake() const
+{
+    return IntroActive() ? (std::max)(0.f, (std::min)(1.f, (cinematicTime - 7) / 2)) : 1.f;
+}
+
 bool PrototypeWorld::CinematicActive() const
 {
     return cinematic != Cinematic::None;
@@ -986,7 +1066,35 @@ void PrototypeWorld::FinishCinematic()
 void PrototypeWorld::UpdateCinematic(float dt)
 {
     constexpr float travel = 1.65f, hold = 1.9f;
+    const float previous = cinematicTime;
     cinematicTime += dt;
+    if (IntroActive())
+    {
+        if (skipHeld >= .8f || cinematicTime >= IntroEnd)
+        {
+            FinishCinematic();
+            return;
+        }
+        for (float beat : {.84f, 2.1f, 4.f, 7.f})
+        {
+            if (previous < beat && cinematicTime >= beat)
+            {
+                PlayCue(beat < 4 ? 1 : 2);
+            }
+        }
+        const auto ease = [](float value)
+        {
+            const float v = (std::max)(0.f, (std::min)(1.f, value));
+            return v * v * (3 - 2 * v);
+        };
+        const float reveal = ease((cinematicTime - TitleStart) / 2.8f);
+        const float back = ease((cinematicTime - 24.5f) / 2.5f);
+        const float pan = reveal * (1 - back);
+        cameraX = PlayerX() + 84 * pan;
+        cameraY = PlayerY() + 84 * pan;
+        cinematicZoom = zoom + (1 - back) * (2.05f - zoom - 1.22f * reveal);
+        return;
+    }
     if (cinematic == Cinematic::Hospital ? cinematicTime >= 2.4f : cinematicTime >= 2 * travel + hold)
     {
         FinishCinematic();
@@ -1134,6 +1242,17 @@ void PrototypeWorld::Draw(Renderer& renderer) const
     RenderContext context{renderer, *this};
     scene.Draw(context, RenderLayer::World);
     DrawBursts(renderer);
+    if (IntroActive() && cinematicTime >= 6 && cinematicTime < IntroSpeech)
+    {
+        const double remaining = (IntroSpeech - cinematicTime) / 3;
+        for (int i = 0; i < 42; ++i)
+        {
+            const double a = i * 2.4 + cinematicTime * 2;
+            const double radius = remaining * (25 + i % 9 * 6);
+            renderer.Box(PlayerX() + radius * std::cos(a), PlayerY() + radius * std::sin(a),
+                         16 + remaining * (i % 13 * 5 - 12), 1.1, 1.1, 2.6, Color(.2f, .9f, 1).Glow(2));
+        }
+    }
     if (Indoors())
     {
         if (area == Interior::Area::Passage && !quests.PassageOpen())

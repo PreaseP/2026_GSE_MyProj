@@ -211,6 +211,7 @@ namespace
                       << monsters << u8"기\n";
             if (action == StartMenu::Action::NewGame)
             {
+                world->StartIntro();
                 BeginSave(false); // Explicit new-game selection creates/replaces the chosen slot.
             }
         }
@@ -336,6 +337,10 @@ namespace
                 world->Interaction().CancelMovement();
             }
             const bool wasModal = world->Interaction().Modal();
+            if (world->IntroActive())
+            {
+                world->IntroInput(dt, glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS, false);
+            }
             const bool wasCinematic = world->CinematicActive();
             world->Update(dt, horizontal, vertical, keys[' '], renderer->Width(), renderer->Height());
             if (world->Interaction().Modal() != wasModal || world->CinematicActive() != wasCinematic)
@@ -562,6 +567,10 @@ namespace
         }
         if (world && !paused && world->CinematicActive())
         {
+            if (world->IntroActive())
+            {
+                return;
+            }
             if (mapped == 13 || mapped == 27 || mapped == ' ')
             {
                 world->FinishCinematic();
@@ -620,6 +629,10 @@ namespace
         if ((!world || paused) && button == GLFW_MOUSE_BUTTON_LEFT)
         {
             HandleMenuAction(startMenu.Click(x, y, renderer->Width(), renderer->Height()));
+        }
+        else if (world && !paused && world->IntroActive() && button == GLFW_MOUSE_BUTTON_LEFT)
+        {
+            world->IntroInput(0, false, true);
         }
         else if (world && !paused && !world->CinematicActive())
         {

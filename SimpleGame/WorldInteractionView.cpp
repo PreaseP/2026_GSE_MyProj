@@ -240,51 +240,10 @@ namespace
     }
 } // namespace
 
-void WorldInteraction::DrawEncounter(KoreanText& font, const PrototypeWorld& world, int width,
-                                     int height) const
+static void SpeechBubble(KoreanText& font, int width, int height, ScreenPoint anchor,
+                         const std::wstring& body, size_t visible, const wchar_t* prompt)
 {
-    if (width < 64 || height < 120)
-    {
-        return;
-    }
-    const bool story = StoryDialogue();
-    if (story)
-    {
-        Letterbox(width, height, StoryBarFraction);
-    }
-
-    const auto& line = encounterLines[dialogueLine];
-    WorldSociety::Position position{world.PlayerX(), world.PlayerY()};
-    if (line.speaker == Speaker::Girl)
-    {
-        const auto girl = world.Indoors() ? Object::FarewellGirl : Object::Girl;
-        position = world.Quests().ObjectPosition(world.Society(), girl);
-    }
-    else if (line.speaker == Speaker::Mayor)
-    {
-        const auto mayor = targetObject == Object::MemorialMayor ? Object::MemorialMayor : Object::Mayor;
-        position = world.Quests().ObjectPosition(world.Society(), mayor);
-    }
-    const auto anchor = InteractionGeometry::Project(position.x, position.y, 43, world.CameraX(),
-                                                     world.CameraY(), world.Scale(), width, height);
-    const size_t visible = VisibleDialogueCharacters();
-    const std::wstring body = line.text;
     const bool complete = visible == body.size();
-    const wchar_t* prompt = L"클릭  ▸";
-    if (dialogueLine + 1 == encounterLines.size())
-    {
-        const auto phase = world.Quests().Data().story;
-        using Phase = QuestJournal::StoryPhase;
-        prompt = targetObject == Object::MemorialMayor ? L"대화를 마친다  ▸"
-                 : phase == Phase::ShutdownDecided     ? L"작별을 고한다  ▸"
-                 : phase == Phase::ChamberExamined     ? L"시장의 결심을 확인한다  ▸"
-                 : phase == Phase::MayorReturned       ? L"소녀의 이야기를 듣는다  ▸"
-                 : targetObject == Object::Mayor       ? L"물러서지 않는다  ▸"
-                 : phase == Phase::ResearchReport      ? L"수신 기록 확인  ▸"
-                 : phase == Phase::ReportTrace         ? L"중계 기록 확인  ▸"
-                                                       : L"함께 조사하겠다고 답한다  ▸";
-    }
-
     constexpr int margin = 10, padding = 14, lineHeight = 21, tail = 11;
     const int available = (std::min)(336, width - 2 * (margin + padding));
     const auto lines = Wrap(font, body, available);
@@ -342,6 +301,53 @@ void WorldInteraction::DrawEncounter(KoreanText& font, const PrototypeWorld& wor
         font.Draw(static_cast<int>(x + boxWidth) - padding - font.MeasureWidth(footer),
                   static_cast<int>(y + boxHeight) - 11, height, footer, Color(.26f, .30f, .36f));
     }
+}
+
+void WorldInteraction::DrawEncounter(KoreanText& font, const PrototypeWorld& world, int width,
+                                     int height) const
+{
+    if (width < 64 || height < 120)
+    {
+        return;
+    }
+    const bool story = StoryDialogue();
+    if (story)
+    {
+        Letterbox(width, height, StoryBarFraction);
+    }
+
+    const auto& line = encounterLines[dialogueLine];
+    WorldSociety::Position position{world.PlayerX(), world.PlayerY()};
+    if (line.speaker == Speaker::Girl)
+    {
+        const auto girl = world.Indoors() ? Object::FarewellGirl : Object::Girl;
+        position = world.Quests().ObjectPosition(world.Society(), girl);
+    }
+    else if (line.speaker == Speaker::Mayor)
+    {
+        const auto mayor = targetObject == Object::MemorialMayor ? Object::MemorialMayor : Object::Mayor;
+        position = world.Quests().ObjectPosition(world.Society(), mayor);
+    }
+    const auto anchor = InteractionGeometry::Project(position.x, position.y, 43, world.CameraX(),
+                                                     world.CameraY(), world.Scale(), width, height);
+    const size_t visible = VisibleDialogueCharacters();
+    const std::wstring body = line.text;
+    const wchar_t* prompt = L"클릭  ▸";
+    if (dialogueLine + 1 == encounterLines.size())
+    {
+        const auto phase = world.Quests().Data().story;
+        using Phase = QuestJournal::StoryPhase;
+        prompt = targetObject == Object::MemorialMayor ? L"대화를 마친다  ▸"
+                 : phase == Phase::ShutdownDecided     ? L"작별을 고한다  ▸"
+                 : phase == Phase::ChamberExamined     ? L"시장의 결심을 확인한다  ▸"
+                 : phase == Phase::MayorReturned       ? L"소녀의 이야기를 듣는다  ▸"
+                 : targetObject == Object::Mayor       ? L"물러서지 않는다  ▸"
+                 : phase == Phase::ResearchReport      ? L"수신 기록 확인  ▸"
+                 : phase == Phase::ReportTrace         ? L"중계 기록 확인  ▸"
+                                                       : L"함께 조사하겠다고 답한다  ▸";
+    }
+
+    SpeechBubble(font, width, height, anchor, body, visible, prompt);
 }
 
 void PrototypeWorld::DrawCombatOverlay(KoreanText& font, int width, int height) const
@@ -892,6 +898,75 @@ void PrototypeWorld::DrawCinematic(Renderer& renderer, KoreanText& font) const
 {
     const int width = renderer.Width(), height = renderer.Height();
     BeginScreenOverlay(width, height);
+    if (IntroActive())
+    {
+        const double t = cinematicTime;
+        const auto center = [&](const std::wstring& value, int y, Color color)
+        {
+            const auto text = Fit(font, value, (std::max)(1, width - 32));
+            font.Draw((width - font.MeasureWidth(text)) / 2, y, height, text, color);
+        };
+        const Color black(0, 0, 0);
+        if (t < 6.6)
+        {
+            Rect(0, 0, width, height, black);
+            if (t < 4)
+            {
+                const double beat = t < .84 ? t : t < 2.1 ? t - .84 : t - 2.1;
+                const double pulse = beat < .28 ? std::sin(beat * 22.44) * 22 : 0;
+                Rect(width * .5 - 110, height * .5, 220, 1, TargetColor * .55f);
+                Rect(width * .5 - 1, height * .5 - std::abs(pulse), 2, std::abs(pulse) * 2, TargetColor);
+                if (t > 2.4)
+                {
+                    center(L"분명, 내 심장이 멎었다.", height / 2 + 48, TextColor);
+                }
+            }
+            else
+            {
+                const wchar_t* logs[] = {L"도시 프로젝트   /   복귀 기록", L"사망 확인",
+                                         L"동일 신원으로 복귀 완료"};
+                for (int i = 0; i < 3; ++i)
+                {
+                    if (t >= 4 + i * .7)
+                    {
+                        center(logs[i], height / 2 - 38 + i * 38, i == 0 ? Muted : Cyan);
+                    }
+                }
+                if (t > 6.35)
+                {
+                    for (int i = 0; i < 6; ++i)
+                    {
+                        Rect(width * .15, height * (.25 + .09 * i), width * .7, 2, Cyan, .32f);
+                    }
+                }
+            }
+        }
+        else if (t < 7.6)
+        {
+            Rect(0, 0, width, height, Color(.82f, .96f, 1), static_cast<float>((7.6 - t) * .78));
+        }
+        Letterbox(width, height);
+        if (t >= IntroSpeech && t < TitleStart && width >= 64 && height >= 120)
+        {
+            const auto& body = IntroLine();
+            const auto visible = IntroVisible();
+            const auto anchor = InteractionGeometry::Project(PlayerX(), PlayerY(), 43, CameraX(), CameraY(),
+                                                             Scale(), width, height);
+            SpeechBubble(font, width, height, anchor, body, visible, L"클릭  ▸");
+        }
+        if (t >= TitleStart)
+        {
+            const float fade = static_cast<float>((std::min)(1.0, (std::min)(t - TitleStart, IntroEnd - t)));
+            Rect(0, height * .5 - 52, width, 104, black, fade * .7f);
+            center(L"전 승 의 도 시", height / 2, TextColor * fade);
+            center(L"새벽 정비촌", height / 2 + 31, Cyan * fade);
+        }
+        font.Draw(24, static_cast<int>(height * .05) + 6, height, L"Esc 길게 눌러 건너뛰기", Muted);
+        Rect(24, height * .05 + 12, 176, 2, Muted * .4f);
+        Rect(24, height * .05 + 12, 176 * skipHeld / .8f, 2, Cyan);
+        EndScreenOverlay();
+        return;
+    }
     const bool homecoming = cinematic == Cinematic::Homecoming;
     if (homecoming)
     {

@@ -35,6 +35,15 @@ public:
     bool FireAtMayor(float range, float damage);
     bool CinematicActive() const;
     void FinishCinematic();
+    void StartIntro();
+    void IntroInput(float dt, bool held, bool click);
+
+    bool IntroActive() const
+    {
+        return cinematic == Cinematic::Intro;
+    }
+
+    float DroneWake() const;
     void DrawCinematic(Renderer& renderer, KoreanText& text) const;
 
     Interior::Area CurrentArea() const
@@ -275,11 +284,16 @@ private:
     enum class Cinematic
     {
         None,
+        Intro,
         Homecoming,
         Hospital
     };
     Cinematic cinematic = Cinematic::None;
     float cinematicTime = 0;
+    float skipHeld = 0;
+    const std::wstring& IntroLine() const;
+    size_t IntroVisible() const;
+    static constexpr float IntroSpeech = 9, LineDuration = 4, TitleStart = 21, IntroEnd = 27;
     bool homecomingSeen = false;
     bool showChunks = false;
     std::uint64_t worldSeed = 0;
