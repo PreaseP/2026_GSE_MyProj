@@ -124,4 +124,35 @@ void SaveGame::Restore(const Snapshot& snapshot, PrototypeWorld& world, int widt
         weapons.front()->cooldown = snapshot.attackCooldown;
     }
     world.Update(0, 0, 0, false, width, height);
+    // Older saves may stand on a formerly vacant lot. Resolve only after streaming collision data.
+    const double radius = Interior::PlayerRadius;
+    if (!world.Indoors() && world.Blocked(position.x, position.y, radius))
+    {
+        auto safe = position;
+        double best = 384;
+        for (const auto& box : world.obstacles)
+        {
+            if (position.x < box.left - radius || position.x > box.right + radius ||
+                position.y < box.top - radius || position.y > box.bottom + radius)
+            {
+                continue;
+            }
+            const Society::Position exits[] = {{box.left - radius - 1, position.y},
+                                               {box.right + radius + 1, position.y},
+                                               {position.x, box.top - radius - 1},
+                                               {position.x, box.bottom + radius + 1}};
+            for (const auto exitPoint : exits)
+            {
+                const double distance = Society::Distance(position, exitPoint);
+                if (distance < best && !world.Blocked(exitPoint.x, exitPoint.y, radius))
+                {
+                    best = distance;
+                    safe = exitPoint;
+                }
+            }
+        }
+        Require(best < 384);
+        world.society.Player().position = world.society.Player().previousPosition = safe;
+        world.SetInterior(Interior::Area::Outside, safe);
+    }
 }

@@ -157,14 +157,10 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
                         return key == Key{x, y};
                     });
     const bool plaza = townHub || (district < 0 && seed % 7 == 0);
-    const auto passageGate = Interior::Passage().entrance;
-    const bool passageChunk = key == Key{static_cast<std::int64_t>(std::floor(passageGate.x / ChunkSize)),
-                                         static_cast<std::int64_t>(std::floor(passageGate.y / ChunkSize))};
     auto& root = scene.Spawn<Actor>(terrainRoot, "Chunk");
     root.SetLocalPosition(
         {static_cast<double>(key.first) * ChunkSize, static_cast<double>(key.second) * ChunkSize, 0});
-    // The hospital and the mayor's house add geometry to these two existing chunks.
-    const std::uint64_t layoutRevision = key == Key{0, 0} || (townHub && district == 2) ? 1 : 0;
+    constexpr std::uint64_t layoutRevision = 2;
     auto& cached = scene.Spawn<CachedGroupActor>(
         root.Id(), Renderer::MeshKey{worldSeed, key.first, key.second, layoutRevision});
     auto& ground = scene.Spawn<GeometryActor>(cached.Id(), "Terrain");
@@ -181,7 +177,6 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
         for (int i = 0; i < 2; ++i)
         {
             const bool hospitalLot = key == Key{0, 0} && i == 0 && j == 0;
-            const bool mayorHome = townHub && district == 2 && i == 0 && j == 1;
             if (plaza && i == 0 && j == 0 && !hospitalLot)
             {
                 continue;
@@ -204,18 +199,15 @@ PrototypeWorld::Chunk PrototypeWorld::Generate(Key key)
                     break;
                 }
             }
-            // Keep the building behind the entrance lane and leave the other non-residential town lots open.
-            const bool entranceLot = (townHub || passageChunk) && i == 1 && j == 0;
-            if (!residence && !entranceLot && !hospitalLot && !mayorHome && (district >= 0 || i != j))
-            {
-                continue;
-            }
+            // Fill unused lots without changing housing ownership or the street grid.
+            const bool commercial = !residence && !townHub && (district >= 0 || i != j);
+            const bool taller = commercial && (buildingSeed >> 16) % 3 == 0;
             const double w = residence ? 90 : 76 + static_cast<int>(buildingSeed % 28);
             const double d = residence ? 84 : 72 + static_cast<int>((buildingSeed >> 8) % 32);
             const float tone = static_cast<float>((buildingSeed >> 24) % 8) * .006f;
-            auto& building = scene.Spawn<BuildingActor>(
-                cached.Id(), w, d, SingleStoryHeight, Color(.065f + tone, .10f + tone, .14f + tone),
-                buildingSeed % 2 ? cyan : pink, buildingSeed, false);
+            auto& building = scene.Spawn<BuildingActor>(cached.Id(), w, d, taller ? 96.0 : SingleStoryHeight,
+                                                        Color(.065f + tone, .10f + tone, .14f + tone),
+                                                        buildingSeed % 2 ? cyan : pink, buildingSeed, taller);
             building.SetLocalPosition(lot);
             building.UseBuildingAsset(residence ? "housing" : "buildings", static_cast<size_t>(buildingSeed),
                                       residence && residence->entrance.y > residence->position.y + d);
