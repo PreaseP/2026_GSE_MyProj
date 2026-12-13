@@ -841,6 +841,57 @@ void WorldInteraction::DrawBanner(KoreanText& font, int width, int height, const
     }
 }
 
+void PrototypeWorld::DrawMayorHud(KoreanText& font, int width, int height) const
+{
+    if (width < 160 || height < 180)
+    {
+        return;
+    }
+    const int w = (std::min)(540, width - 32), x = (width - w) / 2;
+    const Color background(.018f, .034f, .06f);
+    const bool exposed = mayorExposure > 0;
+    const Color status = exposed ? Yellow : Cyan;
+    const auto center = [&](int y, const std::wstring& value, Color color)
+    {
+        const auto text = Fit(font, value, w - 20);
+        font.Draw((width - font.MeasureWidth(text)) / 2, y, height, text, color);
+    };
+    Rect(x, 12, w, 87, background, .95f);
+    Rect(x, 12, 3, 87, status);
+    const auto hp = std::to_wstring(static_cast<int>(std::ceil(quests.Data().mayorHealth))) + L" / " +
+                    std::to_wstring(static_cast<int>(QuestJournal::MayorMaxHealth));
+    font.Draw(x + 14, 36, height, L"시장", TextColor);
+    font.Draw(x + w - 14 - font.MeasureWidth(hp), 36, height, hp, TextColor);
+    Rect(x + 14, 45, w - 28, 9, Color(.22f, .09f, .13f));
+    Rect(x + 14, 45, (w - 28) * quests.Data().mayorHealth / QuestJournal::MayorMaxHealth, 9, TargetColor);
+    for (int i = 1; i < 6; ++i)
+    {
+        Rect(x + 14 + (w - 28) * i / 6, 45, 2, 9, background);
+    }
+    if (exposed)
+    {
+        const int tenths = static_cast<int>(std::ceil(mayorExposure * 10));
+        center(80,
+               L"보호막 파괴  ·  피해 ×1.5  ·  " + std::to_wstring(tenths / 10) + L"." +
+                   std::to_wstring(tenths % 10) + L"초",
+               Yellow);
+        Rect(x + 14, 90, (w - 28) * mayorExposure / MayorExposureDuration, 3, Yellow);
+    }
+    else
+    {
+        center(80,
+               L"보호막 가동  ·  폭격을 중계기로 유도  " + std::to_wstring(DisabledMayorRelays()) + L" / 2",
+               Cyan);
+        if (mayorWarning > 0)
+        {
+            const auto color = MayorWarningColor();
+            Rect(x, 104, w, 34, background, .95f);
+            center(127, MayorAttackWarning(), color);
+            Rect(x, 138, w * mayorWarning / mayorWarningDuration, 3, color);
+        }
+    }
+}
+
 void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const PrototypeWorld& world) const
 {
     const int width = renderer.Width(), height = renderer.Height();
@@ -858,32 +909,39 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
         world.DrawCombatOverlay(font, width, height);
         const auto& journal = world.Quests();
         const auto area = world.CurrentArea();
-        const int panelWidth = (std::max)(1, (std::min)(440, width - 32));
-        const int left = width - panelWidth - 16;
-        const auto lines = Wrap(font, journal.Objective(world.Society(), area), panelWidth - 24);
-        const int rows = static_cast<int>((std::min)(lines.size(), size_t(5)));
-        const int panelHeight = (std::max)(88, 52 + 22 * rows);
-        Rect(left, 16, panelWidth, panelHeight, Color(.018f, .04f, .06f), .95f);
-        Border(left, 16, panelWidth, panelHeight, Cyan);
         const auto story = journal.Data().story;
-        const auto title =
-            journal.Data().combatLesson                       ? L"귀갓길 · 드론 전투"
-            : journal.Orienting()                             ? journal.OrientationTitle()
-            : story == QuestJournal::StoryPhase::ProjectEnded ? L"프로젝트 종료"
-            : story >= QuestJournal::StoryPhase::ShutdownDecided && area != Interior::Area::Inspection
-                ? L"프로젝트 중단"
-            : area == Interior::Area::Facility ? L"중앙 시설 · 시장과 대면"
-            : area != Interior::Area::Inspection && story >= QuestJournal::StoryPhase::InspectionComplete
-                ? L"정비 통로 · 중앙 시설"
-            : story >= QuestJournal::StoryPhase::ResearchComplete ? L"폐쇄된 점검 구역"
-            : story >= QuestJournal::StoryPhase::FirstLead        ? L"경계 연구촌 · 수신 기록"
-            : story >= QuestJournal::StoryPhase::Joined           ? L"첫 조사 · 끊긴 신호"
-            : story == QuestJournal::StoryPhase::Work             ? L"의뢰 · 드론 수리"
-                                                                  : L"프롤로그";
-        font.Draw(left + 12, 40, height, title, Cyan);
-        for (int row = 0; row < rows; ++row)
+        if (world.MayorFightActive())
         {
-            font.Draw(left + 12, 64 + row * 22, height, lines[row], TextColor);
+            world.DrawMayorHud(font, width, height);
+        }
+        else
+        {
+            const int panelWidth = (std::max)(1, (std::min)(440, width - 32));
+            const int left = width - panelWidth - 16;
+            const auto lines = Wrap(font, journal.Objective(world.Society(), area), panelWidth - 24);
+            const int rows = static_cast<int>((std::min)(lines.size(), size_t(5)));
+            const int panelHeight = (std::max)(88, 52 + 22 * rows);
+            Rect(left, 16, panelWidth, panelHeight, Color(.018f, .04f, .06f), .95f);
+            Border(left, 16, panelWidth, panelHeight, Cyan);
+            const auto title =
+                journal.Data().combatLesson                       ? L"귀갓길 · 드론 전투"
+                : journal.Orienting()                             ? journal.OrientationTitle()
+                : story == QuestJournal::StoryPhase::ProjectEnded ? L"프로젝트 종료"
+                : story >= QuestJournal::StoryPhase::ShutdownDecided && area != Interior::Area::Inspection
+                    ? L"프로젝트 중단"
+                : area == Interior::Area::Facility ? L"중앙 시설 · 시장과 대면"
+                : area != Interior::Area::Inspection && story >= QuestJournal::StoryPhase::InspectionComplete
+                    ? L"정비 통로 · 중앙 시설"
+                : story >= QuestJournal::StoryPhase::ResearchComplete ? L"폐쇄된 점검 구역"
+                : story >= QuestJournal::StoryPhase::FirstLead        ? L"경계 연구촌 · 수신 기록"
+                : story >= QuestJournal::StoryPhase::Joined           ? L"첫 조사 · 끊긴 신호"
+                : story == QuestJournal::StoryPhase::Work             ? L"의뢰 · 드론 수리"
+                                                                      : L"프롤로그";
+            font.Draw(left + 12, 40, height, title, Cyan);
+            for (int row = 0; row < rows; ++row)
+            {
+                font.Draw(left + 12, 64 + row * 22, height, lines[row], TextColor);
+            }
         }
         WorldSociety::Position goal;
         const auto indoorObject = journal.InteriorObject(area);
@@ -1418,6 +1476,23 @@ void PrototypeWorld::DrawCinematic(Renderer& renderer, KoreanText& font) const
         font.Draw(24, static_cast<int>(height * .05) + 6, height, L"Esc 길게 눌러 건너뛰기", Muted);
         Rect(24, height * .05 + 12, 176, 2, Muted * .4f);
         Rect(24, height * .05 + 12, 176 * skipHeld / .8f, 2, Cyan);
+        EndScreenOverlay();
+        return;
+    }
+    if (cinematic == Cinematic::MayorEntrance || cinematic == Cinematic::MayorDefeat)
+    {
+        const bool entry = cinematic == Cinematic::MayorEntrance;
+        Letterbox(width, height, .15);
+        const auto line =
+            Fit(font,
+                entry ? L"시장  /  중앙 시설 방어 시스템 가동" : L"시장이 쓰러졌다. 코어의 진동이 잦아든다.",
+                (std::max)(1, width - 32));
+        const int y = static_cast<int>(height * .925);
+        const auto accent = entry ? Cyan : Yellow;
+        const double half = (width * .18) * IrisEase(cinematicTime / .65);
+        Rect(width * .5 - half, y - 20, half * 2, 2, accent);
+        font.Draw((width - font.MeasureWidth(line)) / 2, y + 7, height, line, TextColor);
+        font.Draw(20, static_cast<int>(height * .075) + 6, height, L"Esc  건너뛰기", Muted);
         EndScreenOverlay();
         return;
     }

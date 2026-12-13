@@ -14,7 +14,7 @@
 
 namespace
 {
-    constexpr float MayorAttackDelay = 1.25f, MayorExposureDuration = 6.0f, MayorDamageMultiplier = 1.5f;
+    constexpr float MayorAttackDelay = 1.25f, MayorDamageMultiplier = 1.5f;
     constexpr double OrbitalRadius = 32, BeamHalfWidth = 11;
     constexpr float ShockMovementWindow = .25f;
     constexpr double ShockMovementThreshold = 5;
@@ -371,7 +371,8 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
     {
         return;
     }
-    visualTime += dt;
+    // Slow only the finishing shot and its impact. Cutscene timing stays in real seconds.
+    visualTime += cinematic == Cinematic::MayorDefeat && cinematicTime < 1.f ? dt * .17f : dt;
     shake = 0;
     for (const auto& burst : bursts)
     {
@@ -490,6 +491,32 @@ void PrototypeWorld::Update(float dt, float horizontal, float vertical, bool run
     }
 }
 
+void PrototypeWorld::BeginMayorEntrance()
+{
+    if (!MayorFightActive() || CinematicActive())
+    {
+        return;
+    }
+    cinematic = Cinematic::MayorEntrance;
+    cinematicTime = 0;
+    cinematicZoom = zoom;
+}
+
+Color PrototypeWorld::MayorWarningColor() const
+{
+    switch (mayorAttack)
+    {
+        case MayorAttack::Orbital:
+            return Color(1, .21f, .25f);
+        case MayorAttack::Beam:
+            return Color(.83f, .39f, 1);
+        case MayorAttack::MoveShock:
+            return Color(1, .57f, .10f);
+        default:
+            return Color(.25f, .64f, 1);
+    }
+}
+
 bool PrototypeWorld::MayorFightActive() const
 {
     return area == Interior::Area::Facility &&
@@ -552,6 +579,9 @@ bool PrototypeWorld::FireAtMayor(float range, float damage)
     {
         SetMayorLock(false);
         mayorWarning = mayorImpactFlash = 0;
+        cinematic = Cinematic::MayorDefeat;
+        cinematicTime = 0;
+        cinematicZoom = zoom;
     }
     return true;
 }
@@ -566,6 +596,11 @@ bool PrototypeWorld::UpdateMayorFight(float dt)
     if (mayorExposure > 0)
     {
         mayorExposure = (std::max)(0.0f, mayorExposure - dt);
+        const double elapsed = MayorExposureDuration - mayorExposure;
+        if (elapsed < .26)
+        {
+            shake = 2.4 * (1 - elapsed / .26) * std::sin(105 * elapsed) / Scale();
+        }
         if (mayorExposure == 0)
         {
             disabledMayorRelays = 0;
@@ -647,6 +682,7 @@ bool PrototypeWorld::UpdateMayorFight(float dt)
             if (DisabledMayorRelays() == 2)
             {
                 mayorExposure = MayorExposureDuration;
+                mayorImpactFlash = 0;
             }
         }
         if (WorldSociety::Distance(player, mayorAttackTarget) <= OrbitalRadius)
@@ -1076,6 +1112,22 @@ void PrototypeWorld::UpdateCinematic(float dt)
         cinematicZoom = zoom + (1 - back) * (2.05f - zoom - .68f * reveal);
         return;
     }
+    if (cinematic == Cinematic::MayorEntrance || cinematic == Cinematic::MayorDefeat)
+    {
+        const float duration = cinematic == Cinematic::MayorEntrance ? 3.2f : 3.6f;
+        if (cinematicTime >= duration)
+        {
+            FinishCinematic();
+            return;
+        }
+        const float t = (std::min)(1.f, (std::min)(cinematicTime, duration - cinematicTime) / .85f);
+        const float focus = t * t * (3 - 2 * t);
+        const auto mayor = Interior::Mayor();
+        cameraX = PlayerX() + (mayor.x - 18 - PlayerX()) * focus;
+        cameraY = PlayerY() + (mayor.y - 18 - PlayerY()) * focus;
+        cinematicZoom = zoom + (2.35f - zoom) * focus;
+        return;
+    }
     if (RepairCallActive() || cinematic == Cinematic::Revival)
     {
         const float duration = RepairCallActive() ? CallEnd : RevivalEnd;
@@ -1372,14 +1424,44 @@ void PrototypeWorld::DrawMayorFight(Renderer& renderer) const
     const auto p = Interior::Mayor();
     if (MayorFightActive())
     {
-        const double fill = quests.Data().mayorHealth / QuestJournal::MayorMaxHealth;
-        renderer.Box(p.x - 19, p.y, 46, 38, 2, 3, Color(.18f, .09f, .13f));
-        renderer.Box(p.x - 19, p.y + 1, 46, 38 * fill, 2, 3, Color(1, .28f, .25f).Glow(.8f));
         const Color shield = Color(.25f, .88f, 1).Glow(1.7f);
         if (mayorExposure <= 0)
         {
             ActorDrawing::Ring(renderer, {p.x, p.y, 3}, 22, shield);
             ActorDrawing::Ring(renderer, {p.x, p.y, 38}, 20, shield);
+            // Broken arcs leave the mayor and the lock-on silhouette visible.
+            for (int i = 0; i < 12; ++i)
+            {
+                const double a = visualTime * .65 + i * .523598776;
+                const double x = p.x + 22 * std::cos(a), y = p.y + 22 * std::sin(a);
+                const double z = 5 + 12 * (1 + std::sin(visualTime * 3 + i));
+                renderer.Box(x - .5, y - .5, z, 1, 1, 8, shield);
+                const double b = a + .34;
+                DrawStrip(renderer, {x, y, z}, {p.x + 22 * std::cos(b), p.y + 22 * std::sin(b), z}, .6,
+                          shield);
+            }
+        }
+        else
+        {
+            const double age = MayorExposureDuration - mayorExposure;
+            if (age < .8)
+            {
+                const float fade = static_cast<float>(1 - age / .8);
+                DrawShockFront(renderer, {p.x, p.y, 0}, 22 + 86 * age, (shield * fade).Glow(2 * fade));
+                for (int i = 0; i < 32; ++i)
+                {
+                    const double a = i * 2.39996;
+                    const double radius = 21 + (45 + i % 6 * 13) * age;
+                    const double z = 6 + i % 8 * 4 + age * (48 + i % 5 * 10 - 135 * age);
+                    if (z <= 0)
+                    {
+                        continue;
+                    }
+                    const double x = p.x + radius * std::cos(a), y = p.y + radius * std::sin(a);
+                    renderer.Box(x, y, z, 2 * fade, 2 * fade, (4 + i % 5) * fade,
+                                 (shield * fade).Glow(3 * fade));
+                }
+            }
         }
         for (unsigned i = 0; i < sizeof(Interior::MayorRelays) / sizeof(Interior::MayorRelays[0]); ++i)
         {
@@ -1396,15 +1478,13 @@ void PrototypeWorld::DrawMayorFight(Renderer& renderer) const
         if (mayorWarning > 0 || mayorImpactFlash > 0)
         {
             const bool impact = mayorImpactFlash > 0;
-            const Color color = (mayorAttack == MayorAttack::Orbital     ? Color(1, .14f, .20f)
-                                 : mayorAttack == MayorAttack::Beam      ? Color(.83f, .32f, 1)
-                                 : mayorAttack == MayorAttack::MoveShock ? Color(1, .57f, .10f)
-                                                                         : Color(.18f, .50f, 1))
-                                    .Glow(impact ? 2.4f : 1.2f);
+            const Color color = MayorWarningColor().Glow(impact ? 2.4f : 1.2f);
             if (mayorAttack == MayorAttack::Beam)
             {
                 DrawStrip(renderer, {p.x, p.y, 1.2}, {mayorAttackTarget.x, mayorAttackTarget.y, 1.2},
                           BeamHalfWidth, color * (impact ? 1.0f : .38f));
+                DrawStrip(renderer, {p.x, p.y, 1.6}, {mayorAttackTarget.x, mayorAttackTarget.y, 1.6},
+                          impact ? 3 : 1, color.Glow(2));
             }
             else
             {
@@ -1414,6 +1494,15 @@ void PrototypeWorld::DrawMayorFight(Renderer& renderer) const
                 if (orbital)
                 {
                     ActorDrawing::Ring(renderer, center, OrbitalRadius, color);
+                    if (impact)
+                    {
+                        renderer.Box(center.x - 3, center.y - 3, 1, 6, 6, 95, color.Glow(3));
+                    }
+                    else
+                    {
+                        DrawShockFront(renderer, center, OrbitalRadius * mayorWarning / mayorWarningDuration,
+                                       color);
+                    }
                     const double extent = OrbitalRadius * (impact ? 1 : mayorWarning / mayorWarningDuration);
                     renderer.Quad({center.x - extent, center.y, 1}, {center.x, center.y - extent, 1},
                                   {center.x + extent, center.y, 1}, {center.x, center.y + extent, 1},
@@ -1427,6 +1516,10 @@ void PrototypeWorld::DrawMayorFight(Renderer& renderer) const
                     const double radius = std::hypot(farX, farY);
                     const double progress = impact ? 1 : 1 - mayorWarning / mayorWarningDuration;
                     DrawShockFront(renderer, center, radius * progress, color);
+                    if (progress > .08)
+                    {
+                        DrawShockFront(renderer, center, radius * (progress - .08), color * .52f);
+                    }
                 }
             }
         }

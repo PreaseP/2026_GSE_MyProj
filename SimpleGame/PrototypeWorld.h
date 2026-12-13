@@ -27,6 +27,8 @@ public:
     bool UseInteriorDoor();
     Interior::Area DoorInReach() const;
     bool MayorFightActive() const;
+    void BeginMayorEntrance();
+    void DrawMayorHud(KoreanText& font, int width, int height) const;
     bool MayorLocked() const;
     float MayorExposure() const;
     int DisabledMayorRelays() const;
@@ -281,6 +283,8 @@ private:
     unsigned disabledMayorRelays = 0;
     float mayorExposure = 0, mayorAttackDelay = 0, mayorWarning = 0, mayorWarningDuration = 0;
     float mayorImpactFlash = 0;
+    static constexpr float MayorExposureDuration = 6.f;
+    Color MayorWarningColor() const;
     double mayorShockMovement = 0;
     WorldSociety::Position mayorAttackTarget, mayorLastPlayer;
 
@@ -306,6 +310,8 @@ private:
     {
         None,
         Intro,
+        MayorEntrance,
+        MayorDefeat,
         Revival,
         RepairCall,
         Homecoming,

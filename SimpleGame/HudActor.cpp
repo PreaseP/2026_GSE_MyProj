@@ -39,6 +39,19 @@ void HudActor::OnDraw(RenderContext& context) const
               << minute % 60 << L" " << period;
         cityClock = clock.str();
     }
+    if (world.MayorFightActive())
+    {
+        Text(20, renderer.Height() - 48,
+             L"내 HP " + std::to_wstring(static_cast<int>(std::ceil(player.health))) + L" / " +
+                 std::to_wstring(static_cast<int>(player.maxHealth)),
+             white);
+        Text(20, renderer.Height() - 22,
+             door == Interior::Area::Facility ? L"[E] 정비 통로로 돌아가기"
+             : world.MayorLocked()            ? L"드론 락온 중 · X 해제"
+                                              : L"시장 좌클릭 · 드론 락온",
+             cyan);
+        return;
+    }
     if (world.Indoors())
     {
         Text(20, 28,
@@ -68,27 +81,6 @@ void HudActor::OnDraw(RenderContext& context) const
                                                     : L"[E] 바깥으로 나가기",
                  cyan);
             Text(20, renderer.Height() - 36, L"WASD 이동 · Esc/Tab 메뉴", white);
-        }
-        if (world.MayorFightActive())
-        {
-            Text(20, 102,
-                 L"시장 HP " +
-                     std::to_wstring(static_cast<int>(std::ceil(world.Quests().Data().mayorHealth))) + L"/" +
-                     std::to_wstring(static_cast<int>(QuestJournal::MayorMaxHealth)) +
-                     (world.MayorLocked() ? L" · X 락온 해제" : L" · 좌클릭 락온"),
-                 gold);
-            Text(20, 126,
-                 L"내 HP " + std::to_wstring(static_cast<int>(std::ceil(player.health))) + L"/" +
-                     std::to_wstring(static_cast<int>(player.maxHealth)),
-                 white);
-            const float exposure = world.MayorExposure();
-            Text(20, 150,
-                 exposure > 0
-                     ? L"보호막 해제 · 받는 피해 ×1.5 · " +
-                           std::to_wstring(static_cast<int>(std::ceil(exposure))) + L"초"
-                     : L"보호막 가동 · 중계기 차단 " + std::to_wstring(world.DisabledMayorRelays()) + L"/2",
-                 exposure > 0 ? gold : cyan);
-            Text(20, 174, world.MayorAttackWarning(), gold);
         }
         return;
     }

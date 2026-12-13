@@ -1001,7 +1001,14 @@ void WorldInteraction::ConfirmEncounter(PrototypeWorld& world)
     if (confirmed)
     {
         ClosePanel(world.Society());
-        Notice(world.Quests().Message());
+        if (world.MayorFightActive())
+        {
+            world.BeginMayorEntrance();
+        }
+        else
+        {
+            Notice(world.Quests().Message());
+        }
     }
 }
 
