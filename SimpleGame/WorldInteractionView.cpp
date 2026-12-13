@@ -425,12 +425,146 @@ namespace
         OutlineAt(world, world.Society().RenderPosition(person), width, height, 40, color);
     }
 
+    // Clip each perpendicular bisector to the stretch where both towns are nearest.
+    // Parameter t measures screen pixels along the edge, anchored to the world midpoint.
+    void DrawOutskirts(KoreanText& font, const PrototypeWorld& world, int width, int height)
+    {
+        const auto& society = world.Society();
+        const auto& towns = society.Towns();
+        const auto player = society.Player().position;
+        const auto scale = world.Scale();
+        const auto center = InteractionGeometry::Project(player.x, player.y, 0, world.CameraX(),
+                                                         world.CameraY(), scale, width, height);
+        const Color violet(.73f, .58f, 1.f);
+        const int current = society.TownAt(player) < 0 ? society.NearestTown(player) : -1;
+        double closest = 185;
+        int first = -1, second = -1;
+        ScreenPoint labels[2]{};
+        glColor4f(violet.r, violet.g, violet.b, .78f);
+        glBegin(GL_QUADS);
+        for (size_t i = 0; i < towns.size(); ++i)
+        {
+            for (size_t j = i + 1; j < towns.size(); ++j)
+            {
+                const auto a = towns[i].position, b = towns[j].position;
+                const double mx = (a.x + b.x) * .5, my = (a.y + b.y) * .5;
+                const double dx = b.x - a.x, dy = b.y - a.y;
+                const double length = std::hypot(dx + dy, .5 * (dx - dy));
+                if (length < .001)
+                {
+                    continue;
+                }
+                const double tx = -(dy + dx) / length, ty = .5 * (dx - dy) / length;
+                const double nx = ty, ny = -tx;
+                const auto origin = InteractionGeometry::Project(mx, my, 0, world.CameraX(), world.CameraY(),
+                                                                 scale, width, height);
+                const double along = (center.x - origin.x) * tx + (center.y - origin.y) * ty;
+                const double across = (center.x - origin.x) * nx + (center.y - origin.y) * ny;
+                if (std::abs(across) > width + height)
+                {
+                    continue;
+                }
+                double lo = along - width - height, hi = along + width + height;
+                // |p-a|^2 <= |p-c|^2 becomes a linear constraint on t.
+                for (size_t k = 0; k < towns.size() && lo < hi; ++k)
+                {
+                    if (k == i || k == j)
+                    {
+                        continue;
+                    }
+                    const auto c = towns[k].position;
+                    const double x = c.x - a.x, y = c.y - a.y;
+                    const double slope = 2 * (dx * y - dy * x) / (length * scale);
+                    const double limit = x * (c.x - b.x) + y * (c.y - b.y);
+                    if (slope > 0)
+                    {
+                        hi = (std::min)(hi, limit / slope);
+                    }
+                    else if (slope < 0)
+                    {
+                        lo = (std::max)(lo, limit / slope);
+                    }
+                    else if (limit < 0)
+                    {
+                        hi = lo;
+                    }
+                }
+                if (hi - lo < 1)
+                {
+                    continue;
+                }
+                for (double t = std::floor(lo / 20) * 20; t < hi; t += 20)
+                {
+                    const double from = (std::max)(lo, t), to = (std::min)(hi, t + 11);
+                    if (from >= to)
+                    {
+                        continue;
+                    }
+                    const double x = origin.x + from * tx, y = origin.y + from * ty;
+                    if (x < -12 || x > width + 12 || y < -12 || y > height + 12)
+                    {
+                        continue;
+                    }
+                    const double ex = origin.x + to * tx, ey = origin.y + to * ty;
+                    glVertex2d(x - nx * .8, y - ny * .8);
+                    glVertex2d(x + nx * .8, y + ny * .8);
+                    glVertex2d(ex + nx * .8, ey + ny * .8);
+                    glVertex2d(ex - nx * .8, ey - ny * .8);
+                }
+                const double distance =
+                    std::hypot(across, (std::max)(0., (std::max)(lo - along, along - hi)));
+                if (distance >= closest || (current != static_cast<int>(i) && current != static_cast<int>(j)))
+                {
+                    continue;
+                }
+                for (int sign : {-1, 1})
+                {
+                    const double t = along + sign * 132;
+                    if (t < lo + 65 || t > hi - 65)
+                    {
+                        continue;
+                    }
+                    const double x = origin.x + t * tx, y = origin.y + t * ty;
+                    const double gap = 24 + 62 * std::abs(nx);
+                    if (x < 90 + gap * std::abs(nx) || x > width - 90 - gap * std::abs(nx) ||
+                        y < 155 + gap * std::abs(ny) || y > height - 105 - gap * std::abs(ny))
+                    {
+                        continue;
+                    }
+                    labels[0] = {x - nx * gap, y - ny * gap};
+                    labels[1] = {x + nx * gap, y + ny * gap};
+                    first = static_cast<int>(i);
+                    second = static_cast<int>(j);
+                    closest = distance;
+                    break;
+                }
+            }
+        }
+        glEnd();
+        if (first < 0)
+        {
+            return;
+        }
+
+        for (int side = 0; side < 2; ++side)
+        {
+            const int id = side ? second : first;
+            const auto text = towns[id].name + L" 외곽";
+            const int w = font.MeasureWidth(text);
+            const int x = static_cast<int>(labels[side].x) - w / 2, y = static_cast<int>(labels[side].y);
+            Rect(x - 8, y - 14, w + 16, 28, Color(.02f, .025f, .06f), .94f);
+            Border(x - 8, y - 14, w + 16, 28, id == current ? violet : Muted);
+            font.Draw(x, y + 6, height, text, id == current ? TextColor : violet);
+        }
+    }
+
     void DrawZoneEdge(KoreanText& font, const PrototypeWorld& world, int width, int height)
     {
         if (world.Indoors() || width < 360 || height < 300)
         {
             return;
         }
+        DrawOutskirts(font, world, width, height);
         const double edge = WorldSociety::TownHalfExtent;
         const auto player = world.Society().Player().position;
         for (const auto& town : world.Society().Towns())
