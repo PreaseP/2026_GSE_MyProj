@@ -316,6 +316,33 @@ namespace
         return lines;
     }
 
+    // Use fragments only. Waiting for a stable frame must never reveal the original log.
+    void DrawCorruptLog(KoreanText& font, int width, int height, int y, int row, double elapsed)
+    {
+        const wchar_t* fragments[] = {L"SYS  //  XX-XX   [ XXX ]", L"신호  XX  /  XX.XX",
+                                      L"XX - XXX  //  기록 X"};
+        auto text = Fit(font, fragments[row], (std::max)(1, width - 48));
+        const int tick = static_cast<int>(elapsed * 12);
+        const int seed = tick * 17 + row * 31;
+        for (size_t i = 0; i < text.size(); ++i)
+        {
+            if (text[i] == L'X' && (seed + i * 7) % 5 < 2)
+            {
+                text[i] = L"#/%X"[(seed + i) % 4];
+            }
+        }
+        const int length = font.MeasureWidth(text);
+        const bool tear = seed % 7 < 2;
+        const int x = (width - length) / 2 + (tear ? seed % 13 - 6 : 0);
+        if (tear)
+        {
+            font.Draw(x - 4, y + 1, height, text, Color(.65f, .06f, .26f));
+        }
+        font.Draw(x, y, height, text, tear ? Cyan : TextColor);
+        Rect(x + seed % 11 - 5, y - 14 + seed % 9, length, 2, Color(.01f, .02f, .04f), .95f);
+        Rect(x + length * .25, y - 6 + seed % 5, length * .48, 1, Cyan, .56f);
+    }
+
     void Icon(double x, double y, bool credits, double size = 26)
     {
         const Color color = credits ? Yellow : Cyan;
@@ -1109,13 +1136,12 @@ void PrototypeWorld::DrawCinematic(Renderer& renderer, KoreanText& font) const
             }
             else
             {
-                const wchar_t* logs[] = {L"도시 프로젝트   /   복귀 기록", L"사망 확인",
-                                         L"동일 신원으로 복귀 완료"};
                 for (int i = 0; i < 3; ++i)
                 {
-                    if (t >= 4 + i * .7)
+                    const double elapsed = t - 4 - i * .7;
+                    if (elapsed >= 0)
                     {
-                        center(logs[i], height / 2 - 38 + i * 38, i == 0 ? Muted : Cyan);
+                        DrawCorruptLog(font, width, height, height / 2 - 38 + i * 38, i, elapsed);
                     }
                 }
                 if (t > 6.35)
@@ -1164,9 +1190,7 @@ void PrototypeWorld::DrawCinematic(Renderer& renderer, KoreanText& font) const
             Eyelids(width, height, 1.65 * IrisEase((cinematicTime - 2.05) / 1.85), .08);
             if (cinematicTime >= .4f && cinematicTime < 2)
             {
-                const auto line =
-                    Fit(font, cinematicTime < 1.15f ? L"생체 신호 소실" : L"동일 신원 복귀 완료", width - 32);
-                font.Draw((width - font.MeasureWidth(line)) / 2, height / 2, height, line, Cyan);
+                DrawCorruptLog(font, width, height, height / 2, cinematicTime < 1.15f ? 1 : 2, cinematicTime);
             }
         }
         else

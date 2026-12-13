@@ -150,7 +150,7 @@ bool QuestJournal::Accept(WorldSociety& society, std::uint64_t client, bool clea
     message = L"가까이서 의뢰인과 대화해야 합니다.";
     if (state.story != StoryPhase::Work)
     {
-        message = L"J로 복귀 기록을 확인한 뒤 의뢰를 받을 수 있습니다.";
+        message = L"J로 단말을 확인한 뒤 의뢰를 받을 수 있습니다.";
         return false;
     }
     if (state.phase != Phase::Available || !NearClient(society, client, clear))
@@ -810,7 +810,7 @@ std::wstring QuestJournal::Objective(const WorldSociety& society, Interior::Area
         case StoryPhase::Awakening:
             return L"숨이 멎었던 순간이 기억난다. 눈을 뜨자 몸도 기억도 그대로였다. [J] 단말 열기";
         case StoryPhase::ReadRecord:
-            return L"도시 프로젝트 복귀 기록 · 본인 사망 확인, 동일 신원 복귀 완료. [J] 기록 닫기";
+            return L"SYS // XX-XX · 신호 XX · 기록 손상 [J] 닫기";
         case StoryPhase::ReturnHome:
             if (state.combatLesson)
             {

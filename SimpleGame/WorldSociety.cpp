@@ -1294,8 +1294,15 @@ void WorldSociety::Die(Person& victim, Person& killer)
             Log(victim.name + L" 사망");
             return;
         }
-        Log(killer.name + L" #" + std::to_wstring(killer.id) + L" → " + victim.name + L" #" +
-            std::to_wstring(victim.id) + L" 사망·자산 약탈. 소속 마을에서 즉시 부활합니다.");
+        if (victim.job == Job::Player)
+        {
+            Log(killer.name + L"에게 자산을 약탈당했습니다.");
+        }
+        else
+        {
+            Log(killer.name + L" #" + std::to_wstring(killer.id) + L" → " + victim.name + L" #" +
+                std::to_wstring(victim.id) + L" 사망·자산 약탈. 소속 마을에서 즉시 부활합니다.");
+        }
     }
     Revive(victim);
 }
@@ -1414,7 +1421,7 @@ void WorldSociety::Revive(Person& person, bool hospital)
         return;
     }
     ++respawns;
-    if (person.job != Job::Machine)
+    if (person.job != Job::Machine && person.job != Job::Player)
     {
         Log(person.name + L" #" + std::to_wstring(person.id) + L" 마을 부활 · 이름과 직업, 성장 유지");
     }

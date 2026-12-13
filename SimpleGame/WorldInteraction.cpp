@@ -469,7 +469,7 @@ void WorldInteraction::StartAction(PrototypeWorld& world)
                             {Speaker::Player,
                              L"수신기에 마지막 전송 기록이 남아 있어. 목적지는 폐쇄된 점검 구역이야."},
                             {Speaker::Girl,
-                             L"드론 기록의 시각과 같아. 그 구역에서 신호를 받던 장비를 찾을 수 있겠어."}};
+                             L"드론 기록의 시각과 같아. 그 구역에 도시 프로젝트와 연결된 장비가 있어."}};
                         break;
                     case QuestJournal::StoryPhase::ReportTrace:
                         encounterLines = {
@@ -480,7 +480,8 @@ void WorldInteraction::StartAction(PrototypeWorld& world)
                     default:
                         encounterLines = {
                             {Speaker::Player, L"괜찮아? 그 드론은 내가 살펴볼 수 있어."},
-                            {Speaker::Girl, L"잠깐, 내가 보여? …이 도시의 프로젝트는 위험해."},
+                            {Speaker::Girl,
+                             L"잠깐, 내가 보여? …다들 날 그냥 지나쳤는데."},
                             {Speaker::Girl,
                              L"같이 조사해 줄래? 우선 이 드론의 신호가 끊기기 전 거친 중계기부터 확인하자."}};
                         break;
