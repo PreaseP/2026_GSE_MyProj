@@ -476,7 +476,7 @@ namespace
         }
         assert(machine);
         const auto ground = society.HuntingGround(0);
-        machine->position = {ground.x + 60, ground.y};
+        machine->position = machine->destination = {ground.x + 60, ground.y};
         machine->health = machine->maxHealth = 1000;
         group.clear();
         for (std::uint64_t id = 2; id <= 4; ++id)

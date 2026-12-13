@@ -16,6 +16,8 @@ public:
     {
         double x = 32, y = 32;
     };
+
+    using CollisionTrace = std::function<bool(Position, Position, double)>;
     enum class Job
     {
         Hunter,
@@ -66,6 +68,10 @@ public:
     static constexpr double TownHalfExtent = 768;
     static constexpr double TownSpacing = 2688;
     static constexpr int MovementRouteVersion = 2;
+    static constexpr float MonsterWindup = .6f;
+    static constexpr double MonsterBeamRadius = 12;
+    static bool IsRangedMonster(MonsterKind kind);
+    static double MonsterAttackRange(MonsterKind kind);
 
     struct News
     {
@@ -83,6 +89,13 @@ public:
             int stage = 0;
             float stalled = 0;
             std::uint32_t recoveries = 0;
+        };
+
+        struct MonsterCombat
+        {
+            std::uint64_t target = 0, incarnation = 0;
+            float windup = 0;
+            Position aim;
         };
 
         std::uint64_t id = 0;
@@ -106,6 +119,7 @@ public:
         std::vector<News> news;
         NpcBehavior::State behavior;
         Movement movement;
+        MonsterCombat monsterCombat;
     };
 
     struct Town
@@ -134,7 +148,7 @@ public:
 
     void Reset(unsigned seed);
     void Update(float dt, bool playerOutside = true, float playerDefense = 0,
-                const std::function<bool(Position, Position)>& clearPlayerShot = {});
+                const CollisionTrace& trace = {});
     void RevivePlayer();
     void SetProjectEnded(bool ended);
     bool ProjectEnded() const;
@@ -218,12 +232,14 @@ private:
     friend class SaveGame;
     friend class QuestJournal;
     static constexpr float StepSeconds = .1f;
-    void Step(float dt, bool playerOutside, float playerDefense,
-              const std::function<bool(Position, Position)>& clearPlayerShot);
+    void Step(float dt, bool playerOutside, float playerDefense, const CollisionTrace& trace);
     TradeQuote InspectMerchant(std::uint64_t merchant) const;
-    void PlaceMonster(Person& monster);
+    void PlaceMonster(Person& monster, int preferredPreset = -1);
     void Decide(Person& person);
-    void Move(Person& person, Position target, float dt, bool trackProgress = true);
+    void Move(Person& person, Position target, float dt, bool trackProgress = true, double monsterSpeed = 42);
+    void UpdateMonster(Person& monster, Person* target, float dt, float playerDefense,
+                       const CollisionTrace& trace);
+    static Position CombatStreetTarget(Position target);
     void GatherWalkingNeighbors();
     Position WalkingStep(const Person& person, Position toward, double budget) const;
     bool CrowdDirection(const Person& person, double angle, Position& direction) const;

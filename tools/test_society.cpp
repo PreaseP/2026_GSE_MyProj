@@ -231,7 +231,8 @@ void CheckMachineAttack()
     auto& machine = const_cast<Society::Person&>(society.People()[31]);
     auto& target = const_cast<Society::Person&>(society.People()[1]);
     auto& offStreet = const_cast<Society::Person&>(society.People()[2]);
-    machine.position = society.HuntingGround(machine.home);
+    machine.position = machine.destination = society.HuntingGround(machine.home);
+    machine.monsterKind = Society::MonsterKind::Legged;
     const auto origin = machine.position;
     target.position = target.destination = {origin.x, origin.y + 110};
     offStreet.position = offStreet.destination = {origin.x + 50, origin.y + 50};
@@ -239,7 +240,7 @@ void CheckMachineAttack()
     target.actionTime = offStreet.actionTime = 10;
 
     // A closer resident outside the street must not block pursuit of the reachable resident.
-    for (int tick = 0; tick < 10; ++tick)
+    for (int tick = 0; tick < 20; ++tick)
     {
         society.Update(.1f);
     }
@@ -250,13 +251,14 @@ void CheckMachineAttack()
     target.position = target.destination = {10000, 10000};
     offStreet.position = offStreet.destination = {10200, 10000};
     machine.position = origin;
+    machine.monsterKind = Society::MonsterKind::Winged;
     auto& player = society.Player();
     player.position = {origin.x + 170, origin.y + 60};
-    const auto blocked = [](Society::Position, Society::Position)
+    const auto blocked = [](Society::Position, Society::Position, double)
     {
         return false;
     };
-    const auto clear = [](Society::Position, Society::Position)
+    const auto clear = [](Society::Position, Society::Position, double)
     {
         return true;
     };
@@ -267,6 +269,18 @@ void CheckMachineAttack()
     assert(machine.position.x > origin.x + 100);
     assert(player.health == player.maxHealth);
     society.Update(.1f, true, 0, clear);
+    assert(machine.monsterCombat.target == player.id && machine.monsterCombat.windup > 0);
+    assert(player.health == player.maxHealth);
+    player.position.y += 40;
+    for (int tick = 0; tick < 7; ++tick)
+    {
+        society.Update(.1f, true, 0, clear);
+    }
+    assert(machine.shotTime > 0 && player.health == player.maxHealth);
+    for (int tick = 0; tick < 22; ++tick)
+    {
+        society.Update(.1f, true, 0, clear);
+    }
     assert(player.health < player.maxHealth && machine.selfDefense > 0);
 }
 
@@ -297,10 +311,18 @@ void CheckPostEndingSociety()
     auto& player = society.Player();
     player.health = 1;
     auto& machine = const_cast<Society::Person&>(society.People()[31]);
-    machine.position = {player.position.x + 20, player.position.y};
+    machine.position = machine.destination = {player.position.x + 20, player.position.y};
+    machine.monsterKind = Society::MonsterKind::Legged;
     machine.cooldown = 0;
     const int gold = player.gold;
-    society.Update(.1f, true, 0, clear);
+    for (int tick = 0; tick < 8; ++tick)
+    {
+        society.Update(.1f, true, 0,
+                       [](Society::Position, Society::Position, double)
+                       {
+                           return true;
+                       });
+    }
     assert(!player.alive);
     const int respawns = society.Respawns();
     const Society::Position hospital{136, 70};

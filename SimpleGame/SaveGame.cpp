@@ -270,6 +270,11 @@ std::string SaveGame::Encode(const Snapshot& snapshot)
         if (p.job == Society::Job::Machine)
         {
             j["monsterKind"] = static_cast<int>(p.monsterKind);
+            const auto& combat = p.monsterCombat;
+            j["monsterCombat"] = {{"target", combat.target},
+                                  {"incarnation", combat.incarnation},
+                                  {"windup", combat.windup},
+                                  {"aim", Position(combat.aim)}};
         }
         j["activity"] = static_cast<int>(p.activity);
         j["position"] = Position(p.position);
@@ -529,6 +534,17 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
             {
                 legacyMonsters.push_back(s.people.size());
             }
+            if (row.contains("monsterCombat"))
+            {
+                const auto& saved = row.at("monsterCombat");
+                auto& combat = p.monsterCombat;
+                Scalar(saved.at("target"), combat.target);
+                Scalar(saved.at("incarnation"), combat.incarnation);
+                Scalar(saved.at("windup"), combat.windup);
+                combat.aim = ReadPosition(saved.at("aim"));
+                Require(combat.windup >= 0 && combat.windup <= Society::MonsterWindup &&
+                        (combat.target != 0 || combat.windup == 0));
+            }
         }
         p.activity = static_cast<Society::Activity>(activity);
         p.name = Wide(row.at("name"));
@@ -718,6 +734,8 @@ SaveGame::Snapshot SaveGame::Decode(const std::string& bytes)
     for (const auto& p : s.people)
     {
         Require(p.mailId == 0 || letterIds.count(p.mailId));
+        Require(p.monsterCombat.target == 0 ||
+                (p.monsterCombat.target != p.id && ids.count(p.monsterCombat.target)));
         Require((p.migrationTarget < 0) == (p.reservedHouse < 0));
         if (p.activity == Society::Activity::Migrate)
         {

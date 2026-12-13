@@ -83,6 +83,12 @@ namespace
                 assert(person.monsterKind == restoredPerson.monsterKind &&
                        person.name == restoredPerson.name);
                 assert(WorldSociety::Distance(person.destination, restoredPerson.destination) == 0);
+                const auto& combat = person.monsterCombat;
+                const auto& restoredCombat = restoredPerson.monsterCombat;
+                assert(combat.target == restoredCombat.target &&
+                       combat.incarnation == restoredCombat.incarnation &&
+                       combat.windup == restoredCombat.windup &&
+                       WorldSociety::Distance(combat.aim, restoredCombat.aim) == 0);
             }
             const auto& before = snapshot.society.People()[i].behavior;
             const auto& after = loaded.society.People()[i].behavior;
@@ -830,6 +836,7 @@ int main()
     for (auto& person : legacy["society"]["people"])
     {
         person.erase("monsterKind");
+        person.erase("monsterCombat");
         person.erase("selfDefense");
         person.erase("behavior");
         person.erase("movement");

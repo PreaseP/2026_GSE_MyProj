@@ -435,7 +435,35 @@ void WorldInteraction::Draw(Renderer& renderer, KoreanText& font, const Prototyp
             {
                 QuestMarker(world, Interior::Passage().entrance, 12, width, height);
             }
-            const auto client = world.Society().FindPerson(journal.Data().client);
+            const auto& society = world.Society();
+            const auto& player = society.Player();
+            for (const auto& monster : society.People())
+            {
+                if (!monster.alive || monster.job != WorldSociety::Job::Machine ||
+                    monster.monsterCombat.target != player.id ||
+                    monster.monsterCombat.incarnation != player.incarnation)
+                {
+                    continue;
+                }
+                const auto p = society.RenderPosition(monster);
+                const auto top = InteractionGeometry::Project(p.x, p.y, 82, world.CameraX(), world.CameraY(),
+                                                              world.Scale(), width, height);
+                if (top.x < 16 || top.x > width - 16 || top.y < 20 || top.y > height)
+                {
+                    continue;
+                }
+                const bool ranged = WorldSociety::IsRangedMonster(monster.monsterKind);
+                const wchar_t* label = monster.monsterCombat.windup > 0
+                                           ? (ranged ? L"조준 중" : L"근접 공격 예고")
+                                           : (ranged ? L"원거리 추격" : L"근접 추격");
+                const int labelWidth = font.MeasureWidth(label);
+                const int x = (std::max)(
+                    8, (std::min)(static_cast<int>(top.x) - labelWidth / 2, width - labelWidth - 8));
+                const int y = static_cast<int>(top.y);
+                Rect(x - 5, y - 18, labelWidth + 10, 23, Color(.09f, .025f, .035f), .94f);
+                font.Draw(x, y, height, label, monster.monsterCombat.windup > 0 ? Yellow : TargetColor);
+            }
+            const auto client = society.FindPerson(journal.Data().client);
             if (client && client->alive && journal.ClientMarker(client->id))
             {
                 QuestMarker(world, world.Society().RenderPosition(*client), 40, width, height);

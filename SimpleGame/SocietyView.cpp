@@ -23,6 +23,35 @@ namespace
                 return Color(.9f, .35f, .12f);
         }
     }
+
+    void DrawMonsterAttack(Renderer& renderer, const WorldSociety::Person& monster, Point position)
+    {
+        const bool impact = monster.shotTime > 0;
+        if (!impact && monster.monsterCombat.windup <= 0)
+        {
+            return;
+        }
+        const auto kind = monster.monsterKind;
+        if (!WorldSociety::IsRangedMonster(kind))
+        {
+            const Color pulse = impact ? Color(1, .27f, .14f).Glow(2) : Color(1, .46f, .14f).Glow(1.4f);
+            ActorDrawing::Ring(renderer, position, WorldSociety::MonsterAttackRange(kind), pulse);
+            return;
+        }
+        const auto aim = impact ? monster.shotEnd : monster.monsterCombat.aim;
+        const double x = aim.x - position.x, y = aim.y - position.y;
+        const double length = std::hypot(x, y);
+        if (length <= .001)
+        {
+            return;
+        }
+        const double width = impact ? 2.8 : WorldSociety::MonsterBeamRadius;
+        const double dx = -y * width / length, dy = x * width / length;
+        const double height = impact ? 15 : 1;
+        const Color beam = impact ? Color(1, .12f, .22f).Glow(3) : Color(.48f, .09f, .25f).Glow(.7f);
+        renderer.Quad({position.x + dx, position.y + dy, height}, {position.x - dx, position.y - dy, height},
+                      {aim.x - dx, aim.y - dy, height}, {aim.x + dx, aim.y + dy, height}, beam);
+    }
 } // namespace
 
 void PrototypeWorld::DrawSociety(Renderer& renderer) const
@@ -166,7 +195,11 @@ void PrototypeWorld::DrawSociety(Renderer& renderer) const
                 ActorDrawing::Ring(renderer, p, 19, Color(1, .9f, .4f));
             }
         }
-        if (person.shotTime > 0)
+        if (person.job == WorldSociety::Job::Machine)
+        {
+            DrawMonsterAttack(renderer, person, p);
+        }
+        else if (person.shotTime > 0)
         {
             const Point start(p.x - 17, p.y - 4, 34);
             const Point end(person.shotEnd.x, person.shotEnd.y, 22);

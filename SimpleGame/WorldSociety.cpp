@@ -9,6 +9,79 @@ namespace
 {
     constexpr int MonsterWeights[][3] = {{60, 25, 15}, {15, 60, 25}, {25, 15, 60}, {45, 15, 40},
                                          {40, 45, 15}, {15, 40, 45}, {34, 33, 33}};
+    using Position = WorldSociety::Position;
+    // Each preset uses three roads aligned to the world grid. Offsets are relative to the hunting ground.
+    constexpr Position MonsterSpawnPresets[][15] = {
+        {{-320, -384},
+         {-160, -384},
+         {0, -384},
+         {160, -384},
+         {320, -384},
+         {-296, 0},
+         {-136, 0},
+         {24, 0},
+         {184, 0},
+         {344, 0},
+         {-340, 384},
+         {-180, 384},
+         {-20, 384},
+         {140, 384},
+         {300, 384}},
+        {{-290, -768},
+         {-130, -768},
+         {30, -768},
+         {190, -768},
+         {350, -768},
+         {-318, -384},
+         {-158, -384},
+         {2, -384},
+         {162, -384},
+         {322, -384},
+         {-344, 0},
+         {-184, 0},
+         {-24, 0},
+         {136, 0},
+         {296, 0}},
+        {{-334, 0},
+         {-174, 0},
+         {-14, 0},
+         {146, 0},
+         {306, 0},
+         {-290, 384},
+         {-130, 384},
+         {30, 384},
+         {190, 384},
+         {350, 384},
+         {-316, 768},
+         {-156, 768},
+         {4, 768},
+         {164, 768},
+         {324, 768}},
+        {{-282, -768},
+         {-122, -768},
+         {38, -768},
+         {198, -768},
+         {358, -768},
+         {-330, 0},
+         {-170, 0},
+         {-10, 0},
+         {150, 0},
+         {310, 0},
+         {-306, 768},
+         {-146, 768},
+         {14, 768},
+         {174, 768},
+         {334, 768}},
+    };
+    constexpr int SpawnPresetCount =
+        static_cast<int>(sizeof(MonsterSpawnPresets) / sizeof(MonsterSpawnPresets[0]));
+    constexpr double SpawnSpacing = 136;
+
+    double DistanceSquared(Position a, Position b)
+    {
+        const double x = a.x - b.x, y = a.y - b.y;
+        return x * x + y * y;
+    }
 
     double Road(double coordinate)
     {
@@ -162,12 +235,20 @@ void WorldSociety::Reset(unsigned seed)
             person.house = home * HousesPerTown + index;
             houses[person.house].owner = person.id;
             person.position = houses[person.house].entrance;
-            if (index < 6 || person.job == Job::Courier)
+            if (index < 2 || person.job == Job::Courier)
             {
                 const int slot = index < 6 ? index : 6 + index - 28;
                 person.position = towns[home].position;
                 person.position.x += (slot % 3 - 1) * 40;
                 person.position.y += (slot / 3 - 1) * 40;
+            }
+            else if (person.job == Job::Hunter)
+            {
+                constexpr Position starts[] = {{-384, 0},    {0, -384},   {384, 0},    {0, 384},
+                                               {-384, -384}, {384, -384}, {-384, 384}, {384, 384}};
+                const auto center = towns[home].position;
+                const auto offset = starts[index - 2];
+                person.position = {center.x + offset.x, center.y + offset.y};
             }
             person.previousPosition = person.position;
             person.gold = 50 + static_cast<int>(random() % 50);
@@ -175,19 +256,20 @@ void WorldSociety::Reset(unsigned seed)
             person.violence = person.job == Job::Raider ? .9f : .08f;
             person.wisdom = person.job == Job::Seeker ? .95f : person.job == Job::Courier ? .6f : .2f;
             person.cargo = person.job == Job::Merchant ? 3 : 0;
-            person.actionTime = index * .4f;
+            person.actionTime = person.job == Job::Hunter ? index * 1.35f : index * .4f;
             person.destination = person.position;
             person.postalRoute = index % 2;
             person.migrationCooldown = 25 + static_cast<float>(random() % 30);
             people.push_back(person);
         }
+        const int spawnPreset = std::uniform_int_distribution<int>(0, SpawnPresetCount - 1)(random);
         for (int index = 0; index < MonstersPerTown; ++index)
         {
             Person machine;
             machine.id = nextId++;
             machine.job = Job::Machine;
             machine.home = machine.market = home;
-            PlaceMonster(machine);
+            PlaceMonster(machine, spawnPreset);
             machine.health = machine.maxHealth = 45;
             machine.gold = 0;
             people.push_back(machine);
@@ -210,7 +292,7 @@ WorldSociety::Position WorldSociety::HuntingGround(int home) const
     return {p.x + 1152, p.y};
 }
 
-void WorldSociety::PlaceMonster(Person& monster)
+void WorldSociety::PlaceMonster(Person& monster, int preferredPreset)
 {
     const auto& row = MonsterWeights[monster.home];
     std::discrete_distribution<int> kind(row, row + 3);
@@ -218,32 +300,44 @@ void WorldSociety::PlaceMonster(Person& monster)
     monster.monsterKind = static_cast<MonsterKind>(type);
     monster.name = std::wstring(MonsterName(monster.monsterKind)) + L" " + std::to_wstring(monster.id);
 
-    // Five sites along each of three walkable streets. Use the best available clearance
-    // when combat has moved monsters away from their patrol sites.
+    // Gather neighbors once, then score only the predefined sites with squared distances.
     const auto center = HuntingGround(monster.home);
-    constexpr int columns = 5, sites = columns * 3;
+    std::vector<const Person*> neighbors;
+    for (const auto& other : people)
+    {
+        if (other.job == Job::Machine && other.home == monster.home && other.id != monster.id)
+        {
+            neighbors.push_back(&other);
+        }
+    }
+    if (preferredPreset < 0)
+    {
+        preferredPreset = std::uniform_int_distribution<int>(0, SpawnPresetCount - 1)(random);
+    }
+    constexpr int sites = static_cast<int>(sizeof(MonsterSpawnPresets[0]) / sizeof(Position));
     const int first = std::uniform_int_distribution<int>(0, sites - 1)(random);
     double best = -1;
     Position spawn = center;
-    for (int i = 0; i < sites; ++i)
+    for (int attempt = 0; attempt < SpawnPresetCount && best < SpawnSpacing * SpawnSpacing; ++attempt)
     {
-        const int site = (first + i) % sites;
-        const Position candidate{center.x + (site % columns - 2) * 136,
-                                 center.y + (site / columns - 1) * 384};
-        double clearance =
-            monster.incarnation ? (std::min)(256.0, Distance(candidate, monster.position)) : 256;
-        for (const auto& other : people)
+        const auto& preset = MonsterSpawnPresets[(preferredPreset + attempt) % SpawnPresetCount];
+        for (int i = 0; i < sites; ++i)
         {
-            if (other.job == Job::Machine && other.home == monster.home && other.id != monster.id)
+            const auto offset = preset[(first + i) % sites];
+            const Position candidate{center.x + offset.x, center.y + offset.y};
+            double clearance = monster.incarnation
+                                   ? (std::min)(256.0 * 256, DistanceSquared(candidate, monster.position))
+                                   : 256.0 * 256;
+            for (const auto* other : neighbors)
             {
-                clearance = (std::min)(clearance, Distance(candidate, other.position));
-                clearance = (std::min)(clearance, Distance(candidate, other.destination));
+                clearance = (std::min)(clearance, DistanceSquared(candidate, other->position));
+                clearance = (std::min)(clearance, DistanceSquared(candidate, other->destination));
             }
-        }
-        if (clearance > best)
-        {
-            best = clearance;
-            spawn = candidate;
+            if (clearance > best)
+            {
+                best = clearance;
+                spawn = candidate;
+            }
         }
     }
     monster.position = monster.previousPosition = monster.destination = spawn;
@@ -842,7 +936,7 @@ WorldSociety::Position WorldSociety::WalkingStep(const Person& person, Position 
     return !CrowdStreet(origin) || (CrowdStreet(plannedMiddle) && CrowdStreet(planned)) ? planned : origin;
 }
 
-void WorldSociety::Move(Person& person, Position target, float dt, bool trackProgress)
+void WorldSociety::Move(Person& person, Position target, float dt, bool trackProgress, double monsterSpeed)
 {
     auto& movement = person.movement;
     if (Distance(person.position, target) <= 8)
@@ -918,7 +1012,7 @@ void WorldSociety::Move(Person& person, Position target, float dt, bool trackPro
                  : movement.horizontalFirst     ? alongHorizontal
                                                 : alongVertical;
     }
-    const double speed = person.job == Job::Machine   ? 42
+    const double speed = person.job == Job::Machine   ? monsterSpeed
                          : person.job == Job::Courier ? 95
                          : person.job == Job::Raider  ? 73
                                                       : 60;
@@ -955,6 +1049,10 @@ WorldSociety::Position WorldSociety::WorkPosition(const Person& person, Position
     const auto slot = patrol ? (person.id * 7 + person.behavior.cycle * 5) % 13 : person.id % 15;
     center.x += patrol ? (static_cast<int>(slot) - 4) * 24 : (static_cast<int>(slot) - 7) * 32;
     center.y += WalkingLane(person).y;
+    if (patrol && person.job == Job::Hunter)
+    {
+        center.y += (static_cast<int>((person.id / 2) % 3) - 1) * 384;
+    }
     return center;
 }
 
@@ -1261,6 +1359,7 @@ void WorldSociety::Revive(Person& person, bool hospital)
 {
     person.behavior = {};
     person.movement = {};
+    person.monsterCombat = {};
     if (person.id == conversationTarget || person.job == Job::Player)
     {
         conversationTarget = 0;
@@ -1312,8 +1411,115 @@ void WorldSociety::Revive(Person& person, bool hospital)
     }
 }
 
-void WorldSociety::Step(float dt, bool playerOutside, float playerDefense,
-                        const std::function<bool(Position, Position)>& clearPlayerShot)
+bool WorldSociety::IsRangedMonster(MonsterKind kind)
+{
+    return kind == MonsterKind::Winged;
+}
+
+double WorldSociety::MonsterAttackRange(MonsterKind kind)
+{
+    return IsRangedMonster(kind) ? 145 : kind == MonsterKind::Armored ? 34 : 28;
+}
+
+WorldSociety::Position WorldSociety::CombatStreetTarget(Position target)
+{
+    const double roadX = Road(target.x), roadY = Road(target.y);
+    if (std::abs(target.x - roadX) < std::abs(target.y - roadY))
+    {
+        target.x = roadX;
+    }
+    else
+    {
+        target.y = roadY;
+    }
+    return target;
+}
+
+void WorldSociety::UpdateMonster(Person& monster, Person* target, float dt, float playerDefense,
+                                 const CollisionTrace& trace)
+{
+    auto& combat = monster.monsterCombat;
+    if (!target || DistanceSquared(monster.destination, target->position) > 520.0 * 520)
+    {
+        combat = {};
+        auto patrol = monster.destination;
+        const double phase = std::fmod(time + (monster.id % 17) * .73, 6.0);
+        patrol.x += phase < 3 ? 28 : -28;
+        Move(monster, patrol, dt, false);
+        return;
+    }
+    const auto kind = monster.monsterKind;
+    const bool ranged = IsRangedMonster(kind);
+    const bool attacksPlayer = target->job == Job::Player;
+    const double range = MonsterAttackRange(kind);
+    const auto clear = [&](Position to, double radius)
+    {
+        return attacksPlayer && trace ? trace(monster.position, to, radius)
+                                      : SameStreet(monster.position, to);
+    };
+    if (combat.target != target->id || combat.incarnation != target->incarnation)
+    {
+        combat = {};
+        combat.target = target->id;
+        combat.incarnation = target->incarnation;
+    }
+    if (combat.windup > 0)
+    {
+        combat.windup = (std::max)(0.0f, combat.windup - dt);
+        if (combat.windup > 0)
+        {
+            return;
+        }
+        const auto origin = monster.position, destination = target->position;
+        bool hit = DistanceSquared(origin, destination) <= range * range;
+        if (ranged)
+        {
+            const double dx = combat.aim.x - origin.x, dy = combat.aim.y - origin.y;
+            const double lengthSquared = dx * dx + dy * dy;
+            const double along =
+                lengthSquared > 0
+                    ? ((destination.x - origin.x) * dx + (destination.y - origin.y) * dy) / lengthSquared
+                    : 0;
+            const Position nearest{origin.x + along * dx, origin.y + along * dy};
+            hit = hit && along >= 0 && along <= 1 &&
+                  DistanceSquared(destination, nearest) <= MonsterBeamRadius * MonsterBeamRadius;
+        }
+        if (hit && clear(destination, 2))
+        {
+            const float damage = !attacksPlayer                 ? 3.0f
+                                 : ranged                       ? 5.0f
+                                 : kind == MonsterKind::Armored ? 9.0f
+                                                                : 7.0f;
+            Hit(monster, *target, attacksPlayer ? (std::max)(1.0f, damage - playerDefense) : damage);
+        }
+        monster.shotEnd = combat.aim;
+        monster.shotTime = .25f;
+        monster.cooldown = ranged ? 1.35f : 1.0f;
+        return;
+    }
+    const double distance = Distance(monster.position, target->position);
+    if (distance <= range && clear(target->position, 2))
+    {
+        if (monster.cooldown <= 0)
+        {
+            combat.aim = target->position;
+            combat.windup = MonsterWindup;
+        }
+        return;
+    }
+    const double speed = ranged ? 64 : kind == MonsterKind::Armored ? 72 : 90;
+    if (clear(target->position, 8))
+    {
+        monster.movement.initialized = false;
+        monster.position = WalkingStep(monster, target->position, speed * dt);
+    }
+    else
+    {
+        Move(monster, CombatStreetTarget(target->position), dt, false, speed);
+    }
+}
+
+void WorldSociety::Step(float dt, bool playerOutside, float playerDefense, const CollisionTrace& trace)
 {
     GatherWalkingNeighbors();
     auto& player = Player();
@@ -1414,7 +1620,8 @@ void WorldSociety::Step(float dt, bool playerOutside, float playerDefense,
         if (playerOutside && player.alive && (machine || raider))
         {
             const double distance = Distance(person.position, player.position);
-            if (distance <= (person.hostile > 0 ? 320 : 220) && TownAt(player.position) < 0 &&
+            const bool pursuing = person.monsterCombat.target == player.id;
+            if (distance <= (person.hostile > 0 || pursuing ? 320 : 220) && TownAt(player.position) < 0 &&
                 TownAt(person.position) < 0)
             {
                 target = &player;
@@ -1454,50 +1661,52 @@ void WorldSociety::Step(float dt, bool playerOutside, float playerDefense,
                 target = &other;
             }
         }
-        if (person.job != Job::Machine)
+        if (machine)
         {
-            const bool urgent = person.migrationTarget >= 0 || person.activity == Activity::Rest ||
-                                person.activity == Activity::Reflect || person.activity == Activity::Home ||
-                                (person.movement.task && Distance(person.position, person.destination) > 8);
-            const bool emergency = target != nullptr || person.hostile > 0 || person.selfDefense > 0 ||
-                                   person.health < person.maxHealth * .45f;
-            if (!emergency && !urgent && !interactionHold)
+            UpdateMonster(person, target, dt, playerDefense, trace);
+            continue;
+        }
+        const bool urgent = person.migrationTarget >= 0 || person.activity == Activity::Rest ||
+                            person.activity == Activity::Reflect || person.activity == Activity::Home ||
+                            (person.movement.task && Distance(person.position, person.destination) > 8);
+        const bool emergency = target != nullptr || person.hostile > 0 || person.selfDefense > 0 ||
+                               person.health < person.maxHealth * .45f;
+        if (!emergency && !urgent && !interactionHold)
+        {
+            ConsiderCrowd(person, dt);
+        }
+        const auto decision =
+            NpcBehavior::Tick(person.behavior, person.id, dt, emergency, interactionHold, urgent);
+        if (decision == NpcBehavior::Decision::Separate)
+        {
+            person.movement.initialized = false;
+            MoveCrowd(person, dt);
+            continue;
+        }
+        if (decision == NpcBehavior::Decision::Interact || decision == NpcBehavior::Decision::Idle)
+        {
+            person.movement.stalled = 0;
+            continue;
+        }
+        // A short local street wander before resuming work gives residents readable stopping points.
+        const int town = TownAt(person.position);
+        if (decision == NpcBehavior::Decision::Wander && person.activity == Activity::Travel &&
+            person.homeTimer < 12 && town >= 0)
+        {
+            if (Distance(person.position, person.destination) <= 8)
             {
-                ConsiderCrowd(person, dt);
+                Position anchor = Distance(person.position, towns[town].position) < 160
+                                      ? towns[town].position
+                                      : HomePosition(person);
+                anchor.x += (static_cast<int>((person.id * 5 + person.behavior.cycle * 3) % 7) - 3) * 32;
+                person.destination = anchor;
             }
-            const auto decision =
-                NpcBehavior::Tick(person.behavior, person.id, dt, emergency, interactionHold, urgent);
-            if (decision == NpcBehavior::Decision::Separate)
+            Move(person, person.destination, dt);
+            if (Distance(person.position, person.destination) <= 8)
             {
-                person.movement.initialized = false;
-                MoveCrowd(person, dt);
-                continue;
+                NpcBehavior::Arrive(person.behavior, person.id);
             }
-            if (decision == NpcBehavior::Decision::Interact || decision == NpcBehavior::Decision::Idle)
-            {
-                person.movement.stalled = 0;
-                continue;
-            }
-            // A short local street wander before resuming work gives residents readable stopping points.
-            const int town = TownAt(person.position);
-            if (decision == NpcBehavior::Decision::Wander && person.activity == Activity::Travel &&
-                person.homeTimer < 12 && town >= 0)
-            {
-                if (Distance(person.position, person.destination) <= 8)
-                {
-                    Position anchor = Distance(person.position, towns[town].position) < 160
-                                          ? towns[town].position
-                                          : HomePosition(person);
-                    anchor.x += (static_cast<int>((person.id * 5 + person.behavior.cycle * 3) % 7) - 3) * 32;
-                    person.destination = anchor;
-                }
-                Move(person, person.destination, dt);
-                if (Distance(person.position, person.destination) <= 8)
-                {
-                    NpcBehavior::Arrive(person.behavior, person.id);
-                }
-                continue;
-            }
+            continue;
         }
         if (target && person.activity != Activity::Rest && person.activity != Activity::Migrate)
         {
@@ -1505,45 +1714,23 @@ void WorldSociety::Step(float dt, bool playerOutside, float playerDefense,
             // NPC fights stay on streets; targets inside buildings cannot be shot through walls.
             const auto clearShot = [&]()
             {
-                return target->job == Job::Player && clearPlayerShot
-                           ? clearPlayerShot(person.position, target->position)
-                           : SameStreet(person.position, target->position);
+                return target->job == Job::Player && trace ? trace(person.position, target->position, 2)
+                                                           : SameStreet(person.position, target->position);
             };
             if (nearest < 85 && clearShot())
             {
-                if (person.job != Job::Machine)
+                person.position = WalkingStep(person, person.position, 18 * dt);
+                if (Distance(person.position, target->position) < 85 && clearShot())
                 {
-                    person.position = WalkingStep(person, person.position, 18 * dt);
-                }
-                if (Distance(person.position, target->position) < 85 && (machine || clearShot()))
-                {
-                    const float damage = person.job == Job::Machine ? 3.0f : 9.0f;
+                    const float damage = 9.0f;
                     Hit(person, *target,
                         target->job == Job::Player ? (std::max)(1.0f, damage - playerDefense) : damage);
                 }
             }
             else
             {
-                Position chase = target->position;
-                const double roadX = Road(chase.x), roadY = Road(chase.y);
-                if (std::abs(chase.x - roadX) < std::abs(chase.y - roadY))
-                {
-                    chase.x = roadX;
-                }
-                else
-                {
-                    chase.y = roadY;
-                }
-                Move(person, chase, dt, false);
+                Move(person, CombatStreetTarget(target->position), dt, false);
             }
-            continue;
-        }
-        if (person.job == Job::Machine)
-        {
-            auto patrol = person.destination;
-            const double phase = std::fmod(time + (person.id % 17) * .73, 6.0);
-            patrol.x += phase < 3 ? 28 : -28;
-            Move(person, patrol, dt, false);
             continue;
         }
         Move(person, person.destination, dt);
@@ -1682,8 +1869,7 @@ void WorldSociety::WelcomeArrivals(float dt)
     Log(names[index] + std::wstring(L" · 외부에서 경계 연구촌으로 들어왔습니다."));
 }
 
-void WorldSociety::Update(float dt, bool playerOutside, float playerDefense,
-                          const std::function<bool(Position, Position)>& clearPlayerShot)
+void WorldSociety::Update(float dt, bool playerOutside, float playerDefense, const CollisionTrace& trace)
 {
     if (!std::isfinite(dt) || dt <= 0)
     {
@@ -1702,7 +1888,7 @@ void WorldSociety::Update(float dt, bool playerOutside, float playerDefense,
         {
             person.previousPosition = person.position;
         }
-        Step(StepSeconds, playerOutside, playerDefense, clearPlayerShot);
+        Step(StepSeconds, playerOutside, playerDefense, trace);
         if (!LockedTarget())
         {
             ClearLock();
